@@ -12,7 +12,8 @@ freeze;
 
 declare verbose OverOrders, 1;
 
-import "Ord.m" : op_over_product, order_from_sum;
+import "Ord.m" : op_over_product, order_from_sum, all_in;
+import "FactPrimes.m" : store_as_maximal;
 
 // Attributes of an order R, with the only functions that write them.
 declare attributes AlgEtQOrd : MinimalOverOrders, // An AssociativeArray keyed by the singular
@@ -140,15 +141,20 @@ end function;
 p_overorders_from_minimal:=function(R,P)
 // Given an order R and a singular prime P of R, returns R and the P-overorders of R, sorted with
 // sort_overorders. They are produced recursively from R, adding at each step the minimal
-// Q-overorders of the orders found so far, for the primes Q above P (Hofmann-Sircana).
-    ppO:=PrimesAbove(MaximalOrder(Algebra(R))!!P);
+// Q-overorders of the orders found so far, for the primes Q above P (Hofmann-Sircana). The maximal
+// order is not used: the primes of an overorder T above P are the primes of T above the rational
+// prime p below P which contain P (a prime Q of T contains P if and only if Q meet R = P, since
+// Q meet R is a prime of R), and they come from the F_p-algebra T/pT (PrimesAboveRationalPrime).
+    p:=MinimalInteger(P);
+    gP:=Generators(P);
     queue := {@ R @};
     output:={@ R @};
     done:={@ @};
     while #queue gt 0 do
         pot_new:={@ @};
         for T in queue do
-            pp:={@ PrimeBelow(T,Q) : Q in ppO @}; // the primes of T above P
+            // the primes of T above P
+            pp:={@ Q : Q in PrimesAboveRationalPrime(T,p) | all_in(gP,Q) @};
             for Q in pp do
                 pot_new join:=MinimalOverOrdersAtPrime(T,Q);
             end for;
@@ -438,9 +444,9 @@ intrinsic OverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl) -> SeqEnum[AlgEtQOrd]
     return data`at_primes[k];
 end intrinsic;
 
-/// Returns the overorders of $R$, sorted by decreasing `Index(S)`, which is the same as increasing index $[S:R]$, with ties broken using `myHash`. The parameter `populateoo_in_oo` (default false) determines whether the algorithms fills the attribute `OverOrders` for each overorder of $R$. Based on "On the computations of overorders" by Tommy Hofmann and Carlo Sircana.
+/// Returns the overorders of $R$, sorted by decreasing `Index(S)`, which is the same as increasing index $[S:R]$, with ties broken using `myHash`. The parameter `populateoo_in_oo` (default false) determines whether the algorithms fills the attribute `OverOrders` for each overorder of $R$. The maximal order of the algebra is not computed: it is the last overorder, and it is stored as the maximal order of the algebra. Based on "On the computations of overorders" by Tommy Hofmann and Carlo Sircana.
 intrinsic OverOrders(R::AlgEtQOrd : populateoo_in_oo:=false) -> SeqEnum[AlgEtQOrd]
-{Returns the overorders of R, sorted by decreasing Index(S), which is the same as increasing index [S:R], with ties broken using myHash(S). The parameter "populateoo_in_oo" (default false) determines whether we should fill the attribute T`OverOrders for every overorder T of R. Based on "On the computations of overorders" by Tommy Hofmann and Carlo Sircana.}
+{Returns the overorders of R, sorted by decreasing Index(S), which is the same as increasing index [S:R], with ties broken using myHash(S). The parameter "populateoo_in_oo" (default false) determines whether we should fill the attribute T`OverOrders for every overorder T of R. The maximal order of the algebra is not computed: it is the last overorder, and it is stored as the maximal order of the algebra. Based on "On the computations of overorders" by Tommy Hofmann and Carlo Sircana.}
     if not assigned R`OverOrders then
         if IsMaximal(R) then
             R`OverOrders:=[R];
@@ -464,8 +470,15 @@ intrinsic OverOrders(R::AlgEtQOrd : populateoo_in_oo:=false) -> SeqEnum[AlgEtQOr
             end for;
             oo:=[ sums[j] : j in perm ];
             assert2 R in oo;
-            assert2 MaximalOrder(Algebra(R)) in oo;
             R`OverOrders:=oo;
+            // The maximal order is the last overorder, the one with the largest index over R: it is
+            // stored as the maximal order of the algebra (see store_as_maximal), which is then not
+            // computed again.
+            if assigned Algebra(R)`MaximalOrder then
+                assert2 oo[#oo] eq Algebra(R)`MaximalOrder;
+            else
+                store_as_maximal(oo[#oo]);
+            end if;
             data:=local_overorders(R);
             data`pos:=pos;
             R`LocalOverOrders:=data;
@@ -589,5 +602,21 @@ end intrinsic;
 
     SetAssertions(1);
 
+    // OverOrders does not compute the maximal order: it is the last overorder, stored as the
+    // maximal order of the algebra, equal to the one computed by MaximalOrder in a fresh algebra
+    // (one and several singular primes; the assertions at level 1, since at level 2 the checks
+    // compute the maximal order)
+    lvl:=GetAssertions();
+    SetAssertions(1);
+    for f in [ x^4+4*x^3+6*x^2+44*x+121, (x^2+5)*(x^2+20), (x^4+16)*(x^2+3), x^6+3*x^5+99*x^2+2997 ] do
+        A:=EtaleAlgebra(f); E:=EquationOrder(A);
+        oo:=OverOrders(E);
+        assert assigned A`MaximalOrder and IsIdentical(MaximalOrder(A),oo[#oo]);
+        assert IsMaximal(oo[#oo]) and #SingularPrimes(oo[#oo]) eq 0;
+        assert myHash(oo[#oo]) eq myHash(MaximalOrder(EtaleAlgebra(f)));
+        assert forall{ S : S in oo | Index(oo[#oo],S) ge 1 and S subset oo[#oo] };
+    end for;
+    SetAssertions(lvl);
+    printf ".";
     printf " all good!";
 */

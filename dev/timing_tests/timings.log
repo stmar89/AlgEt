@@ -1442,3 +1442,13 @@
 2026-11-27 13:15	laptop aerox	2.30-1	39566c7	B40b	IsPrincipal_6.3	190.000	ok
 2026-11-27 14:08	laptop aerox	2.30-1	d1fb1fa	fact-base	Completion_8.4	24.960	ok
 2026-11-27 14:08	laptop aerox	2.30-1	d9703fb	fact	Completion_8.4	24.760	ok
+2026-11-27 14:34	laptop aerox	2.30-1	d9703fb	oo-base	OverOrders_3.10	71.500	ok
+2026-11-27 14:36	laptop aerox	2.30-1	d9703fb	oo-base	OverOrders_3.11	103.520	ok
+2026-11-27 14:36	laptop aerox	2.30-1	d9703fb	oo-base	OverOrders_3.7	8.210	ok
+2026-11-27 14:37	laptop aerox	2.30-1	d9703fb	oo-base	OverOrders_3.12	54.790	ok
+2026-11-27 14:39	laptop aerox	2.30-1	d9703fb	oo-base	GraphOverOrders_3.14	46.970	ok
+2026-11-27 15:51	laptop aerox	2.30-1	d9703fb	oo-base	CohenMacaulay_9.4	110.510	ok
+2026-11-27 15:51	laptop aerox	2.30-1	d9703fb	oo-base	WKICM_4.8	6.650	ok
+2026-11-27 16:04	laptop aerox	2.30-1	d9703fb	oo-base	GraphOverOrders_3.15	12.450	ok
+2026-11-27 16:05	laptop aerox	2.30-1	d9703fb	oo-base	GraphOverOrders_3.16	9.140	ok
+2026-11-27 16:07	laptop aerox	2.30-1	d9703fb	oo-base	GraphOverOrders_3.17	57.690	ok

@@ -257,6 +257,16 @@ local_orders:=function(S, pp)
 // the maximal order and k = v_p([O:S]), with p the rational prime below P; and the rational primes.
 // S+P^k*O is locally equal to S at P and to O at every other prime, so its weak equivalence classes
 // are the P-local ones of S, and it has a unique singular prime, the extension of P.
+// Design note (2026-11-27). The maximal order could be avoided: for each singular prime Q, the
+// overorder M_Q maximal at Q and equal to S elsewhere is obtained by replacing S with the
+// multiplicator ring (Q':Q') of a non-invertible prime Q' above Q until there is none; then S+P^k*O
+// is the sum of the M_Q with Q ne P, and O is the sum of all of them. We did not do it: in the
+// WKICM and ICM tests this function takes at most 0.4% of the time; the maximal order is cheap
+// here, since SingularPrimes has already factored the discriminant; and with long chains or many
+// singular primes the climb is slower (the equation order of (x^8+16)(x^8+81)(x^6+3x^5+99x^2+2997),
+// 15 singular primes: 1.45 s against 0.08 s for MaximalOrder and the S+P^k*O).
+// With a single singular prime, WKICM does not call this function and finds the maximal order in
+// its recursion (see SingularPrimes).
     O:=MaximalOrder(Algebra(S));
     SPs:=[];
     ps:=[];

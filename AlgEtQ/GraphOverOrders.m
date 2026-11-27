@@ -16,6 +16,7 @@ declare verbose GraphOverOrders, 1;
 declare attributes AlgEtQOrd : GraphOverOrders;
 
 import "OverOrders.m" : positions_of_overorders;
+import "Ord.m" : all_in;
 
 ///## Lattice of inclusions of the overorders
 
@@ -42,12 +43,11 @@ intrinsic GraphOverOrders(R::AlgEtQOrd) -> GrphDir
             //  - T_k0 is a minimal overorder of S_k0.
             // Hence we get the graph of R from the graphs of the L_k's, which are much smaller. We
             // proceed in 3 steps:
-            //  1) we get the L_k's, and the position in OverOrders(R) of the overorder corresponding
-            //     to each tuple;
+            //  1) we get the L_k's, and the position in OverOrders(R) of the overorder
+            //     corresponding to each tuple;
             //  2) we compute the minimal inclusions in each L_k;
             //  3) we combine the minimal inclusions of the L_k's into the minimal inclusions of the
             //     overorders of R.
-            O:=MaximalOrder(Algebra(R));
             pp:=SingularPrimes(R);
             n:=#pp;
 
@@ -84,15 +84,16 @@ intrinsic GraphOverOrders(R::AlgEtQOrd) -> GrphDir
                 oo_P:=oo_at_Ps[k];
                 oo_P_set:={@ S : S in oo_P @}; // an indexed set, to find the position of an order
                                                // using its Hash
-                ppO:=PrimesAbove(O!!P); // the primes of O above P
+                p:=MinimalInteger(P); // the rational prime below P
+                gP:=Generators(P);
                 min_P:=[];
                 for S in oo_P do
-                    // The primes of S above P are the primes of S below the primes of O above P.
-                    // Distinct primes of O might be above the same prime of S: the indexed set
-                    // removes the repetitions. PrimeBelow returns the primes stored in S by
-                    // OverOrdersAtPrime, so the minimal overorders stored in S under them are found
-                    // at once.
-                    qq:={@ PrimeBelow(S,QO) : QO in ppO @};
+                    // The primes of S above P are the primes of S above p which contain P (a prime
+                    // Q of S contains P if and only if Q meet R = P): no maximal order is needed.
+                    // They come from the F_p-algebra S/pS (PrimesAboveRationalPrime), and are
+                    // stored in S by OverOrdersAtPrime when it computes the P-overorders, so that
+                    // the minimal overorders stored in S under them are found at once.
+                    qq:={@ Q : Q in PrimesAboveRationalPrime(S,p) | all_in(gP,Q) @};
                     min_S:=[];
                     for Q in qq do
                         // The next line returns the empty set if S is maximal at Q.

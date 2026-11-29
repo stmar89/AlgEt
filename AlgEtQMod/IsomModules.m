@@ -93,9 +93,10 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/" (the ".so
     // multiplcition by pi are Z-conjugate.
     // The Z-bases are not LLL-reduced first: on modules over Z+3O in a cubic field, AreGLConjugate
     // was 43% slower with the LLL-reduced bases (ZBasisLLL).
-    // via the inclusion matrix of I
-    matI:=crQZ(Matrix(AbsoluteCoordinates([pi*z : z in ZBasis(I)],I)));
-    matJ:=crQZ(Matrix(AbsoluteCoordinates([pi*z : z in ZBasis(J)],J)));
+    // The matrices of the multiplication by pi in the Z-bases of I and J (row i: the coordinates of
+    // pi times the i-th element of the Z-basis), integral since pi is in S.
+    matI:=crQZ(RepresentationMatrix(pi,I));
+    matJ:=crQZ(RepresentationMatrix(pi,J));
     if Method eq "Magma" then
         test,T:=AreGLConjugate(matI,matJ);
         if test then
@@ -181,7 +182,7 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/" (the ".so
     Knfpoly:=[ DefiningPolynomial(L) : L in Components(K) ];
     Vnfpoly:=[ DefiningPolynomial(L) : L in Vnf ];
     MO:=Module(R,m,<1*MaximalOrder(Vnf[i]) : i in [1..#Vnf]>);
-    mat:=Matrix(AbsoluteCoordinates([pi*z : z in ZBasis(MO)],MO));
+    mat:=RepresentationMatrix(pi,MO);
     min_poly:=MinimalPolynomial(mat);
     char_poly:=CharacteristicPolynomial(mat);
     ff:=O!!Conductor(R);
@@ -213,7 +214,7 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/" (the ".so
         file:="tmp_" cat ID cat ".txt";
         str:="[\n";
         for i->I in candidates do
-            mat:=Matrix(AbsoluteCoordinates([pi*z : z in ZBasis(I)],I));
+            mat:=RepresentationMatrix(pi,I);
             assert2 MinimalPolynomial(mat) eq min_poly;
             assert2 CharacteristicPolynomial(mat) eq char_poly;
             str cat:=Sprintf("%o,\n", Eltseq(mat));
@@ -289,6 +290,15 @@ end intrinsic;
     assert { SteinitzClass(M)@@pO : M in classes } eq Set(PO);
     // pairwise non-isomorphic, by the specialized method (O is Bass and V=K^2)
     assert forall{ i : i,j in [1..#classes] | (i eq j) eq IsIsomorphic(classes[i],classes[j]) };
+    printf ".";
+    // the same with the general method of IsIsomorphic, which compares the matrices of the
+    // multiplication by a primitive element in the Z-bases of the modules; u*M is isomorphic to M
+    // for a non-zero-divisor u of V
+    assert forall{ i : i,j in [1..#classes] | (i eq j) eq IsIsomorphic(classes[i],classes[j] : UseSpecializedMethod:=false) };
+    for M in classes do
+        repeat u:=Random(V,3); until not IsZeroDivisor(u);
+        assert IsIsomorphic(M,Module(O,m,[ u*z : z in ZBasis(M) ]) : UseSpecializedMethod:=false);
+    end for;
     printf ".";
     // R = O1 x Z[sqrt(-3)] in K = Q(sqrt(-5)) x Q(sqrt(-3)) and V=K: e=<0,-4*sqrt(-3)-1>, while
     // the conductor is not trivial in the second component. The classes are the ones of the

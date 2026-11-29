@@ -28,7 +28,8 @@ freeze;
 
 declare verbose PowerBass, 1;
 
-import "../AlgEtQ/Ord.m" : crQZ , crZQ , Columns , hnf , MatrixAtoQ , MatrixQtoA;
+import "../AlgEtQ/Ord.m" : crQZ , crZQ , Columns , hnf , MatrixAtoQ , MatrixQtoA , zb_from_dM ,
+                            hnf_from_hash;
 
 /* 
     Let M be an S-module in the K-algebra V.
@@ -506,6 +507,19 @@ intrinsic IsomorphismClassesOverBassOrder(R::AlgEtQOrd, map::Map )->SeqEnum[AlgE
             seqid[i]`MultiplicatorRing:=seq[i];
         end for;
         seqid[#seq]`MultiplicatorRing:=Order(seq[#seq]);
+        // The lattice of seqid[i] is the one of seq[i]: when the hash of seq[i] is known, the hash
+        // and the HNF basis of seqid[i] are read from it. They are the ones that ZBasis would
+        // compute in ModuleFromDirectSum, from the HNF of the dim^2 products of the generators with
+        // ZBasis(R). R!!OneIdeal(seq[i]) and R!!seq[#seq] would avoid that HNF as well, but they
+        // keep the working Z-bases of the seq[i] (LLL-reduced): the Z-bases of the ideals and the
+        // generators of the modules would change.
+        for i in [1..#seq] do
+            if assigned seq[i]`Hash then
+                h:=seq[i]`Hash;
+                seqid[i]`Hash:=h;
+                seqid[i]`ZBasis:=zb_from_dM(Algebra(R),h[1],hnf_from_hash(h,h[1]) : hnf:=true);
+            end if;
+        end for;
         // the chain (J_i:J_i) c (J_i+1:J_i+1), assumed by the DirectSumRep attribute, checked on
         // fresh copies
         assert2 forall{ i : i in [2..#seqid] | MultiplicatorRing(Ideal(R,ZBasis(seqid[i-1]))) subset MultiplicatorRing(Ideal(R,ZBasis(seqid[i])))};
@@ -716,6 +730,22 @@ end intrinsic;
     V,m:=UniverseAlgebra(cl[1]);
     N:=Module(R,m,ZBasis(cl[1]));
     assert #DirectSumRepresentation(N) eq 1 and IsIsomorphic(N,cl[1]);
+    printf ".";
+    // IsomorphismClassesOverBassOrder reads the hashes and the HNF bases of the ideals of the
+    // DirectSumRep from the hashes of the overorders and of the Picard representatives: they are
+    // the ones computed from the generators
+    SetAssertions(2);
+    _<x>:=PolynomialRing(Integers());
+    K1:=NumberField(x^2-x+3); K2:=NumberField(x^2+x+3); K:=EtaleAlgebra([K1,K2]);
+    R:=Order([PrimitiveElement(K)]);
+    cl:=IsomorphismClassesOverBassOrder(R,2);
+    assert #cl eq 15;
+    for M in cl do
+        for D in DirectSumRepresentation(M) do
+            J:=Ideal(R,Generators(D[1]));
+            assert myHash(J) eq myHash(D[1]) and ZBasis(J) eq ZBasis(D[1]);
+        end for;
+    end for;
     printf ".";
     SetAssertions(1);
     printf " all good!";

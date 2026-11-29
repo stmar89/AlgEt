@@ -46,7 +46,8 @@ declare attributes AlgEtQMod : Index, //stores the index
                               HashValue; // the integer returned by Hash
 
 import "../AlgEtQ/Ord.m" : crZQ , MatrixAtoQ , MatrixQtoA , inclusion_matrix , lattice_hnf , hash_from_hnf , all_in ,
-                           hnf , zb_from_seq , zb_from_dM , zb_seq , zb_dM , replace_zbasis_if_smaller;
+                           hnf , zb_from_seq , zb_from_dM , zb_seq , zb_dM , replace_zbasis_if_smaller ,
+                           representation_matrix;
 import "../AlgEtQ/ZBasisLLL.m" : lll_zbasis , canonical_zbasis;
 import "PowerBass.m" : is_pure_power_internal;
 import "../AlgEtQ/Quotients.m" : quotient_from_zbases;
@@ -143,7 +144,15 @@ intrinsic ModuleFromDirectSum(R::AlgEtQOrd,m::Map,seq::SeqEnum[Tup])->AlgEtQMod
     end if;
     // the sum is direct and of full rank if and only if there are dim(UA) generators of full rank
     require #gens eq Dimension(UA) and Dimension(UA) eq Rank(MatrixAtoQ(gens)) : "the sum is not direct, or not of full rank";
-    M:=Module(R,m,gens);
+    if with_maps then
+        M:=Module(R,m,gens);
+    else
+        // Since m is a ring homomorphism, J*v = { m(z)*v : z in J } is an R-module, with Z-basis
+        // the m(z)*v for z in ZBasis(J). The sum is direct: gens is a Z-basis of M. So the HNF of M
+        // is computed from gens alone, without the products of gens and ZBasis(R) (and the HNF of
+        // their dim(UA)*dim(R) rows) that the first ZBasis(M) of Module(R,m,gens) would compute.
+        M:=CreateAlgEtQMod(R,m,gens : ZSpan:=true);
+    end if;
     assert forall{d:d in dsr|Type(d[1]) eq AlgEtQIdl};
     M`DirectSumRep:=dsr;
     return M;
@@ -289,6 +298,13 @@ intrinsic AbsoluteCoordinates(seq::SeqEnum[AlgEtQElt],I::AlgEtQMod) -> SeqEnum
     return [Eltseq(r) : r in Rows(M)];
 end intrinsic;
 
+/// Given an element $x$ of the universe algebra $V$ of the module $M$, returns the matrix of the multiplication by $x$ with respect to the stored $\mathbb{Z}$-basis of $M$: its $i$-th row contains the coordinates of $x$ times the $i$-th element of the $\mathbb{Z}$-basis. It has integer entries if and only if $xM$ is contained in $M$, for example if $x=m(y)$ for an element $y$ of the order of $M$, where $m$ is the action map (see `UniverseAlgebra`). If the stored $\mathbb{Z}$-basis is replaced, for example by `ZBasisLLL`, then the matrix refers to the new one. See `RepresentationMatrix` for ideals.
+intrinsic RepresentationMatrix(x::AlgEtQElt,M::AlgEtQMod) -> AlgMatElt
+{Given an element x of the universe algebra V of the module M, returns the matrix of the multiplication by x with respect to the stored Z-basis of M: its i-th row contains the coordinates of x times the i-th element of the Z-basis. It has integer entries if and only if xM is contained in M, for example if x=m(y) for an element y of the order of M, where m is the action map (see UniverseAlgebra). If the stored Z-basis is replaced, for example by ZBasisLLL, then the matrix refers to the new one. See RepresentationMatrix for ideals.}
+    require Algebra(x) cmpeq UniverseAlgebra(M) : "the element must lie in the universe algebra of the module";
+    return representation_matrix(x,M);
+end intrinsic;
+
 intrinsic 'in'(x::AlgEtQElt , I::AlgEtQMod ) -> BoolElt
 {Returns if x is in I.}
     require Algebra(x) eq UniverseAlgebra(I) : "the elements must lie in the same algebra of definition";
@@ -359,6 +375,17 @@ intrinsic '!!'(T::AlgEtQOrd,I::AlgEtQMod) -> AlgEtQMod
         id`ZBasis:=I`ZBasis; //the ZBasis stays the same (its record, with the inclusion matrix)
         if assigned I`CanonicalZBasis then
             id`CanonicalZBasis:=I`CanonicalZBasis;
+        end if;
+        // ..and so do the hash and the index, which depend only on the lattice (as for ideals): the
+        // first myHash(id) does not compute the HNF again
+        if assigned I`Hash then
+            id`Hash:=I`Hash;
+        end if;
+        if assigned I`HashValue then
+            id`HashValue:=I`HashValue;
+        end if;
+        if assigned I`Index then
+            id`Index:=I`Index;
         end if;
         return id;
     else
@@ -507,6 +534,68 @@ end intrinsic;
     // valid input in both cases: with the generator (1,0) more, the module is O^2
     assert Index(Module(O,m,[One(V),idem[1]])) eq 1;
     assert Index(Module(O,m,[ k*One(V) : k in [1..5] ] cat [idem[1]])) eq 1;
+    printf ".";
+    // ModuleFromDirectSum with elements: the generators are a Z-basis of the module, whose HNF is
+    // computed from them alone. The module is the one generated over E by the same elements (the
+    // same Z-basis and hash, on fresh copies), and it is closed under the action of E.
+    _<x>:=PolynomialRing(Integers());
+    A:=EtaleAlgebra((x^2+5)*(x^2+20)); a:=PrimitiveElement(A);
+    E:=EquationOrder(A); O:=MaximalOrder(A);
+    Ks:=Components(A);
+    V:=EtaleAlgebra([Ks[j] : i in [1..2], j in [1..#Ks]]);
+    m:=NaturalAction(A,V);
+    // the two copies of 1_A in V (EtaleAlgebra does not keep the order of the components of A x A)
+    Vp:=[ DefiningPolynomial(L) : L in Components(V) ];
+    Ap:=[ DefiningPolynomial(L) : L in Ks ];
+    pos:=[ [ j : j in [1..#Vp] | Vp[j] eq Ap[i] ] : i in [1..#Ap] ];
+    ones:=[ V!< j in [ p[k] : p in pos ] select 1 else 0 : j in [1..#Vp] > : k in [1..2] ];
+    P,p:=PicardGroup(E);
+    I:=p(P.1);
+    vs:=[ ones[1], ones[2]+m(a)*ones[1] ];
+    for J in [ OneIdeal(E), I, E!!OneIdeal(O), 3*I ] do
+        seq:=[ <OneIdeal(E),vs[1]>, <J,vs[2]> ];
+        M:=ModuleFromDirectSum(E,m,seq);
+        N:=Module(E,m,&cat[ [ m(z)*s[2] : z in ZBasis(s[1]) ] : s in seq ]);
+        assert ZBasis(M) eq ZBasis(N) and myHash(M) eq myHash(N) and Hash(M) eq Hash(N);
+        assert forall{ 0 : z in ZBasis(M), r in ZBasis(E) | m(r)*z in M };
+    end for;
+    printf ".";
+    // T!!M for an order T contained in Order(M): the same Z-basis as M, and the same hash, hash
+    // value and index as a fresh copy (they are copied from M), also for a restriction of a
+    // restriction
+    T:=Order(ZBasis(E) cat [ 2*z : z in ZBasis(O) ]); // E c T c O
+    M:=Module(O,m,[ ones[1], 3*ones[2] ]);
+    _:=Index(M); _:=Hash(M);
+    for N in [ T!!M, E!!M, E!!(T!!M) ] do
+        F:=Module(Order(N),m,ZBasis(M)); // a fresh copy
+        assert ZBasis(N) eq ZBasis(M) and myHash(N) eq myHash(F) and Hash(N) eq Hash(F);
+        assert Index(N) eq Index(F) and N eq F;
+    end for;
+    printf ".";
+    // RepresentationMatrix with respect to the Z-basis of a module N: the i-th row contains the
+    // coordinates of b times the i-th element of the Z-basis; the matrix is conjugate to the one in
+    // the absolute basis of V, multiplicative, integral if and only if b*N is contained in N, and
+    // it refers to the new Z-basis when the stored one is replaced
+    mods:=[ Module(E,m,[ ones[1], ones[1]+m(a)*ones[2] ]), // the Z-basis is computed by
+                                                          // RepresentationMatrix
+            ModuleFromDirectSum(E,m,[ <OneIdeal(E),vs[1]>, <I,vs[2]> ]),
+            M ];
+    for N in mods do
+        bs:=[ m(a), m(a^2-3*a+1), m((a+1)/2), V!(1/3), ones[1], vs[2] ] cat [ m(z) : z in ZBasis(O) ];
+        for b in bs do
+            Mat:=RepresentationMatrix(b,N);
+            assert Type(Mat) eq AlgMatElt;
+            assert [ Eltseq(r) : r in Rows(Mat) ] eq AbsoluteCoordinates([ b*z : z in ZBasis(N) ],N);
+            assert CharacteristicPolynomial(Mat) eq CharacteristicPolynomial(RepresentationMatrix(b));
+            assert CanChangeRing(Mat,Integers()) eq forall{ z : z in ZBasis(N) | b*z in N };
+        end for;
+        assert RepresentationMatrix(bs[1]*bs[5],N) eq RepresentationMatrix(bs[1],N)*RepresentationMatrix(bs[5],N);
+        ZBasisLLL(N);
+        assert [ Eltseq(r) : r in Rows(RepresentationMatrix(bs[1],N)) ] eq AbsoluteCoordinates([ bs[1]*z : z in ZBasis(N) ],N);
+    end for;
+    // the element must be in the universe algebra, not in the algebra of the order
+    msg:=""; try _:=RepresentationMatrix(a,M); catch err msg:=err`Object; end try;
+    assert "universe algebra" in msg;
     printf ".";
     SetAssertions(1);
     printf " all good!";

@@ -19,11 +19,11 @@ import "Ord.m" : zb_from_seq;
 
 ///## Two-generating set
 
-/// A procedure that given an invertible fractional ideal $I$, stores in the attribute `Generators` of $I$ one or two elements of $I$ generating $I$. If $I$ has at most two generators, they are kept as they are (they might be zero-divisors). Otherwise, the first one is `ShortElement(I)`, a non-zerodivisor, and the second one is chosen by a deterministic process: the output does not depend on the random state.
-intrinsic TwoGeneratingSet(I::AlgEtQIdl)
-{A procedure that given an invertible fractional ideal I, stores in the attribute Generators of I one or two elements of I generating I. If I has at most two generators, they are kept as they are (they might be zero-divisors). Otherwise, the first one is ShortElement(I), a non-zerodivisor, and the second one is chosen by a deterministic process: the output does not depend on the random state.}
+/// A procedure that given an invertible fractional ideal $I$, stores in the attribute `Generators` of $I$ one or two elements of $I$ generating $I$. If $I$ has at most two generators, they are kept as they are (they might be zero-divisors), unless the vararg `Short` is set to true. Otherwise, the first one is `ShortElement(I)`, a non-zerodivisor, and the second one is chosen by a deterministic process, short modulo the first one: the output does not depend on the random state. With `Short`, the generators are computed in this way also when $I$ has at most two generators, which can be big also when $I$ is small (for example $x a$ and $x b$ for $I = x(a,b)$).
+intrinsic TwoGeneratingSet(I::AlgEtQIdl : Short:=false)
+{A procedure that given an invertible fractional ideal I, stores in the attribute Generators of I one or two elements of I generating I. If I has at most two generators, they are kept as they are (they might be zero-divisors), unless the vararg Short is set to true. Otherwise, the first one is ShortElement(I), a non-zerodivisor, and the second one is chosen by a deterministic process, short modulo the first one: the output does not depend on the random state. With Short, the generators are computed in this way also when I has at most two generators, which can be big also when I is small (for example x*a and x*b for I = x*(a,b)).}
     require IsInvertible(I) : "the ideal must be invertible";
-    if #Generators(I) gt 2 then
+    if #Generators(I) gt 2 or Short then
         a:=ShortElement(I);
         S:=Order(I);
         zbaS:=[a*z : z in ZBasis(S)];
@@ -129,6 +129,28 @@ end intrinsic;
         printf ".";
     end for;
     SetSeed(1);
+
+    // Short: a small ideal J = (a,b) given with a big generator, as (a, b+c*a) with c big, gets
+    // short generators of the same ideal; without Short the two generators are kept
+    c:=(1+PrimitiveElement(K))^40; // in E, which is an equation order
+    size:=func< ys | Max([ Max([ Abs(t) : t in AbsoluteCoordinates(y) ]) : y in ys ]) >;
+    for g in Generators(P) do
+        J:=p(g);
+        TwoGeneratingSet(J);
+        if #Generators(J) ne 2 then
+            continue;
+        end if;
+        a,b:=Explode(Generators(J));
+        I:=Ideal(E,[ a, b+c*a ]);
+        assert I eq J;
+        old:=Generators(I);
+        TwoGeneratingSet(I);
+        assert Generators(I) eq old;
+        TwoGeneratingSet(I : Short:=true);
+        assert J eq Ideal(E,Generators(I)) and forall{ y : y in Generators(I) | not IsZeroDivisor(y) };
+        assert size(Generators(I)) lt size(old);
+        printf ".";
+    end for;
 
     // test if TwoGeneratingSet makes the power faster
     // Conclusion: yes. By quite a bit!

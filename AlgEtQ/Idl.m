@@ -50,7 +50,7 @@ import "Ord.m" : crQZ , crZQ , hnf , MatrixAtoQ , MatrixQtoA , meet_zbasis , inc
                  lattice_hnf , hash_from_hnf , hnf_from_hash , all_in , zb_from_seq , zb_from_dM ,
                  zb_seq , zb_dM , replace_zbasis_if_smaller , sum_of_lattices_hnf ,
                  representation_matrix;
-import "ShortEltSmallRep.m" : short_non_zero_divisors;
+import "ShortEltSmallRep.m" : next_short_non_zero_divisor;
 
 ///# Ideals of orders in étale algebras over $\mathbb{Q}$
 /// Let $R$ be an order in an étale algebra $A$ over $\mathbb{Q}$.
@@ -1264,14 +1264,18 @@ intrinsic CoprimeRepresentative(I::AlgEtQIdl,J::AlgEtQIdl : MakeSmall:=false) ->
         Iinv:=Inverse(I); // cached
         // the LLL reduction of the HNF of Iinv, stored in Iinv: it depends only on the lattice
         zb:=ZBasisLLLFromHNF(Iinv);
+        // the candidates are the elements of short_non_zero_divisors(zb,30), generated one at a
+        // time: usually the first one works, and the others are not computed
         found:=false;
-        for z in short_non_zero_divisors(zb,30) do
+        more,z,state:=next_short_non_zero_divisor(zb,30,<0,1,0>);
+        while more do
             if is_good(z) then
                 x:=z;
                 found:=true;
                 break;
             end if;
-        end for;
+            more,z,state:=next_short_non_zero_divisor(zb,30,state);
+        end while;
         if not found then
             vprintf AlgEtQIdl,2: "CoprimeRepresentative: no candidate works, we build one prime by prime\n";
             x:=coprime_rep_from_primes(I,Iinv,zb,PrimesAbove(J));

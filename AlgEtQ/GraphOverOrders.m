@@ -88,6 +88,18 @@ intrinsic GraphOverOrders(R::AlgEtQOrd) -> GrphDir
                 gP:=Generators(P);
                 min_P:=[];
                 for S in oo_P do
+                    // The maximal order, which is in L_k when R has one singular prime, has no
+                    // minimal overorders. When it is known to be maximal (after OverOrders, which
+                    // stores it as the maximal order of the algebra, WKICM or LoadWKICM), its
+                    // primes above p would come from the components (PrimesAboveRationalPrime: the
+                    // orders of the components and the factorization of p in them), only for
+                    // MinimalOverOrdersAtPrime to return the empty set at each of them. Nothing is
+                    // stored in S`MinimalOverOrders: MinimalOverOrdersAtPrime, its only reader,
+                    // returns the empty set at once for a maximal order.
+                    if assigned S`IsMaximal and S`IsMaximal then
+                        Append(~min_P,[]);
+                        continue;
+                    end if;
                     // The primes of S above P are the primes of S above p which contain P (a prime
                     // Q of S contains P if and only if Q meet R = P): no maximal order is needed.
                     // They come from the F_p-algebra S/pS (PrimesAboveRationalPrime), and are

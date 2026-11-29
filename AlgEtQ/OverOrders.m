@@ -153,6 +153,14 @@ p_overorders_from_minimal:=function(R,P)
     while #queue gt 0 do
         pot_new:={@ @};
         for T in queue do
+            // The maximal order has no minimal overorders. It is in the queue already known to be
+            // maximal when it was known before, e.g. computed by MaximalOrder (Order returns the
+            // known object): then its primes above p would come from the components
+            // (PrimesAboveRationalPrime: the orders of the components and the factorization of p in
+            // them), only for MinimalOverOrdersAtPrime to return the empty set at each of them.
+            if assigned T`IsMaximal and T`IsMaximal then
+                continue;
+            end if;
             // the primes of T above P
             pp:={@ Q : Q in PrimesAboveRationalPrime(T,p) | all_in(gP,Q) @};
             for Q in pp do

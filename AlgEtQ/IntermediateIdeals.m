@@ -20,6 +20,62 @@ lift_map:=function(A,Q,q)
     L:=MatrixAtoQ([ Q.j@@q : j in [1..Ngens(Q)] ]);
     return func< ys | #ys eq 0 select [A|] else MatrixQtoA(A,Matrix(Rationals(),[ Eltseq(y) : y in ys ])*L) >;
 end function;
+
+maximal_intermediate_ideals:=function(I,J,n)
+// Given fractional S-ideals J c I with J ne I, and a non-negative integer n, returns the maximal
+// (with respect to inclusion) S-ideals K with J c K c I, K ne I, such that [I:K] divides n, or all
+// of them if n = 0 (_MaximalIntermediateIdeals). I/K is simple, so [I:K] = p^f for a prime p (see
+// below): only the primes p dividing n are visited, and only the K with p^f dividing n are
+// created. This is for _IntermediateIdealsOfIndex, which at each step needs only the K whose index
+// divides a given integer. The K come prime by prime, in increasing order of p, and for each p in
+// the order of MaximalSubmodules, which depends on the random state. If Index(I) is known, then
+// Index(K) = Index(I)*p^f is set: it saves the determinant of each K.
+    S:=Order(I);
+    // If J c K c I is maximal then I/K is a simple module, that is, isomorphic to S/P for some
+    // prime P of S. In particular, if p is the characteristic of S/P, then p*I c K c I.
+    // Note that I/pI is an Fp-vector space.
+    Q,q:=Quotient(I,J);
+    lift:=lift_map(Algebra(I),Q,q);
+    zbJ:=ZBasis(J);
+    max_ideals:={@ Universe({@ I @}) | @}; // not a null set: with n ne 0 it can stay empty
+    for p in PrimeDivisors(#Q) do
+        if n ne 0 and n mod p ne 0 then
+            continue;
+        end if;
+        mp:=[ p*(Q.j) : j in [1..Ngens(Q)] ];
+        mp_in_I:=lift(mp) cat zbJ; // Z-spans p*I+J
+        Qp,qp:=quo<Q|mp>;
+        rk:=Ngens(Qp);
+        assert #Qp eq p^rk;
+        // the K with [I:K] = p^f are needed only for f le e (f le rk always)
+        e:=n eq 0 select rk else Valuation(n,p);
+        Fp:=FiniteField(p);
+        // Note: Qp = Fp^rk as a vector space
+        // So its S-module structure can be realized over Fp.
+        // More precisely, given generators ai of S over Z, to find the (minimal) sub-S-modules,
+        // it is enough to look at Qp as module over Fp[ai]. In matrices we store the matrix
+        // representations of the action of the ZBasis of S on Qp.
+        // ring generators of S suffice
+        matrices:=[Matrix(Fp,[ Eltseq(qp(q(zS*(Qp.j@@qp@@q)))) : j in [1..Ngens(Qp)]]) : zS in Generators(S) ];
+        matrices:=Setseq(Seqset(matrices)); //possibly there are repetiions.
+        Qp_Rmod:=RModule(matrices);
+        max_Rmod:=MaximalSubmodules(Qp_Rmod);
+        // K/(p*I+J) = max, so K is the Z-span of mp_in_I and lifts of a basis of max: no
+        // products with ZBasis(S) are needed. [I:K] = [Qp:max] = p^(rk-Dimension(max)).
+        for max in max_Rmod do
+            f:=rk-Dimension(max);
+            if f le e then
+                K:=CreateAlgEtQIdl(S, mp_in_I cat lift([ (Qp!Eltseq(Qp_Rmod!b))@@qp : b in Basis(max) ]) : ZSpan:=true);
+                if assigned I`Index then
+                    assert2 Index(K) eq I`Index*p^f; // computed from the Z-basis of K
+                    K`Index:=I`Index*p^f;
+                end if;
+                Include(~max_ideals,K);
+            end if;
+        end for;
+    end for;
+    return max_ideals;
+end function;
 ///# Intermediate fractional ideals
 /// Let $I$ and $J$ be orders or fractional ideals in an étale algebra over $\mathbb{Q}$ satisfying $J \subseteq I$.
 /// Since the quotient $I/J$ is finite, there are finitely many fractional ideals $K$ (over a fixed order) such that $J \subseteq K \subseteq I$.
@@ -124,36 +180,7 @@ intrinsic _MaximalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQI
     if J eq I then
         return {@ @};
     else
-        // If J c K c I is maximal then I/K is a simple module, that is, isomorphic to S/P for some
-        // prime P of S. In particular, if p is the characteristic of S/P, then p*I c K c I.
-        // Note that I/pI is an Fp-vector space.
-        Q,q:=Quotient(I,J);
-        lift:=lift_map(Algebra(I),Q,q);
-        zbJ:=ZBasis(J);
-        max_ideals:={@ @};
-        for p in PrimeDivisors(#Q) do
-            mp:=[ p*(Q.j) : j in [1..Ngens(Q)] ];
-            mp_in_I:=lift(mp) cat zbJ; // Z-spans p*I+J
-            Qp,qp:=quo<Q|mp>;
-            rk:=Ngens(Qp);
-            assert #Qp eq p^rk;
-            Fp:=FiniteField(p);
-            // Note: Qp = Fp^rk as a vector space
-            // So its S-module structure can be realized over Fp.
-            // More precisely, given generators ai of S over Z, to find the (minimal) sub-S-modules,
-            // it is enough to look at Qp as module over Fp[ai]. In matrices we store the matrix
-            // representations of the action of the ZBasis of S on Qp.
-            // ring generators of S suffice
-            matrices:=[Matrix(Fp,[ Eltseq(qp(q(zS*(Qp.j@@qp@@q)))) : j in [1..Ngens(Qp)]]) : zS in Generators(S) ];
-            matrices:=Setseq(Seqset(matrices)); //possibly there are repetiions.
-            Qp_Rmod:=RModule(matrices);
-            max_Rmod:=MaximalSubmodules(Qp_Rmod);
-            // K/(p*I+J) = max, so K is the Z-span of mp_in_I and lifts of a basis of max: no
-            // products with ZBasis(S) are needed
-            max_ideals join:={@ CreateAlgEtQIdl(S, mp_in_I cat lift([ (Qp!Eltseq(Qp_Rmod!b))@@qp : b in Basis(max) ]) : ZSpan:=true)
-                                    : max in max_Rmod @};
-        end for;
-        return max_ideals;
+        return maximal_intermediate_ideals(I,J,0);
     end if;
 end intrinsic;
 // This combines the four intrinsics above
@@ -318,15 +345,20 @@ The output is produced by recursively computing the maximal ones.}
     output:={@ @};
     done:={@ @};
     while #queue gt 0 do
-        pot_new:=&join[_MaximalIntermediateIdeals(elt,J) : elt in queue ];
+        // If K c M c I then [I:K] = [I:M]*[M:K]. So, if [I:K] does not divide N (for example, if
+        // [I:K] gt N), then no K' c K has [I:K'] = N, and we want K neither in the output nor in
+        // the queue. Hence, for each M of the queue, only the maximal K c M (containing J) with
+        // [M:K] dividing N/[I:M] are computed: [M:K] is a power of a prime p, and only the p
+        // dividing N/[I:M] are visited. If [I:K] divides N and K is maximal in M, then [M:K] =
+        // [I:K]/[I:M] divides N/[I:M]: pot_new consists of the ideals of index dividing N of the
+        // join of the _MaximalIntermediateIdeals(M,J).
+        // No K of index N is lost: in a chain I = K_0 > K_1 > ... > K_r = K, with K_(i+1) maximal
+        // in K_i (it contains J), each [I:K_i] divides [I:K] = N and is lt N for i lt r:
+        // K_1,...,K_(r-1) enter the queue.
+        pot_new:=&join[maximal_intermediate_ideals(M,J,N div Index(I,M)) : M in queue ];
         output join:={@ K : K in pot_new | Index(I,K) eq N @};
         done join:=queue;
-        // If K c M c I then [I:K] = [I:M]*[M:K]. So, if [I:M] does not divide N (for example, if
-        // [I:M] ge N), then no K c M has [I:K] = N, and we don't want such M's in the queue. No K
-        // of index N is lost: in a chain I = K_0 > K_1 > ... > K_r = K, with K_(i+1) maximal in
-        // K_i (it contains J, so it is in the output of _MaximalIntermediateIdeals(K_i,J)), each
-        // [I:K_i] divides [I:K] = N and is lt N for i lt r: K_1,...,K_(r-1) enter the queue.
-        queue := {@ M : M in pot_new diff done | Index(I,M) lt N and N mod Index(I,M) eq 0 @};
+        queue := {@ M : M in pot_new diff done | Index(I,M) lt N @};
     end while;
     return output;
 end intrinsic;
@@ -454,6 +486,20 @@ end intrinsic;
     I:=E!!OneIdeal(O);
     _:=IntermediateIdeals(I,3*I,E : PrescribedMultiplicatorRing:=true); // E c (I:I) = O: valid
     failed:=false; try _:=IntermediateIdeals(OneIdeal(E),Conductor(E),O : PrescribedMultiplicatorRing:=true); catch e failed:=true; end try; assert failed;
+    printf ".";
+    // _IntermediateIdealsOfIndex computes in each M only the maximal K c M with [M:K] dividing
+    // N/[I:M]. In E = Z[3w], with w^2+w+1 = 0, the prime above 2 has index 4 (2 is inert in Z[w]
+    // and E is maximal at 2): it is skipped when 4 does not divide N/[I:M], e.g. at the first
+    // step for N = 6 and 18, which have no ideals of index N. The ideals of index N are those of
+    // IntermediateIdeals(I,N*I) of index N.
+    A:=EtaleAlgebra(x^2+x+1); w:=PrimitiveElement(A); E:=Order([3*w]);
+    I:=OneIdeal(E);
+    for N in [6,12,18,36] do
+        ii:=IntermediateIdeals(I,N*I,N);
+        jj:={@ K : K in IntermediateIdeals(I,N*I) | Index(I,K) eq N @};
+        assert #ii eq #jj and forall{ K : K in ii | K in jj };
+        assert (#ii eq 0) eq (N in [6,18]);
+    end for;
     printf ".";
     SetAssertions(1);
     printf " all good!";

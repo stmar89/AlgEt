@@ -17,7 +17,7 @@ declare attributes AlgEtQ : HasComplexConjugate;
 declare attributes AlgEtQOrd : IsConjugateStable;
 declare attributes AlgEtQIdl : IsConjugateStable;
 
-import "Ord.m" : lattice_hnf, hash_from_hnf, MatrixQtoA, crZQ, zb_from_dM;
+import "Ord.m" : lattice_hnf, hash_from_hnf, MatrixQtoA, crZQ, zb_from_dM, create_order;
 
 ///# Complex Conjugation and CM-étale algebras
 /// Let $A$ be an étale algebra over $\mathbb{Q}$ with components $K_1\times\cdots\times K_n$.
@@ -47,12 +47,27 @@ end intrinsic;
 intrinsic IsConjugateStable(O::AlgEtQOrd) -> BoolElt,AlgEtQOrd
 {Given an order O in a CM-étale algebra, returns whether O is conjugate stable and the complex conjugate.}
     if not assigned O`IsConjugateStable then
-        Ob:=Order([ ComplexConjugate(x) : x in ZBasis(O) ] : CheckIsKnownOrder:=false);
-        is_stable:=Ob eq O;
-        if is_stable then
+        // Complex conjugation is a ring automorphism of the algebra: the conjugates of a Z-basis of
+        // O are a Z-basis of the conjugate order Ob. So the closure under multiplication of Order
+        // (the products of the generators and their HNFs) and its test that the generators are
+        // integral (one minimal polynomial each) are not needed: one HNF gives the hash of Ob.
+        conj:=[ ComplexConjugate(x) : x in ZBasis(O) ];
+        H,d:=lattice_hnf(conj);
+        hash:=hash_from_hnf(H,d);
+        if GetAssertions() ge 2 then // the lattice is closed under multiplication
+            H2,d2:=lattice_hnf(conj cat [ z1*z2 : z1,z2 in conj ]);
+            assert hash_from_hnf(H2,d2) eq hash;
+        end if;
+        if hash eq myHash(O) then
+            // Ob is not created: O itself is returned, with its attributes
             O`IsConjugateStable:=<true,O>;
         else
-            IsKnownOrder(~Ob);
+            // Ob is created as Order(conj) creates it after the closure: the generators are the
+            // conjugates (in the order of a set, as there) and the Z-basis is the LLL reduction of
+            // the HNF. It is looked up among the known orders: a known order is returned as it is,
+            // so that equal orders stay identical objects, which share their attributes (and some
+            // caches compare orders with IsIdentical, e.g. the extensions of ideals in Idl.m).
+            Ob:=create_order(Algebra(O),Setseq(Seqset(conj)),[],hash,true);
             Ob`IsConjugateStable:=<false,O>;
             O`IsConjugateStable:=<false,Ob>;
         end if;
@@ -89,6 +104,11 @@ intrinsic IsConjugateStable(I::AlgEtQIdl) -> BoolElt,AlgEtQIdl
             I`IsConjugateStable:=<true,I>;
         else
             I`IsConjugateStable:=<false,Ib>;
+            // Complex conjugation is an involution: the conjugate of Ib is I, over the conjugate O
+            // of Ob (see IsConjugateStable for orders), and Ib is not conjugate stable either: if
+            // O is not stable, neither is Ob, the order of Ib; otherwise Ib ne I. So a second
+            // conjugation returns I, with its attributes.
+            Ib`IsConjugateStable:=<false,I>;
         end if;
     end if;
     return Explode(I`IsConjugateStable);
@@ -140,6 +160,43 @@ end intrinsic;
         end if;
     end for;
     assert checked gt 0;
+    printf ".";
+    // the conjugate of an order, created from the HNF of the conjugates of a Z-basis, is the one
+    // that Order creates with its closure under multiplication, and its conjugate is the order
+    // itself. The overorders of R are conjugate stable. The conjugate of the equation order E2 of a
+    // new algebra is not known: it is created; a copy of E2 gets it back as a known order.
+    E2:=EquationOrder(EtaleAlgebra(f));
+    nonstable:=0; created:=0;
+    for T in oo cat [ E2, Order(ZBasis(E2) : Check:=0, CheckIsKnownOrder:=false) ] do
+        _:=myHash(T); // the working Z-basis is not replaced below: the generators depend on it
+        conj:=[ ComplexConjugate(x) : x in ZBasis(T) ];
+        Tb2:=Order(conj : CheckIsKnownOrder:=false);
+        known:=exists{ U : U in Algebra(T)`KnownOrders | U eq Tb2 };
+        stable,Tb:=IsConjugateStable(T);
+        assert myHash(Tb) eq myHash(Tb2) and stable eq (T eq Tb2);
+        if stable then
+            assert IsIdentical(Tb,T);
+        else
+            assert IsIdentical(ComplexConjugate(Tb),T) and IsIdentical(Tb,Order(conj));
+            if not known then
+                assert ZBasis(Tb) eq ZBasis(Tb2) and Generators(Tb) eq Generators(Tb2);
+                created+:=1;
+            end if;
+            nonstable+:=1;
+        end if;
+    end for;
+    assert nonstable eq 2 and created eq 1;
+    printf ".";
+    // the conjugate of the conjugate of an ideal which is not conjugate stable is the ideal itself:
+    // over an order which is not conjugate stable (E) and over one which is (O); a fresh copy of
+    // the conjugate gives an equal ideal over the same order
+    for I in [ Ideal(E,[ K!2, pi+1 ]), pi*O ] do
+        stable,Ib:=IsConjugateStable(I);
+        assert not stable and IsIdentical(ComplexConjugate(Ib),I);
+        stable2,I2:=IsConjugateStable(Ideal(Order(Ib),ZBasis(Ib)));
+        assert not stable2 and IsIdentical(Order(I2),Order(I)) and I2 eq I;
+    end for;
+    assert ComplexConjugate(pi*O) eq pib*O;
     printf ".";
     SetAssertions(1);
     printf " all good!";

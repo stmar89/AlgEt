@@ -13,6 +13,8 @@ freeze;
 
 declare verbose ICMAbstract, 3;
 
+import "PicardGroup.m" : valid_for;
+
 declare attributes AlgEtQOrd: ICMAbstractRep;
 
 declare type AlgEtQICM[AlgEtQICMElt];
@@ -20,6 +22,10 @@ declare type AlgEtQICM[AlgEtQICMElt];
 declare attributes AlgEtQICM : Order,
                                GRH, // whether GRH is assumed for the Picard groups, see
                                     // IdealClassMonoidAbstract
+                               PicardGroups, // an associative array T -> <PT,pT,flag>: the Picard
+                                             // groups used by the monoid, with the GRH flag of
+                                             // PicardGroup(T) (whether it depends on GRH), see
+                                             // pinned_picard_group
                                ExtensionMapsPics, // an associative array with extension maps
                                                   // Pic(S)->Pic(T)
                                Map,
@@ -59,7 +65,10 @@ end intrinsic;
 
 intrinsic IsCoercible(icm::AlgEtQICM, x::.) -> BoolElt, .
 {Return whether the element is coercible into icm and the result of the coercion if so.}
-    if Parent(x) cmpeq icm then
+    // IsIdentical: a class of another monoid of the same order (e.g. one computed with another GRH)
+    // is an element of other Picard groups (see pinned_picard_group): it goes through its
+    // representative, as for an overorder
+    if Type(x) eq AlgEtQICMElt and IsIdentical(Parent(x),icm) then
         return true,x;
     elif Type(x) eq AlgEtQICMElt and Order(icm) subset Order(Parent(x)) then
         return true,(Order(icm)!!RepresentativeMap(Parent(x))(x))@@RepresentativeMap(icm);
@@ -118,6 +127,10 @@ end intrinsic;
 
 intrinsic 'eq'(x::AlgEtQICMElt,y::AlgEtQICMElt)->BoolElt
 {Returns whether the two elements define the same class.}
+    if not IsIdentical(Parent(x),Parent(y)) and Parent(x) eq Parent(y) then
+        // another monoid of the same order, with other Picard groups (see pinned_picard_group)
+        y:=Parent(x)!y;
+    end if;
     return WEClass(x) eq WEClass(y) and PicClass(x) eq PicClass(y);
 end intrinsic;
 
@@ -134,16 +147,52 @@ end intrinsic;
 // Operations and extension map between Pic //
 //////////////////////////////////////////////
 
+pinned_picard_group:=function(icm,T)
+// Given the icm of an order R and an overorder T of R, returns PicardGroup(T : GRH:=icm`GRH) as
+// it was at the first call, stored in the attribute PicardGroups of icm. The classes of icm keep
+// elements of these groups, while PicardGroup computes and stores a new group when a result
+// computed under GRH is asked without GRH (e.g. by ICM): every operation of icm uses this function
+// instead of PicardGroup.
+    if not assigned icm`PicardGroups then
+        icm`PicardGroups:=AssociativeArray();
+    end if;
+    if not IsDefined(icm`PicardGroups,T) then
+        PT,pT:=PicardGroup(T : GRH:=icm`GRH);
+        // the flag stored with the group: false also under GRH if PicardGroup returned a group
+        // computed without GRH
+        assert IsIdentical(T`PicardGroup[1],PT);
+        icm`PicardGroups[T]:=<PT,pT,T`PicardGroup[3]>;
+    end if;
+    return icm`PicardGroups[T][1],icm`PicardGroups[T][2];
+end function;
+
+uses_GRH:=function(icm)
+// Whether the classes of icm computed so far depend on GRH: icm was asked with GRH and one of the
+// Picard groups it uses was computed under GRH. A monoid asked with GRH whose groups were all
+// computed without GRH (e.g. stored by ICM before) holds without GRH, as ICM and ICM_bar store the
+// flag actually used.
+    return icm`GRH and assigned icm`PicardGroups and
+                       exists{ T : T in Keys(icm`PicardGroups) | icm`PicardGroups[T][3] };
+end function;
+
 ext_map_Pic:=function(icm,S)
 // this function takes as input the icm of an order R, and an overorder S of R.
-// it returns the extension map Pic(R)->Pic(S).
+// it returns the extension map Pic(R)->Pic(S), between the groups of pinned_picard_group.
 // this populates the attribute ExtensionMapsPics of icm
     if not assigned icm`ExtensionMapsPics then
         icm`ExtensionMapsPics:=AssociativeArray();
     end if;
     test:=IsDefined(icm`ExtensionMapsPics,S);
     if not test then
-        icm`ExtensionMapsPics[S]:=ExtensionHomPicardGroups(Order(icm),S : GRH:=icm`GRH);
+        // as ExtensionHomPicardGroups, which would use the groups stored now in R and S
+        R:=Order(icm);
+        PR,pR:=pinned_picard_group(icm,R);
+        PS,pS:=pinned_picard_group(icm,S);
+        if S eq R then
+            icm`ExtensionMapsPics[S]:=IdentityHomomorphism(PR);
+        else
+            icm`ExtensionMapsPics[S]:=hom<PR->PS|[(S!!(PR.i@pR))@@pS : i in [1..Ngens(PR)]]>;
+        end if;
     end if;
     return icm`ExtensionMapsPics[S];
 end function;
@@ -152,11 +201,15 @@ intrinsic '*'(x::AlgEtQICMElt,y::AlgEtQICMElt)->AlgEtQICMElt
 {Returns ideal class corresponding to the product of the two given ideal classes.}
     icm:=Parent(x);
     require icm eq Parent(y) : "The classes do not belong to the same ideal class monoid.";
+    if not IsIdentical(icm,Parent(y)) then
+        // another monoid of the same order, with other Picard groups (see pinned_picard_group)
+        y:=icm!y;
+    end if;
     Sx:=MultiplicatorRing(x);
     Sy:=MultiplicatorRing(y);
     wxy:=WEClass(x)*WEClass(y);
     Sxy:=MultiplicatorRing(wxy);
-    _,pxy:=PicardGroup(Sxy : GRH:=icm`GRH);
+    _,pxy:=pinned_picard_group(icm,Sxy);
     ext_x:=ext_map_Pic(icm,Sx);
     ext_y:=ext_map_Pic(icm,Sy);
     ext_xy:=ext_map_Pic(icm,Sxy);
@@ -185,10 +238,16 @@ end intrinsic;
 // icm //
 /////////
 
-/// Returns the ideal class monoid of the given order together with a map (with preimages) sending each class to a representative (determined by `WeakEquivalenceClassMonoid` and `PicardGroup`). The parameter `GRH` (default false) can be set to true to assume GRH: it is used for all the Picard groups of the overorders, also by the operations on the classes. The output is stored in $R$: a monoid computed without GRH is returned also when GRH is assumed, while one computed under GRH is computed again when it is asked without GRH (as for `PicardGroup`).
+/// Returns the ideal class monoid of the given order together with a map (with preimages) sending each class to a representative (determined by `WeakEquivalenceClassMonoid` and `PicardGroup`). The parameter `GRH` (default false) can be set to true to assume GRH: it is used for all the Picard groups of the overorders, also by the operations on the classes. The monoid keeps the Picard groups it uses, so that its classes remain valid after the Picard groups of the overorders are computed again without GRH (e.g. by `ICM`). The output is stored in $R$: a monoid computed without GRH is returned also when GRH is assumed, while one computed under GRH is computed again when it is asked without GRH (as for `PicardGroup`), unless none of the Picard groups it has used depends on GRH (e.g. because they had been computed before without GRH): then it is returned, and it does not assume GRH from then on.
 intrinsic IdealClassMonoidAbstract(R::AlgEtQOrd : GRH:=false) -> AlgEtQICM,Map
-{Returns the ideal class monoid of the given order together with a map (with preimages) sending each class to a representative (determined by WeakEquivalenceClassMonoid and PicardGroup). The parameter GRH (default false) can be set to true to assume GRH: it is used for all the Picard groups of the overorders, also by the operations on the classes. The output is stored in R: a monoid computed without GRH is returned also when GRH is assumed, while one computed under GRH is computed again when it is asked without GRH (as for PicardGroup).}
-    if not assigned R`ICMAbstractRep or not (GRH or not R`ICMAbstractRep`GRH) then
+{Returns the ideal class monoid of the given order together with a map (with preimages) sending each class to a representative (determined by WeakEquivalenceClassMonoid and PicardGroup). The parameter GRH (default false) can be set to true to assume GRH: it is used for all the Picard groups of the overorders, also by the operations on the classes. The monoid keeps the Picard groups it uses, so that its classes remain valid after the Picard groups of the overorders are computed again without GRH (e.g. by ICM). The output is stored in R: a monoid computed without GRH is returned also when GRH is assumed, while one computed under GRH is computed again when it is asked without GRH (as for PicardGroup), unless none of the Picard groups it has used depends on GRH (e.g. because they had been computed before without GRH): then it is returned, and it does not assume GRH from then on.}
+    if assigned R`ICMAbstractRep and not GRH and R`ICMAbstractRep`GRH and not uses_GRH(R`ICMAbstractRep) then
+        // asked with GRH, but nothing computed so far depends on it: the monoid is kept, and it
+        // does not assume GRH from now on (the Picard groups it still has to use are computed
+        // without GRH)
+        R`ICMAbstractRep`GRH:=false;
+    end if;
+    if not assigned R`ICMAbstractRep or not valid_for(R`ICMAbstractRep`GRH,GRH) then
         icm:=New(AlgEtQICM);
         W,w:=WeakEquivalenceClassMonoidAbstract(R);
         icm`Order:=R;
@@ -204,7 +263,7 @@ intrinsic IdealClassMonoidAbstract(R::AlgEtQOrd : GRH:=false) -> AlgEtQICM,Map
             yw:=y@@w;
             y_inv:=ColonIdeal(y,Ideal(yw)); // Ideal(yw)*y_inv = y
             T:=MultiplicatorRing(y);
-            _,pT:=PicardGroup(T : GRH:=GRH);
+            _,pT:=pinned_picard_group(icm,T);
             y_inv:=(T!!y_inv)@@pT;
             return CreateAlgEtQICMElt(icm,yw,y_inv,pT);
         end function;
@@ -270,7 +329,7 @@ intrinsic '#'(icm::AlgEtQICM)->RngIntElt
     size:=0;
     W:=WeakEquivalenceClassMonoidAbstract(Order(icm));
     for T->v in Array(W) do
-        size +:= #v*#PicardGroup(T : GRH:=icm`GRH);
+        size +:= #v*#pinned_picard_group(icm,T);
     end for;
     return size;
 end intrinsic;
@@ -283,7 +342,7 @@ intrinsic Classes(icm::AlgEtQICM)->SeqEnum[AlgEtQICMElt]
     // in the order of OverOrders(R), which is reproducible (the keys of the array are not)
     for T in OverOrders(Order(icm)) do
         WT:=arr[T];
-        PT,pT:=PicardGroup(T : GRH:=icm`GRH);
+        PT,pT:=pinned_picard_group(icm,T);
         output cat:=[CreateAlgEtQICMElt(icm,w,z,pT):w in WT, z in PT];
     end for;
     return output;
@@ -419,9 +478,35 @@ end intrinsic;
     assert forall{ c : c in [ a*b : a,b in cl[1..4] ] |
                                 IsIdentical(Parent(PicClass(c)),PicardGroup(MultiplicatorRing(c) : GRH:=true)) };
     assert #icm1 eq #cl;
+    ab:=[ <i,j,cl[i]*cl[j]> : i,j in [1..6] ];
     icm2:=IdealClassMonoidAbstract(E);
     icm3:=IdealClassMonoidAbstract(E : GRH:=true);
     assert not IsIdentical(icm1,icm2) and IsIdentical(icm2,icm3) and #icm2 eq #icm1;
+    // #icm2 has computed and stored new Picard groups of the overorders, without GRH. icm1 keeps
+    // the groups it used: its classes, their products, the coercions and the equality still work,
+    // also with the classes of icm2, which are coerced into icm1.
+    assert exists{ c : c in cl | not IsIdentical(Parent(PicClass(c)),PicardGroup(MultiplicatorRing(c))) };
+    assert forall{ c : c in cl | icm1!w1(c) eq c };
+    cs:=Classes(icm1);
+    assert #cs eq #cl and forall{ i : i in [1..#cl] | cs[i] eq cl[i] };
+    assert forall{ t : t in ab | t[3] eq cl[t[1]]*cl[t[2]] and t[3] eq (w1(cl[t[1]])*w1(cl[t[2]]))@@w1 };
+    assert #icm1 eq #cl and One(icm1) eq icm1!E and IsOne(icm1!OneIdeal(E));
+    cl2:=Classes(icm2);
+    cl21:=[ icm1!c : c in cl2 ];
+    assert forall{ c : c in cl21 | IsIdentical(Parent(c),icm1) } and Seqset(cl21) eq Seqset(cl);
+    assert forall{ i : i in [1..#cl2] | cl2[i] eq cl21[i] and cl21[i] eq cl2[i] };
+    assert forall{ i : i in [1..6] | cl[i]*cl2[i] eq cl[i]*cl21[i] and cl2[i]*cl[i] eq cl[i]*cl2[i] };
+    printf ".";
+
+    // a monoid asked with GRH whose Picard groups were all computed before without GRH does not
+    // depend on GRH: it is returned also without GRH, and it does not assume GRH any more
+    _<x>:=PolynomialRing(Integers());
+    E:=EquationOrder(EtaleAlgebra((x^2+5)*(x^2+20)));
+    _:=ICM(E); // the Picard groups of the overorders, without GRH
+    icm1:=IdealClassMonoidAbstract(E : GRH:=true);
+    n:=#icm1; // uses the Picard groups of all the overorders
+    icm2:=IdealClassMonoidAbstract(E);
+    assert IsIdentical(icm1,icm2) and not icm2`GRH and #icm2 eq n;
     printf ".";
 
     // classes of the monoid of an overorder are coerced

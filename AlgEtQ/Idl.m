@@ -77,10 +77,15 @@ CreateAlgEtQIdl:=function(S,gens : ZSpan:=false)
     I:=New(AlgEtQIdl);
     I`Algebra:=A;
     I`Order:=S;
-    // We remove the repeated generators. This is fast since AlgEtQElt has a Hash intrinsic.
-    // An indexed set keeps the order of the generators: changing it can make the HNFs computed
-    // later slower.
-    gens:=IndexedSetToSequence({@ g : g in gens @});
+    if not ZSpan then
+        // We remove the repeated generators. This is fast since AlgEtQElt has a Hash intrinsic.
+        // An indexed set keeps the order of the generators: changing it can make the HNFs
+        // computed later slower.
+        // Not with ZSpan: the generators are then replaced by the HNF basis below, which repeated
+        // elements do not change (the same H and d), and hashing them costs more than the
+        // repeated rows cost in the HNF (e.g. the products of generators and a Z-basis in '*').
+        gens:=IndexedSetToSequence({@ g : g in gens @});
+    end if;
     if ZSpan or #gens gt AbsoluteDimension(A) then
         if not ZSpan then
             vprint AlgEtQIdl,3: "CreateAlgEtQIdl: too many gens";

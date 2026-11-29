@@ -16,6 +16,8 @@ declare attributes AlgEtQIdl : InertiaDegree,
 
 declare verbose Uniformizers, 3;
 
+import "Ord.m" : all_in;
+
 // we continue the doc of FactPrimes.m
 
 ///## Valuations, and primes of the maximal order
@@ -30,36 +32,61 @@ valuation_at_invertible_prime:=function(J,P)
     end if;
     S:=Order(P);
     p:=MinimalInteger(P); // P meet Z = pZ
-    f:=Ilog(p,Integers()!Index(S,P));
+    f:=InertiaDegree(P);
     k:=Valuation(Integers()!Index(S,J),p) div f;
     v:=Valuation(Integers()!Index(S,J+P^k),p) div f;
     assert2 (J+P^(k+1)) eq (J+P^k); // v < k+1: the bound holds
     return v;
 end function;
 
-/// Given an element $x$ and a prime $P$ of an order $S$, returns the valuation of $x$ at $P$. Either $S$ is the maximal order, or $P$ is invertible and $x$ is not a zero-divisor; in the second case the maximal order is not computed.
+/// Given an element $x$ and an invertible prime $P$ of an order $S$ (for example, any prime of the maximal order), returns the valuation of $x$ at $P$. The localization of $S$ at $P$ is a discrete valuation ring whose field of fractions is one of the number fields of the algebra, and the valuation of $x$ is the one of its component in that number field: it is Infinity if this component is $0$, for example if $x$ is $0$. The maximal order is not computed.
 intrinsic Valuation(x::AlgEtQElt,P::AlgEtQIdl) -> RngIntElt
-{Given an element x and a prime P of an order S, returns the valuation of x at P. Either S is the maximal order, or P is invertible and x is not a zero-divisor; in the second case the maximal order is not computed.}
-    OO:=Order(P);
+{Given an element x and an invertible prime P of an order S (for example, any prime of the maximal order), returns the valuation of x at P. The localization of S at P is a discrete valuation ring whose field of fractions is one of the number fields of the algebra, and the valuation of x is the one of its component in that number field: it is Infinity if this component is 0, for example if x is 0. The maximal order is not computed.}
+    S:=Order(P);
     require IsPrime(P): "P must be a prime";
-    if (assigned OO`IsMaximal and OO`IsMaximal) or (assigned Algebra(OO)`MaximalOrder and IsMaximal(OO)) then
+    if (assigned S`IsMaximal and S`IsMaximal) or (assigned Algebra(S)`MaximalOrder and IsMaximal(S)) then
         _,comp:=IsProductOfIdeals(P);
         ind:=[ i : i in [1..#comp] | not One(NumberField(Order(comp[i]))) in comp[i] ];
         assert #ind eq 1;
         ind:=ind[1];
-        return Valuation(Components(x)[ind],comp[ind]);
+        return Valuation(Components(x)[ind],comp[ind]); // Infinity if the component is 0
     end if;
-    require IsInvertible(P): "P must be a prime of the maximal order, or an invertible prime";
-    require not IsZeroDivisor(x): "x must not be a zero-divisor, unless P is a prime of the maximal order";
-    return Valuation(x*OneIdeal(OO),P);
+    require IsInvertible(P): "P must be an invertible prime";
+    if IsZeroDivisor(x) then
+        // Let K be the number field of A which is the field of fractions of the discrete valuation
+        // ring S_P (the localization at P kills the other components of A), and x_K the component
+        // of x in K. Ann_S(x) = { s in S : s*x = 0 } is not contained in P if and only if x is 0 in
+        // S_P, that is, x_K = 0: then the valuation is Infinity. Otherwise every z in Ann_S(x) has
+        // z_K = 0, so x+z has the same valuation as x. Ann_S(x) is a lattice of full rank in the
+        // product of the number fields in which x is 0, so some z in it is non-zero in each of
+        // them, and then x+z is not a zero-divisor. We take z = sum of t^(i-1)*ann[i] for
+        // t = 1, 2, ...: for each of these number fields, the component of z is a polynomial in t
+        // of degree less than #ann which is not identically 0, so at most #ann-1 values of t fail.
+        zb:=ZBasis(S);
+        M:=Matrix(Rationals(),AbsoluteCoordinates([ z*x : z in zb ]));
+        ker:=KernelMatrix(Matrix(Integers(),Denominator(M)*M)); // rows c with sum c[k]*zb[k]*x = 0
+        ann:=[ DotProduct(Eltseq(c),zb) : c in Rows(ker) ]; // a Z-basis of Ann_S(x)
+        if not all_in(ann,P) then
+            return Infinity();
+        end if;
+        t:=1;
+        y:=x+&+ann;
+        while IsZeroDivisor(y) do
+            t+:=1;
+            assert t le (#ann-1)*#Components(Algebra(S))+1;
+            y:=x+&+[ t^(i-1)*ann[i] : i in [1..#ann] ];
+        end while;
+        x:=y;
+    end if;
+    return Valuation(x*OneIdeal(S),P);
 end intrinsic;
 
-/// Given a fractional ideal $I$ and a prime $P$ of the same order $S$, returns the valuation of $I$ at $P$. Either $S$ is the maximal order, or $P$ is invertible, so that the localization of $S$ at $P$ is a discrete valuation ring; in the second case the maximal order is not computed.
+/// Given a fractional ideal $I$ and an invertible prime $P$ of the same order $S$ (for example, any prime of the maximal order), returns the valuation of $I$ at $P$, which is well defined since the localization of $S$ at $P$ is a discrete valuation ring. The maximal order is not computed.
 intrinsic Valuation(I::AlgEtQIdl,P::AlgEtQIdl) -> RngIntElt
-{Given a fractional ideal I and a prime P of the same order S, returns the valuation of I at P. Either S is the maximal order, or P is invertible, so that the localization of S at P is a discrete valuation ring; in the second case the maximal order is not computed.}
-    OO:=Order(P);
-    require Order(I) eq OO and IsPrime(P): "P must be a prime of the order of I";
-    if (assigned OO`IsMaximal and OO`IsMaximal) or (assigned Algebra(OO)`MaximalOrder and IsMaximal(OO)) then
+{Given a fractional ideal I and an invertible prime P of the same order S (for example, any prime of the maximal order), returns the valuation of I at P, which is well defined since the localization of S at P is a discrete valuation ring. The maximal order is not computed.}
+    S:=Order(P);
+    require Order(I) eq S and IsPrime(P): "P must be a prime of the order of I";
+    if (assigned S`IsMaximal and S`IsMaximal) or (assigned Algebra(S)`MaximalOrder and IsMaximal(S)) then
         _,compI:=IsProductOfIdeals(I);
         _,compP:=IsProductOfIdeals(P);
         ind:=[ i : i in [1..#compP] | not One(NumberField(Order(compP[i]))) in compP[i] ];
@@ -67,24 +94,25 @@ intrinsic Valuation(I::AlgEtQIdl,P::AlgEtQIdl) -> RngIntElt
         ind:=ind[1];
         return Valuation(compI[ind],compP[ind]);
     end if;
-    require IsInvertible(P): "P must be a prime of the maximal order, or an invertible prime";
-    // d*I is integral: v_P(I) = v_P(d*I) - v_P(d), with v_P(d) = v_p(d)*v_P(p)
+    require IsInvertible(P): "P must be an invertible prime";
+    // d*I is integral: v_P(I) = v_P(d*I) - v_P(d), with v_P(d) = v_p(d)*v_P(p) and v_P(p) the
+    // ramification index of P (stored in P)
     J,d:=MakeIntegral(I);
     v:=valuation_at_invertible_prime(J,P);
     p:=MinimalInteger(P);
     if d mod p eq 0 then
-        v -:= Valuation(d,p)*valuation_at_invertible_prime(p*OneIdeal(OO),P);
+        v -:= Valuation(d,p)*RamificationIndex(P);
     end if;
     return v;
 end intrinsic;
 
-/// Given a prime $P$ of the maximal order $\mathcal{O}$ above the rational prime $p$, it returns the inertia degree of $P$, that is, the index of the finite field extension $\mathbb{F}_p \to \mathcal{O}/P$.
+/// Given a prime $P$ of an order $S$ above the rational prime $p$, returns the inertia degree of $P$, that is, the degree of the finite field extension $\mathbb{F}_p \to S/P$. If $P$ is invertible, then it is the inertia degree of the unique prime of the maximal order above $P$. The maximal order is not computed.
 intrinsic InertiaDegree(P::AlgEtQIdl) -> RngIntElt
-{Given a prime P of the maximal order O above the rational prime p, it returns the inertia degree of P, that is, the index of the finite field extension GF(p)->O/P.}
+{Given a prime P of an order S above the rational prime p, returns the inertia degree of P, that is, the degree of the finite field extension GF(p)->S/P. If P is invertible, then it is the inertia degree of the unique prime of the maximal order above P. The maximal order is not computed.}
     if not assigned P`InertiaDegree then
-        OO:=Order(P);
-        require IsMaximal(OO) and IsPrime(P): "The input needs to be a prime of the maximal order.";
-        q:=Integers()!Index(OO,P);
+        S:=Order(P);
+        require IsPrime(P): "P must be a prime";
+        q:=Integers()!Index(S,P);
         p:=MinimalInteger(P); // P meet Z = pZ
         f:=Ilog(p,q);
         assert p^f eq q;
@@ -93,12 +121,11 @@ intrinsic InertiaDegree(P::AlgEtQIdl) -> RngIntElt
     return P`InertiaDegree;
 end intrinsic;
 
-/// Given a prime $P$ of the maximal order $\mathcal{O}$, it returns the ramification index of $P$.
+/// Given an invertible prime $P$ of an order $S$ (for example, any prime of the maximal order) above the rational prime $p$, returns the ramification index of $P$, that is, the valuation of $p$ at $P$. The localization of $S$ at $P$ is the localization of the maximal order at the unique prime above $P$, so this is also the ramification index of that prime. The maximal order is not computed.
 intrinsic RamificationIndex(P::AlgEtQIdl) -> RngIntElt
-{Given a prime P of the maximal order O, it returns the ramification index of P.}
+{Given an invertible prime P of an order S (for example, any prime of the maximal order) above the rational prime p, returns the ramification index of P, that is, the valuation of p at P. The localization of S at P is the localization of the maximal order at the unique prime above P, so this is also the ramification index of that prime. The maximal order is not computed.}
     if not assigned P`RamificationIndex then
-        OO:=Order(P);
-        require IsMaximal(OO) and IsPrime(P): "The input needs to be a prime of the maximal order.";
+        require IsPrime(P) and IsInvertible(P): "P must be an invertible prime";
         p:=MinimalInteger(P); // P meet Z = pZ
         P`RamificationIndex:=Valuation(Algebra(P)!p,P);
     end if;
@@ -211,28 +238,54 @@ end intrinsic;
     printf ".";
     // Valuation at an invertible prime P of a non-maximal order, without the maximal order: the
     // same as the valuation at the prime P*O of the maximal order, for fractional ideals (also not
-    // coprime with the conductor) and elements; a singular prime is refused
+    // coprime with the conductor) and elements, also zero-divisors and 0 (Infinity when the
+    // component of the element in the number field of P is 0); a singular prime is refused
     _<x>:=PolynomialRing(Integers());
-    for f in [ (x^2+5)*(x^2+7), x^6+3*x^5+99*x^2+2997 ] do
+    for f in [ (x^2+5)*(x^2+7), x^6+3*x^5+99*x^2+2997, (x-1)*(x^2+5)*(x^2+7) ] do
         A:=EtaleAlgebra(f); E:=EquationOrder(A); a:=PrimitiveElement(A);
         pp:=&cat[ PrimesAbove(q*OneIdeal(E)) : q in [2,3,5,7] ];
         reg:=[ P : P in pp | IsInvertible(P) ];
         sing:=[ P : P in pp | not IsInvertible(P) ];
         ids:=[ (1/6)*reg[1]^2*reg[#reg], reg[2]^3*(2*a+1)*OneIdeal(E), (1/35)*OneIdeal(E) ] cat [ P*Q : P in sing, Q in reg[1..2] ];
-        elts:=[ a, 2*a+1, (a^2-3)/10, A!12 ];
+        es:=OrthogonalIdempotents(A);
+        zds:=#es eq 1 select [] else [ es[1], (2*a+1)*es[#es], (a^2-3)/10*es[1], 6*es[#es], 7*(1-es[1]) ];
+        elts:=[ a, 2*a+1, (a^2-3)/10, A!12 ] cat zds cat [ A!0 ];
         vals:=[ [ Valuation(I,P) : P in reg ] : I in ids ];
         evals:=[ [ Valuation(y,P) : P in reg ] : y in elts ];
+        efs:=[ <RamificationIndex(P),InertiaDegree(P)> : P in reg ];
+        fsing:=[ InertiaDegree(P) : P in sing ]; // also for the non-invertible primes
         assert not assigned A`MaximalOrder;
         O:=MaximalOrder(A);
         regO:=[ O!!P : P in reg ]; // the primes of O above the regular primes
         assert forall{ P : P in regO | IsPrime(P) };
         assert vals eq [ [ Valuation(O!!I,P) : P in regO ] : I in ids ];
         assert evals eq [ [ Valuation(y,P) : P in regO ] : y in elts ];
+        // e and f of an invertible prime are those of the prime of O above it
+        assert efs eq [ <RamificationIndex(P),InertiaDegree(P)> : P in regO ];
+        assert forall{ i : i in [1..#sing] | MinimalInteger(sing[i])^fsing[i] eq Index(E,sing[i]) };
         if #sing gt 0 then
             try _:=Valuation(ids[1],sing[1]); ok:=false; catch e ok:=true; end try;
             assert ok;
+            try _:=RamificationIndex(sing[1]); ok:=false; catch e ok:=true; end try;
+            assert ok;
         end if;
     end for;
+    printf ".";
+    // Z[x]/(x^3+x) = Z x Z[i] (the resultant of x and x^2+1 is 1) is maximal, but this is not known
+    // when the valuations are computed: at each prime above 2 and 5, one of the two idempotents has
+    // valuation 0 and the other Infinity, and p times the first has the valuation of p
+    _<x>:=PolynomialRing(Integers());
+    A:=EtaleAlgebra(x^3+x); E:=EquationOrder(A); es:=OrthogonalIdempotents(A);
+    for p in [2,5] do
+        for P in PrimesAbove(p*OneIdeal(E)) do
+            vs:=[ Valuation(e,P) : e in es ];
+            assert Sort(vs) eq [ 0, Infinity() ];
+            e:=es[Index(vs,0)];
+            assert Valuation(p*e,P) eq Valuation(A!p,P) and Valuation(A!p,P) ge 1;
+            assert Valuation(A!0,P) eq Infinity();
+        end for;
+    end for;
+    assert not assigned E`IsMaximal and not assigned A`MaximalOrder;
     printf ".";
     SetAssertions(1);
     printf " all good!";

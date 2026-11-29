@@ -23,14 +23,18 @@ declare attributes AlgEtQIdl : ShortElement, SmallRepresentative;
 // ShortElement
 //------------
 
-short_non_zero_divisors:=function(zb,N)
+short_non_zero_divisors:=function(zb,N : First:=false)
 // Given a short Z-basis zb of a fractional ideal, returns short elements of the ideal which are not
 // zero-divisors, in a fixed order: the elements of zb which are not zero-divisors, then the ones
 // among N combinations of the elements of zb with coefficients in [-3..3] from a Lehmer generator
 // with a fixed initial state. The combinations are needed in products of number fields, where the
 // elements of zb can all be zero-divisors (for example for an ideal of the maximal order). The
-// output depends only on zb: it is not random.
+// output depends only on zb: it is not random. With First, only the first of these elements is
+// returned (a sequence with at most one element), and no other combination is computed.
     cands:=[ z : z in zb | not IsZeroDivisor(z) ];
+    if First and #cands gt 0 then
+        return cands[1..1];
+    end if;
     s:=1;
     for k in [1..N] do
         cs:=[];
@@ -41,28 +45,38 @@ short_non_zero_divisors:=function(zb,N)
         z:=DotProduct(cs,zb);
         if not IsZeroDivisor(z) then
             Append(~cands,z);
+            if First then
+                break;
+            end if;
         end if;
     end for;
     return cands;
 end function;
 
-/// Given a fractional ideal $I$, returns a non-zerodivisor in $I$ with small coefficients (in the LLL sense). This is achieved by picking, among the non-zerodivisors in an LLL-reduced $\mathbb{Z}$-basis of $I$ (in the absolute coordinates), one whose norm has the smallest absolute value. If all the elements of this basis are zerodivisors, then combinations of them with small coefficients, in a fixed order, are used instead: the output is not random. If the stored ZBasis is not LLL-reduced, it will be changed to an LLL-reduced one.
+/// Given a fractional ideal $I$, returns a non-zerodivisor in $I$ with small coefficients (in the LLL sense). This is achieved by picking, among the non-zerodivisors in an LLL-reduced $\mathbb{Z}$-basis of $I$ (in the absolute coordinates), one whose norm has the smallest absolute value. If all the elements of this basis are zerodivisors, then the first combination of them with small coefficients, in a fixed order, which is not a zerodivisor is returned: the output is not random. If the stored ZBasis is not LLL-reduced, it will be changed to an LLL-reduced one.
 intrinsic ShortElement(I::AlgEtQIdl) ->AlgEtQElt
-{Given a fractional ideal I, returns a non-zerodivisor in I with small coefficients (in the LLL sense). This is achieved by picking, among the non-zerodivisors in an LLL-reduced Z-basis of I (in the absolute coordinates), one whose norm has the smallest absolute value. If all the elements of this basis are zerodivisors, then combinations of them with small coefficients, in a fixed order, are used instead: the output is not random. If the stored ZBasis is not LLL-reduced, it will be changed to an LLL-reduced one.}
+{Given a fractional ideal I, returns a non-zerodivisor in I with small coefficients (in the LLL sense). This is achieved by picking, among the non-zerodivisors in an LLL-reduced Z-basis of I (in the absolute coordinates), one whose norm has the smallest absolute value. If all the elements of this basis are zerodivisors, then the first combination of them with small coefficients, in a fixed order, which is not a zerodivisor is returned: the output is not random. If the stored ZBasis is not LLL-reduced, it will be changed to an LLL-reduced one.}
     if not assigned I`ShortElement then
         ZBasisLLL(I);
         B := ZBasis(I);
         elts:=[ x : x in B | not IsZeroDivisor(x) ];
-        // If all the elements of B are zero-divisors, which happens in products of number fields
-        // (for example for ideals of the maximal order), we use combinations of them (see
-        // short_non_zero_divisors): 30 are almost always enough, otherwise we take more.
-        N:=30;
-        while #elts eq 0 do
-            elts:=short_non_zero_divisors(B,N);
-            N*:=2;
-        end while;
-        _,i:=Min([Abs(Norm(x)) : x in elts]);
-        elt:=elts[i];
+        if #elts gt 0 then
+            _,i:=Min([Abs(Norm(x)) : x in elts]);
+            elt:=elts[i];
+        else
+            // All the elements of B are zero-divisors, which happens in products of number fields
+            // (for example for ideals of the maximal order): we take the first combination of
+            // them which is not a zero-divisor (see short_non_zero_divisors). Until 2026-11-29 the
+            // one of smallest norm among 30 combinations was taken, which cost 30 combinations and
+            // norms at every call (in the timing test IsPrincipal_6.3, 100 of 584 s with the
+            // profiler).
+            N:=30;
+            repeat
+                elts:=short_non_zero_divisors(B,N : First:=true);
+                N*:=2;
+            until #elts gt 0;
+            elt:=elts[1];
+        end if;
         I`ShortElement:= elt;
     end if;
     return I`ShortElement;
@@ -167,21 +181,37 @@ end intrinsic;
     end for;
 
     // ShortElement is not random: in a product of number fields, the LLL-reduced Z-basis of an
-    // ideal of the maximal order consists of zero-divisors, and combinations of it are used. The
-    // output is the same for another seed.
+    // ideal of the maximal order consists of zero-divisors, and combinations of it are used: the
+    // output is the first of them which is not a zero-divisor, the same for another seed.
     A:=EtaleAlgebra([ NumberField(x^2+1), NumberField(x^2-2), NumberField(x^3-5) ]);
     O:=MaximalOrder(A);
+    n_comb:=0; // the number of ideals whose LLL-reduced Z-basis consists of zero-divisors
     for I in [ OneIdeal(O), 3*OneIdeal(O), &*PrimesAbove(6*O) ] do
         ZBasisLLL(I);
         SetSeed(1);
         I1:=Ideal(O,ZBasis(I));
         a:=ShortElement(I1);
         assert a in I and not IsZeroDivisor(a);
+        zb:=ZBasis(I1); // LLL-reduced by ShortElement
+        if forall{ z : z in zb | IsZeroDivisor(z) } then
+            n_comb+:=1;
+            s:=1;
+            repeat
+                cs:=[];
+                for i in [1..#zb] do
+                    s:=(48271*s) mod (2^31-1);
+                    Append(~cs,(s mod 7)-3);
+                end for;
+                b:=DotProduct(cs,zb);
+            until not IsZeroDivisor(b);
+            assert a eq b;
+        end if;
         SetSeed(2);
         I2:=Ideal(O,ZBasis(I));
         assert ShortElement(I2) eq a;
         printf ".";
     end for;
+    assert n_comb gt 0;
     SetSeed(1);
     SetAssertions(1);
     printf " all good!";

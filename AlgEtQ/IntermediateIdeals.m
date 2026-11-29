@@ -28,7 +28,8 @@ end function;
 intrinsic _MinimalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQIdl]
 {Given fractional S-ideals I and J such that J subseteq I, returns the minimal (with respect to inclusion) fractional S-ideals K such that J subsetneq K subseteq I.
  Note that J is never in the output.}
-    assert2 J subset I; // not a require: it costs an inclusion test, and these are called recursively
+    assert2 J subset I; // not a require: it costs an inclusion test, and these are called
+                        // recursively
     S:=Order(I);
     require S eq Order(J) : "The ideals must be over the same order";
     if J eq I then
@@ -57,12 +58,13 @@ intrinsic _MinimalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQI
             // More precisely, given generators ai of S over Z, to find the (minimal) sub-S-modules,
             // it is enough to look at Qp as module over Fp[ai]. In matrices we store the matrix
             // representations of the action of the ZBasis of S on Qp.
-            matrices:=[Matrix(Fp,[ Eltseq(Qp!(q(zS*(Qp.j@@q)))) : j in [1..Ngens(Qp)]]) : zS in Generators(S) ]; // ring generators of S suffice
+            // ring generators of S suffice
+            matrices:=[Matrix(Fp,[ Eltseq(Qp!(q(zS*(Qp.j@@q)))) : j in [1..Ngens(Qp)]]) : zS in Generators(S) ];
             matrices:=Setseq(Seqset(matrices)); //possibly there are repetiions.
             Qp_Rmod:=RModule(matrices);
             min_Rmod:=MinimalSubmodules(Qp_Rmod);
-            // K/J = min, so K is the Z-span of ZBasis(J) and lifts of a basis of min: no products with
-            // ZBasis(S) are needed
+            // K/J = min, so K is the Z-span of ZBasis(J) and lifts of a basis of min: no products
+            // with ZBasis(S) are needed
             min_ideals join:={@ CreateAlgEtQIdl(S, zbJ cat lift([ Q!(Qp!Eltseq(Qp_Rmod!b)) : b in Basis(min) ]) : ZSpan:=true)
                                     : min in min_Rmod @};
         end for;
@@ -115,7 +117,8 @@ intrinsic _MaximalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQI
 {Given fractional S-ideals I and J such that J subseteq I, returns the maximal (with respect to inclusion) fractional S-ideals K such that J subseteq K subsetneq I.
  Note I is never in the output, while J is in the output if and only if the S-module I/J is simple, in which case the output consists only of J.
  }
-    assert2 J subset I; // not a require: it costs an inclusion test, and these are called recursively
+    assert2 J subset I; // not a require: it costs an inclusion test, and these are called
+                        // recursively
     S:=Order(I);
     require S eq Order(J) : "The ideals must be over the same order";
     if J eq I then
@@ -140,12 +143,13 @@ intrinsic _MaximalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQI
             // More precisely, given generators ai of S over Z, to find the (minimal) sub-S-modules,
             // it is enough to look at Qp as module over Fp[ai]. In matrices we store the matrix
             // representations of the action of the ZBasis of S on Qp.
-            matrices:=[Matrix(Fp,[ Eltseq(qp(q(zS*(Qp.j@@qp@@q)))) : j in [1..Ngens(Qp)]]) : zS in Generators(S) ]; // ring generators of S suffice
+            // ring generators of S suffice
+            matrices:=[Matrix(Fp,[ Eltseq(qp(q(zS*(Qp.j@@qp@@q)))) : j in [1..Ngens(Qp)]]) : zS in Generators(S) ];
             matrices:=Setseq(Seqset(matrices)); //possibly there are repetiions.
             Qp_Rmod:=RModule(matrices);
             max_Rmod:=MaximalSubmodules(Qp_Rmod);
-            // K/(p*I+J) = max, so K is the Z-span of mp_in_I and lifts of a basis of max: no products
-            // with ZBasis(S) are needed
+            // K/(p*I+J) = max, so K is the Z-span of mp_in_I and lifts of a basis of max: no
+            // products with ZBasis(S) are needed
             max_ideals join:={@ CreateAlgEtQIdl(S, mp_in_I cat lift([ (Qp!Eltseq(Qp_Rmod!b))@@qp : b in Basis(max) ]) : ZSpan:=true)
                                     : max in max_Rmod @};
         end for;
@@ -317,9 +321,12 @@ The output is produced by recursively computing the maximal ones.}
         pot_new:=&join[_MaximalIntermediateIdeals(elt,J) : elt in queue ];
         output join:={@ K : K in pot_new | Index(I,K) eq N @};
         done join:=queue;
-        // If [I:M] ge N then for all K c M we have that [I:K]>N. Hence we don't want such M's in
-        // the queue.
-        queue := {@ M : M in pot_new diff done | Index(I,M) lt N @};
+        // If K c M c I then [I:K] = [I:M]*[M:K]. So, if [I:M] does not divide N (for example, if
+        // [I:M] ge N), then no K c M has [I:K] = N, and we don't want such M's in the queue. No K
+        // of index N is lost: in a chain I = K_0 > K_1 > ... > K_r = K, with K_(i+1) maximal in
+        // K_i (it contains J, so it is in the output of _MaximalIntermediateIdeals(K_i,J)), each
+        // [I:K_i] divides [I:K] = N and is lt N for i lt r: K_1,...,K_(r-1) enter the queue.
+        queue := {@ M : M in pot_new diff done | Index(I,M) lt N and N mod Index(I,M) eq 0 @};
     end while;
     return output;
 end intrinsic;
@@ -402,6 +409,15 @@ end intrinsic;
     assert mm subset nn;
     assert EO in nn;
     assert ff in nn;
+    printf ".";
+    // _IntermediateIdealsOfIndex: the ideals of index N are those of nn of index N. The search
+    // meets ideals M with [EO:M] lt N not dividing N (e.g. of index 8 for N = 12, of index 4 or 9
+    // for N = 30), which it does not keep in its queue: no ideal of index N is lost.
+    for N in [12,30] do
+        ii:=IntermediateIdeals(EO,ff,N);
+        jj:={@ K : K in nn | Index(EO,K) eq N @};
+        assert #ii eq #jj and forall{ K : K in ii | K in jj };
+    end for;
     printf ".";
     nn:=IntermediateIdeals(EO,ff : PrescribedMultiplicatorRing:=true);
     assert OneIdeal(E) in nn;

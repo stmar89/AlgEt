@@ -669,11 +669,13 @@ intrinsic _DotProduct(a::SeqEnum[RngQZElt], b::SeqEnum[AlgEtQElt]) -> AlgEtQElt
     return CreateAlgEtQElt(A,< &+[ a[i]*bs[i][c] : i in [1..N] ] : c in [1..N_comp]>);
 end intrinsic;
 
+///ditto
 intrinsic _DotProduct(a::SeqEnum[AlgEtQElt], b::SeqEnum[RngQZElt]) -> AlgEtQElt
 { " } // "
     return _DotProduct(b, a);
 end intrinsic;
 
+///ditto
 intrinsic DotProduct(a::SeqEnum, b::SeqEnum) -> Any
 { " } // "
     types := {ElementType(a), ElementType(b)};

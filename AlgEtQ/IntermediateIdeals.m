@@ -323,6 +323,8 @@ The output is produced by recursively computing the maximal ones.}
     end while;
     return output;
 end intrinsic;
+
+///ditto
 intrinsic IntermediateIdeals(I::AlgEtQIdl, J::AlgEtQIdl, N::RngIntElt) -> SetIndx[AlgEtQIdl]
 { " } // "
     // this is unique IntermediateIdeals intrinsic with this signature

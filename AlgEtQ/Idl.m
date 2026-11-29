@@ -530,6 +530,12 @@ intrinsic Conductor(O::AlgEtQOrd) ->AlgEtQIdl
         cc`MultiplicatorRing:=OA;
         cc`IsInvertible:=IsMaximal(O);
         ZBasisLLL(cc);
+        // the primes containing the conductor are the singular primes: if they are known, the
+        // conductor gets them (and SingularPrimes gives them to the conductor when it is computed
+        // first)
+        if assigned O`SingularPrimes then
+            cc`PrimesAbove:=O`SingularPrimes;
+        end if;
         O`Conductor:=cc;
     end if;
     return O`Conductor;
@@ -1056,7 +1062,6 @@ intrinsic IsProductOfIdeals(I::AlgEtQIdl) -> BoolElt, Tup
     return Explode(I`IsProductOfIdeals);
 end intrinsic;
 
-/// Given two integral ideals $I$ and $J$ over the same order $S$, returns whether $I+J=S$.
 coprime_integral:=function(I,J)
 // Given integral ideals I and J over the same order S (not checked), returns whether I+J=S: the
 // minimal integers are coprime, or 1 is in the lattice spanned by I and J, which is tested on the
@@ -1069,6 +1074,7 @@ coprime_integral:=function(I,J)
     return is_in;
 end function;
 
+/// Given two integral ideals $I$ and $J$ over the same order $S$, returns whether $I+J=S$.
 intrinsic IsCoprime(I::AlgEtQIdl,J::AlgEtQIdl) -> BoolElt
 {Given two integral ideals I and J over the same order S, returns whether I+J=S.}
     require Algebra(I) cmpeq Algebra(J) : "the ideals must lie in the same algebra";
@@ -1211,8 +1217,9 @@ intrinsic CoprimeRepresentative(I::AlgEtQIdl,J::AlgEtQIdl : MakeSmall:=false) ->
     // x*g, with g a generator of I, is not in Q_k. We try candidates in a fixed order: 1 if I is
     // integral, then short elements of I^-1, from the LLL reduction of the HNF of I^-1, which
     // depends only on the lattice (see ZBasisLLLFromHNF).
-    // If the primes of J are known (for example for the conductor, see SingularPrimes) a candidate
-    // is tested with the memberships above; otherwise with IsCoprime, which does not need them: J
+    // If the primes of J are known (for example for the conductor, which shares them with
+    // SingularPrimes) a candidate is tested with the memberships above; otherwise with
+    // coprime_integral, which does not need them: J
     // is factored only if no candidate works (then x is built prime by prime, see
     // coprime_rep_from_primes), which can happen when there are many primes with small residue
     // fields.
@@ -1478,8 +1485,8 @@ end intrinsic;
 
     // CoprimeRepresentative: x*I is integral and coprime to J, x is not a zero-divisor, and the
     // output does not depend on the random state nor on the stored Z-basis of I. For J the
-    // conductor (its primes are known, tested with memberships), a copy of it (primes not known,
-    // tested with IsCoprime), and J = S.
+    // conductor (its primes are known, shared with SingularPrimes: tested with memberships), a copy
+    // of it (primes not known: tested with coprime_integral), and J = S.
     check_coprime_rep:=procedure(I,J)
         x,xI:=CoprimeRepresentative(I,J);
         assert xI eq x*I and IsIntegral(xI) and IsCoprime(xI,J) and not IsZeroDivisor(x);
@@ -1494,7 +1501,8 @@ end intrinsic;
         A:=EtaleAlgebra(f);
         E:=EquationOrder(A);
         F:=Conductor(E);
-        _:=SingularPrimes(E); // the primes of F are stored in F
+        _:=SingularPrimes(E); // the primes of F are stored in F (see SingularPrimes)
+        assert assigned F`PrimesAbove;
         F2:=Ideal(E,ZBasis(F)); // equal to F, its primes are not known
         s:=1;
         ids:=[];

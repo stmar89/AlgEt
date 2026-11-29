@@ -86,6 +86,7 @@
     fld:=spec[1];
     output:="";
     braces:="";
+    errors:=[]; // the doc lines that could not be placed (see below)
     for dot_m in spec[2..#spec] do
         path_dot_m:=fld cat "/" cat dot_m;
         lines:=Split(Read("../" cat path_dot_m):IncludeEmpty);
@@ -148,12 +149,16 @@
                             i-:=1;
                         end if;
                     until not doc;
-                    try
-                        assert is_intrinsic(lines[i+1]);
-                    catch e
-                        printf "\n\n\t\t\tERROR : expected intrinsic at line %o in file %o\n\n\n",i+1,dot_m;
-                        break dot_m;
-                    end try;
+                    // A doc line must be followed by an intrinsic. If it is not, the doc is
+                    // dropped and the file is read on: stopping here (as it did before
+                    // 2026-11-29) silently dropped all the later files from the manual. The
+                    // errors are listed again at the end.
+                    if not is_intrinsic(lines[i+1]) then
+                        msg:=Sprintf("ERROR : expected intrinsic at line %o in file %o: the doc is dropped",i+1,dot_m);
+                        printf "\n\n\t\t\t%o\n\n\n",msg;
+                        Append(~errors,msg);
+                        use_in_braces_for_next_intrinsic:=true;
+                    end if;
                 end if;
             elif is_intrinsic(lines[i]) then
                 lines_intrisic:=[ lines[i] ];
@@ -181,6 +186,9 @@
     //TODO check for characters to escape
     //print output;
     fprintf output_file,"%o",output;
+    if #errors gt 0 then
+        printf "\n%o ERRORS: the manual is missing these doc lines\n%o\n", #errors, Join(errors,"\n");
+    end if;
     quit;
 
 

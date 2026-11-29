@@ -561,6 +561,13 @@ intrinsic SingularPrimes(R::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
             ZBasisLLL(P); // as PrimesAbove does for its output
         end for;
         R`SingularPrimes:=sing;
+        // The singular primes are the primes containing the conductor: if the conductor is already
+        // computed, it gets them (and Conductor copies them when they are computed first), e.g. for
+        // CoprimeRepresentative(I,Conductor(R)), which uses the primes of the second argument when
+        // they are known.
+        if assigned R`Conductor and not assigned R`Conductor`PrimesAbove then
+            R`Conductor`PrimesAbove:=sing;
+        end if;
         // the same answer as IsMaximal, whichever is called first
         if #sing eq 0 then
             store_as_maximal(R);
@@ -569,6 +576,12 @@ intrinsic SingularPrimes(R::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
         end if;
     end if;
     return R`SingularPrimes;
+end intrinsic;
+
+///ditto
+intrinsic NonInvertiblePrimes(R::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
+{ " } // "
+    return SingularPrimes(R);
 end intrinsic;
 
 /// Returns whether the given order is the maximal order of the étale algebra. If the maximal order is not known, it is not computed: an order is maximal if and only if it has no singular primes, which are tested from the F_p-algebras $S/pS$ (see `SingularPrimes`). If the order is maximal, it is stored as the maximal order of the algebra.
@@ -604,11 +617,6 @@ intrinsic IsMaximal(S::AlgEtQOrd) -> BoolElt
     return S`IsMaximal;
 end intrinsic;
 
-///ditto
-intrinsic NonInvertiblePrimes(R::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
-{ " } // "
-    return SingularPrimes(R);
-end intrinsic;
 
 ///## Factorization
 /// Every integral fractional $S$-ideal which is coprime to the conductor of $S$ can be written as a product of invertible primes of $S$.
@@ -1011,6 +1019,22 @@ end intrinsic;
             assert ok;
         end if;
     end for;
+    printf ".";
+    // The conductor and the singular primes share the primes, whichever is computed first; at
+    // level 1, since at level 2 SingularPrimes checks its output with the primes of the conductor
+    lvl:=GetAssertions();
+    SetAssertions(1);
+    for first in ["conductor","singular"] do
+        A:=EtaleAlgebra((x^2+5)*(x^3-2000)); E:=EquationOrder(A);
+        if first eq "conductor" then
+            F:=Conductor(E); sing:=SingularPrimes(E);
+        else
+            sing:=SingularPrimes(E); F:=Conductor(E);
+        end if;
+        assert assigned F`PrimesAbove and forall{ i : i in [1..#sing] | IsIdentical(F`PrimesAbove[i],sing[i]) };
+        assert { myHash(P) : P in sing } eq { myHash(P) : P in PrimesAbove(Ideal(E,ZBasis(F))) };
+    end for;
+    SetAssertions(lvl);
     printf ".";
     SetAssertions(1);
     printf " all good!";

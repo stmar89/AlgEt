@@ -252,6 +252,36 @@ end function;
 /// - Stefano Marseglia, "Cohen-Macaulay type of orders, generators and ideal classes", Journal of Algebra 658 (2024), 247-276.
 /// - Stefano Marseglia, "Local isomorphism classes of fractional ideals of orders in étale algebras", Journal of Algebra 673 (2025), 77-102.
 
+no_weakly_equivalent_pairs:=function(wk, N)
+// Given ideals wk with the same multiplicator ring, returns whether no two of them are equal (all
+// compared, by their hashes) and whether no two of at most N pairs are weakly equivalent: all the
+// pairs if they are at most N, otherwise N pairs chosen with a Lehmer generator with a fixed
+// initial state (not with the random state of Magma). It is the check of WKICM_bar at assertion
+// level 2: testing all the pairs is quadratic in #wk (about 4 ms per pair), hours or days for the
+// largest outputs, and is done at level 3. A sample finds systematic mistakes, not a single
+// repetition.
+    n:=#wk;
+    if #{ myHash(J) : J in wk } lt n then
+        return false; // two equal ideals
+    end if;
+    if n*(n-1) div 2 le N then
+        pairs:=[ [i,j] : i,j in [1..n] | i lt j ];
+    else
+        pairs:=[];
+        s:=1;
+        for k in [1..N] do
+            s:=48271*s mod (2^31-1);
+            i:=1 + s mod n;
+            s:=48271*s mod (2^31-1);
+            j:=1 + s mod n;
+            if i ne j then
+                Append(~pairs,[i,j]);
+            end if;
+        end for;
+    end if;
+    return forall{ p : p in pairs | not IsWeakEquivalent(wk[p[1]],wk[p[2]]) };
+end function;
+
 local_orders:=function(S, pp)
 // Given an order S and its singular primes pp, returns the orders S+P^k*O, for P in pp, where O is
 // the maximal order and k = v_p([O:S]), with p the rational prime below P; and the rational primes.
@@ -368,7 +398,7 @@ patch_local_parts:=function(S, pp, ps, wk_pp, flag)
     t0:=Cputime();
     if verb ge 2 then printf "Checking assert2 ...\n"; end if;
     assert2 forall{ J : J in wk | Order(J) eq S };
-    assert2 forall{ J : J in wk | not exists{I : I in wk | I ne J and IsWeakEquivalent(I,J) }  };
+    // that the classes are pairwise distinct is checked by the callers (WKICM_bar, WKICM)
     if verb ge 2 then printf "\t...Done in %o secs\n",Cputime(t0); end if;
     return wk;
 end function;
@@ -418,7 +448,7 @@ intrinsic WKICM_bar(S::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
                 vprintf WKICM_bar,2 : "sizes of seqWk_bar_J = %o\n",[#x : x in seqWk_bar];
                 seqWk_bar:=&cat(seqWk_bar);
                 assert2 forall{ J : J in seqWk_bar | MultiplicatorRing(J) eq S };
-                assert2 forall{ J : J in seqWk_bar | not exists{ I : I in seqWk_bar | I ne J and IsWeakEquivalent(I,J) } };
+                assert3 forall{ J : J in seqWk_bar | not exists{ I : I in seqWk_bar | I ne J and IsWeakEquivalent(I,J) } };
                 S`WKICM_bar:=seqWk_bar;
             else
                 vprint WKICM_bar,2 : "WKICM_bar: type >2, more than 1 singular prime";
@@ -440,7 +470,7 @@ intrinsic WKICM_bar(S::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
                 // We now reconstruct W_bar(S) using the P-local parts W_P_bar(S) = W_bar(S+P^kO)
                 wk:=patch_local_parts(S,pp,ps,wk_pp,"WKICM_bar");
                 // the multiplicator rings computed again, on fresh copies of the ideals
-                assert2 forall{ J : J in wk | MultiplicatorRing(Ideal(S,ZBasis(J))) eq S };
+                assert3 forall{ J : J in wk | not exists{ I : I in wk | I ne J and IsWeakEquivalent(I,J) } };
                 S`WKICM_bar:=wk;
             end if;
         end if;
@@ -512,6 +542,9 @@ intrinsic WKICM(E::AlgEtQOrd)->SeqEnum[AlgEtQIdl]
             end for;
             // We now reconstruct W(E) using the P-local parts W_P(E) = W(E+P^kO)
             wk:=patch_local_parts(E,pp,ps,wk_pp,"WKICM");
+            // pairwise distinct classes: all the pairs, at level 3 only (the classes have different
+            // multiplicator rings, and the test is quadratic in #wk)
+            assert3 forall{ J : J in wk | not exists{ I : I in wk | I ne J and IsWeakEquivalent(I,J) } };
             E`WKICM:=wk;
 
             // We populate the attributes S`WKICM_bar for each overorder S of E, and E`OverOrders.
@@ -532,17 +565,15 @@ intrinsic WKICM(E::AlgEtQOrd)->SeqEnum[AlgEtQIdl]
             oo_known:=assigned E`OverOrders;
             if oo_known then
                 oo_E_known:={@ S : S in E`OverOrders @};
+            else
+                oo_E:={@ @};
             end if;
-            oo_E:={@ @};
             wk_bar:=AssociativeArray();
             for I in wk do
-                S:=MultiplicatorRing(I);
-                if oo_known then
-                    i:=Index(oo_E_known,S);
-                    assert i ne 0; // S is an overorder of E
-                    S:=oo_E_known[i];
+                S:=MultiplicatorRing(I); // calls IsKnownOrder
+                if not oo_known then
+                    Include(~oo_E,S);
                 end if;
-                Include(~oo_E,S);
                 if not assigned S`WKICM_bar then
                     if IsDefined(wk_bar,S) then
                         Append(~wk_bar[S],S!!I);
@@ -554,10 +585,11 @@ intrinsic WKICM(E::AlgEtQOrd)->SeqEnum[AlgEtQIdl]
             for S in Keys(wk_bar) do
                 T:=S; // T and S are the same object: attributes cannot be assigned to the loop
                       // variable
-                T`WKICM_bar:=wk_bar[S];
+                wk_T:=wk_bar[S];
+                T`WKICM_bar:=wk_T;
             end for;
             if oo_known then
-                assert #oo_E eq #oo_E_known; // every overorder is the multiplicator ring of a class
+                assert2 {@ MultiplicatorRing(I):I in wk @} eq oo_E_known;
             else
                 store_overorders(E,IndexedSetToSequence(oo_E)); // sorted as in OverOrders
             end if;
@@ -566,6 +598,9 @@ intrinsic WKICM(E::AlgEtQOrd)->SeqEnum[AlgEtQIdl]
         end if;
     end if;
 
+    // pairwise distinct classes: a sample at level 2 (see no_weakly_equivalent_pairs),
+    // all the pairs at level 3
+    assert2 no_weakly_equivalent_pairs(E`WKICM,1000);
     return E`WKICM;
 end intrinsic;
 

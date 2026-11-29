@@ -16,7 +16,7 @@ declare verbose CRT, 2;
 declare attributes AlgEtQOrd : CRT_data;
 declare attributes AlgEtQIdl : CRT_data;
 
-import "Ord.m" : crQZ , crZQ , MatrixAtoQ , all_but_one , all_in , zb_dM;
+import "Ord.m" : crQZ , crZQ , MatrixAtoQ , all_in , zb_dM;
 
 ///## Chinese remainder theorem
 /// Let $I$ and $J$ be integral fractional ideals over the same order $S$ in an étale algebra.
@@ -127,12 +127,16 @@ intrinsic ChineseRemainderTheorem(Is::SeqEnum[AlgEtQIdl],as::SeqEnum[AlgEtQElt])
     require all_in(as,S):"the elements must lie in order of definition of the ideals";
     require forall{i : i in [2..N] | Order(Is[i]) eq S}:"the ideals must be of the same order";
     // From the last ideal to the first: e = as[i] modulo Is[i], and e is the element of the
-    // previous step modulo suf[i+1], the intersection of Is[i+1..N]. The intersections of the
-    // suffixes are computed once (see all_but_one), instead of again at every step.
-    _,suf:=all_but_one(Is,func< I,J | I meet J >,OneIdeal(S));
+    // previous step modulo suf, the intersection of Is[i+1..N]. suf is updated with one meet per
+    // step, N-2 in all: all_but_one would also compute the prefixes and the rests (3N-6 meets),
+    // which are not needed here.
     e:=as[N];
+    suf:=Is[N];
     for i in [N-1..1 by -1] do
-        e:=ChineseRemainderTheorem(Is[i],suf[i+1],as[i],e);
+        e:=ChineseRemainderTheorem(Is[i],suf,as[i],e);
+        if i gt 1 then
+            suf:=Is[i] meet suf;
+        end if;
     end for;
     return e;
 end intrinsic;
@@ -144,7 +148,8 @@ intrinsic ChineseRemainderTheoremFunctions(Is::SeqEnum[AlgEtQIdl])-> Map,Map
     N:=#Is;
     require forall{i : i in [2..N] | Order(Is[i]) eq S}:"the ideals must be of the same order";
     OS:=OneIdeal(S);
-    Q,q:=Quotient(OS,&meet(Is));
+    II:=&meet(Is);
+    Q,q:=Quotient(OS,II);
     quots:=[];
     maps:=<>;
     for I in Is do
@@ -166,7 +171,6 @@ intrinsic ChineseRemainderTheoremFunctions(Is::SeqEnum[AlgEtQIdl])-> Map,Map
         assert #as eq N;
         return (&+[embs[j](maps[j](as[j])) : j in [1..N] ])@@isom@@q;
     end function;
-    II:=&meet(Is);
     assert2 forall{s : s in ZBasis(OS) | func2(func1(s)) -s in II};
     return func1,func2;
 end intrinsic;

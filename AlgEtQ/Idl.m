@@ -29,6 +29,10 @@ declare attributes AlgEtQIdl : Index, //stores the index
                               IsPrime,
                               IsInvertible,
                               Inverse,
+                              InverseData, // a pair <a,C> such that the inverse of the ideal is
+                                           // a^-1*C, written by SmallRepresentative, which knows a
+                                           // and C = (R:I) for free: Inverse forms a^-1*C only
+                                           // when it is asked for (a^-1 can be costly)
                               IsIntegral,
                               MinimalInteger,
                               PrimesAbove,
@@ -951,6 +955,15 @@ end intrinsic;
 
 intrinsic Inverse(I::AlgEtQIdl) ->AlgEtQIdl
 {Computes the inverse of a given invertible ideal.}
+    if not assigned I`Inverse and assigned I`InverseData then
+        // the inverse is a^-1*C (see the attribute InverseData)
+        a,C:=Explode(I`InverseData);
+        Iinv:=(1/a)*C;
+        Iinv`IsInvertible:=true;
+        Iinv`MultiplicatorRing:=Order(I);
+        Iinv`Inverse:=I;
+        I`Inverse:=Iinv;
+    end if;
     if not assigned I`Inverse then
         require IsInvertible(I) : "The ideal is not invertible in the order of definition";
     end if;

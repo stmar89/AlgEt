@@ -100,15 +100,16 @@ intrinsic SmallRepresentative(I::AlgEtQIdl) ->AlgEtQIdl,AlgEtQElt
         // is huge, and ZBasisLLL will use it: this is much faster than the LLL of a*ZBasis(I).
         ZBasisLLL(aI);
         // If I is known to be invertible, then the inverse of aI is free: (aI)^-1 = a^-1*I^-1, and
-        // I^-1 = (R:I). The two ideals are stored as inverses of each other, as Inverse does.
+        // I^-1 = (R:I). We store a and (R:I), and Inverse(aI) forms a^-1*(R:I) only when it is
+        // asked for (see the attribute InverseData in Idl.m): a can be huge, and computing a^-1
+        // then costs more than the rest of SmallRepresentative (the TR1 slowdown of dd7dac8,
+        // where the inverse was formed at once: SmallRepresentative_2.4 +40%, ICM_5.7 +13%),
+        // while the inverse of a small representative is used only in some computations (the
+        // discrete logarithm and the negative powers in PicardGroup.m).
         if assigned I`IsInvertible and I`IsInvertible then
             aI`IsInvertible:=true;
             aI`MultiplicatorRing:=R;
-            aIinv:=(1/a)*cRI;
-            aIinv`IsInvertible:=true;
-            aIinv`MultiplicatorRing:=R;
-            aIinv`Inverse:=aI;
-            aI`Inverse:=aIinv;
+            aI`InverseData:=<a,cRI>;
         end if;
         vprintf ShortEltSmallRep,2: "SmallRepresentative:\n
                                 I = %o\n,aI = %o\n",PrintSeqAlgEtQElt(ZBasis(I)),PrintSeqAlgEtQElt(ZBasis(aI));
@@ -152,8 +153,9 @@ end intrinsic;
         printf ".";
     end for;
 
-    // SmallRepresentative of an ideal known to be invertible: the inverse of aI is stored, it is
-    // (R:aI), and its stored inverse is aI.
+    // SmallRepresentative of an ideal known to be invertible: the data for the inverse of aI is
+    // stored, but not the inverse itself; Inverse(aI) forms it: it is (R:aI), it is stored, and its
+    // stored inverse is aI.
     s:=1;
     for R in [ E ] cat oo[1..Min(5,#oo)] do
         AR:=Algebra(R);
@@ -172,9 +174,15 @@ end intrinsic;
             end if;
             I:=Ideal(R,gs);
             if IsInvertible(I) then
+                // if I is equal to an ideal met before (e.g. to R), 'eq' has given it the small
+                // representative of that ideal, whose inverse may have been formed already
+                fresh:=not assigned I`SmallRepresentative;
                 aI,a:=SmallRepresentative(I);
-                assert assigned aI`Inverse and aI`Inverse eq ColonIdeal(R,aI);
-                assert aI*aI`Inverse eq OneIdeal(R) and IsIdentical(aI`Inverse`Inverse,aI);
+                assert assigned aI`InverseData and (not fresh or not assigned aI`Inverse);
+                aIinv:=Inverse(aI);
+                assert IsIdentical(aI`Inverse,aIinv) and IsIdentical(Inverse(aI),aIinv);
+                assert aIinv eq ColonIdeal(R,aI) and IsInvertible(aIinv);
+                assert aI*aIinv eq OneIdeal(R) and IsIdentical(aIinv`Inverse,aI);
             end if;
         end for;
         printf ".";

@@ -8,19 +8,23 @@
 /////////////////////////////////////////////////////
 
 /*
-    This script collects all the fast tests from the various .m files in AlgEtQ/ and puts them in a file (or files) which can then be run.
+    This script collects all the fast tests from the various .m files in AlgEtQ/ and puts them in a
+    file (or files) which can then be run.
 
     input:
         - input: = a spec file containing a folder and a sequence of .m files to be scanned
         - output_file:= fast_tests_AlgEtQ.txt
         or 
-        - prefix: = a prefix for the output files. If assigned, the output files will be named prefix_filename.txt
+        - prefix: = a prefix for the output files. If assigned, the output files will be named
+          prefix_filename.txt
           Each of these files starts with SetQuitOnError(true) and ends by printing the line
-          "### All the tests in this file were run", so that a failed or interrupted run can be detected.
-        - attach_spec: (optional, only with prefix) if assigned, each output file attaches the spec file given in input,
-          so that it can be run on its own. Otherwise, the files do not attach any spec.
-        - also_attach: (optional) a comma separated list of spec files, which are attached before the one in input,
-          e.g. ../../spec,../../specMtrx for the tests in specMod.
+          "### All the tests in this file were run", so that a failed or interrupted run can be
+          detected.
+        - attach_spec: (optional, only with prefix) if assigned, each output file attaches the spec
+          file given in input, so that it can be run on its own. Otherwise, the files do not attach
+          any spec.
+        - also_attach: (optional) a comma separated list of spec files, which are attached before
+          the one in input, e.g. ../../spec,../../specMtrx for the tests in specMod.
 
 
 For example:
@@ -39,7 +43,8 @@ SetColumns(0);
 SetAutoColumns(false);
 
 find_next:=function(inp,pos,str);
-    //find the next occurrence in inp of str starting from the character inp[pos]. returns the position of the character right after str.
+    //find the next occurrence in inp of str starting from the character inp[pos]. returns the
+    //position of the character right after str.
     // if Eof is reached returns 0;
     assert pos gt 0;
     if pos eq #inp then
@@ -109,7 +114,9 @@ if not assigned no_attach_spec then
     end if;
     header cat:= "AttachSpec(\"" cat input cat "\");\n";
 end if;
-base_folder := Join(s[1..#s-1], "/") where s := Split(input, "/");
+// IncludeEmpty keeps the empty string before the leading "/" of an absolute path: without it, the
+// folder of "/a/b/spec" was the relative path "a/b", and Read failed unless run from "/".
+base_folder := Join(s[1..#s-1], "/") where s := Split(input, "/" : IncludeEmpty);
 if base_folder eq "" then
     base_folder := ".";
 end if;
@@ -130,8 +137,8 @@ tests := [elt : elt in tests | elt[2] ne ""];
 
 if assigned prefix then
     // One standalone file per source file.
-    // SetQuitOnError makes Magma exit with a non-zero status at the first runtime error, and the last line
-    // is printed only if the whole file was run: both are used to detect failures.
+    // SetQuitOnError makes Magma exit with a non-zero status at the first runtime error, and the
+    // last line is printed only if the whole file was run: both are used to detect failures.
     for elt in tests do
         out := header cat "SetQuitOnError(true);\n" cat elt[2];
         out cat:= "\nprint \"### All the tests in this file were run\";\nquit;";

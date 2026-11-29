@@ -93,7 +93,8 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/" (the ".so
     // multiplcition by pi are Z-conjugate.
     // The Z-bases are not LLL-reduced first: on modules over Z+3O in a cubic field, AreGLConjugate
     // was 43% slower with the LLL-reduced bases (ZBasisLLL).
-    matI:=crQZ(Matrix(AbsoluteCoordinates([pi*z : z in ZBasis(I)],I))); // via the inclusion matrix of I
+    // via the inclusion matrix of I
+    matI:=crQZ(Matrix(AbsoluteCoordinates([pi*z : z in ZBasis(I)],I)));
     matJ:=crQZ(Matrix(AbsoluteCoordinates([pi*z : z in ZBasis(J)],J)));
     if Method eq "Magma" then
         test,T:=AreGLConjugate(matI,matJ);
@@ -242,7 +243,11 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/" (the ".so
                                         : i in [1..#Vnf]>);
             zbMffIk:=ZBasis(MffIk);
             e:=ChineseRemainderTheorem(ff,Ik,One(K),Zero(K)); // e in Ik, e-1 in ff.
-            assert not IsZeroDivisor(e);
+            // e can be a zero-divisor: nothing forces its components to be non-zero where ff is
+            // trivial (R maximal there), e.g. e=0 when R=O. Only e in Ik and e-1 in ff are used
+            // below: as Ik+ff=O, in each component Ik/ff*Ik = Ik/(Ik meet ff) is isomorphic to
+            // O/ff, and e is sent to 1 there, so x->x*e induces the isomorphism O/ff -> Ik/ff*Ik
+            // (both are 0 where ff is trivial).
             e:=Components(e);
             e:=V!< i in ind select e[Index(Knfpoly,Vnfpoly[i])] else Vnf[i] ! 1 : i in [1..#Vnf] >;
             ik:=map<V->V | x:->x*e >;
@@ -260,6 +265,42 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/" (the ".so
 end intrinsic;
 
 /* TESTS
-    // see all_tests_AlgEtQMod.m
 
+    printf "### Testing IsomModules:";
+    //AttachSpec("../spec");
+    //AttachSpec("../specMod");
+    //AttachSpec("../specMtrx");
+    // the other tests for IsomModules are in dev/all_tests_AlgEtQMod.m
+    SetAssertions(2);
+    _<x>:=PolynomialRing(Integers());
+    // regression test: IsomorphismClasses with UseSpecializedMethod:=false failed with "Assertion
+    // failed" when the element e given by the CRT (e in Ik, e-1 in the conductor) is a
+    // zero-divisor, as it can be when R is maximal at some component of K.
+    // R=O maximal in Q(sqrt(-5)) and V=K^2: e=0. The O-lattices in V are classified by their
+    // Steinitz classes: one class for each element of Pic(O), which has order 2.
+    K1:=NumberField(x^2+5);
+    K:=EtaleAlgebra([K1]);
+    V:=EtaleAlgebra([K1,K1]);
+    m:=NaturalAction(K,V);
+    O:=MaximalOrder(K);
+    classes:=IsomorphismClasses(O,m : UseSpecializedMethod:=false);
+    PO,pO:=PicardGroup(O);
+    assert #classes eq #PO;
+    assert { SteinitzClass(M)@@pO : M in classes } eq Set(PO);
+    // pairwise non-isomorphic, by the specialized method (O is Bass and V=K^2)
+    assert forall{ i : i,j in [1..#classes] | (i eq j) eq IsIsomorphic(classes[i],classes[j]) };
+    printf ".";
+    // R = O1 x Z[sqrt(-3)] in K = Q(sqrt(-5)) x Q(sqrt(-3)) and V=K: e=<0,-4*sqrt(-3)-1>, while
+    // the conductor is not trivial in the second component. The classes are the ones of the
+    // fractional R-ideals, i.e. the ICM.
+    K:=EtaleAlgebra([K1,NumberField(x^2+3)]);
+    m:=NaturalAction(K,K);
+    R:=ProductOfEquationOrders(K);
+    classes:=IsomorphismClasses(R,m : UseSpecializedMethod:=false);
+    assert #classes eq #ICM(R); // 4
+    // pairwise non-isomorphic, by the specialized method (fractional ideals)
+    assert forall{ i : i,j in [1..#classes] | (i eq j) eq IsIsomorphic(classes[i],classes[j]) };
+    printf ".";
+    SetAssertions(1);
+    printf " all good!";
 */

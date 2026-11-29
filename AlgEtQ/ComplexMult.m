@@ -53,6 +53,7 @@ end intrinsic;
 /// Given a sequence of homomorphisms from a CM-algebra to CC, one per conjugate pair, it returns the corresponding CMType.
 intrinsic CMType(seq::SeqEnum[Map]) -> AlgEtQCMType
 {Given a sequence of homomorphisms from a CM-algebra to CC, one per conjugate pair, it returns the corresponding CMType.}
+    require #seq gt 0 : "at least one homomorphism is needed"; // seq[1] gives the algebra
     A:=Domain(seq[1]);
     require &and[Domain(s) eq A : s in seq[2..#seq]] : "the maps must have the same domain";
     require IsCMEtaleAlgebra(A) : "the algebra must be a CM-étale algebra";
@@ -60,7 +61,13 @@ intrinsic CMType(seq::SeqEnum[Map]) -> AlgEtQCMType
     require #seq eq g : "there must be one homomorphism per pair of complex conjugate ones";
     F:=PrimitiveElement(A);
     CC_vals:=[ h(F) : h in seq ];
-    require forall{ c : c in CC_vals | not exists{ d : d in CC_vals | Abs( ComplexConjugate(c)-d) lt 10^(2-Precision(d)) }  } : "two of the homomorphisms are complex conjugate";
+    // A CM type contains exactly one homomorphism of each conjugate pair: the values at the
+    // primitive element F are pairwise distinct and no two of them are complex conjugate. They are
+    // compared as in change_precision_homs: up to the smallest precision of the codomains, relative
+    // to the size of the value (the homomorphisms may have different precisions).
+    eps:=10^(2-Min([ Precision(Codomain(h)) : h in seq ]));
+    require forall{ i : i in [1..g], j in [1..g] | i eq j or Abs(CC_vals[i]-CC_vals[j]) ge eps*(1+Abs(CC_vals[j])) } : "two of the homomorphisms are equal";
+    require forall{ c : c in CC_vals | not exists{ d : d in CC_vals | Abs( ComplexConjugate(c)-d) lt eps*(1+Abs(d)) }  } : "two of the homomorphisms are complex conjugate";
     PHI:=New(AlgEtQCMType);
     PHI`Homs:=seq;
     return PHI;
@@ -367,6 +374,32 @@ end intrinsic;
         end for;
         // b determines PHI: the CM types are pairwise distinct
         assert forall{ i : i in [1..#all], j in [1..#all] | i eq j or all[i] ne all[j] };
+    end for;
+    printf ".";
+    // A47: CMType(seq) refuses a repeated homomorphism and a conjugate pair, also when the
+    // homomorphisms have different precisions and large values (q = 3^40: the absolute tolerance
+    // used before missed such a conjugate pair); one homomorphism of each pair is accepted
+    _<x>:=PolynomialRing(Integers());
+    for f in [ x^4+x^2+529, (x^2-x+3^40)*(x^2+x+3^40) ] do
+        A:=EtaleAlgebra(f);
+        F:=PrimitiveElement(A);
+        h30:=HomsToC(A : Precision:=30);
+        h100:=HomsToC(A : Precision:=100);
+        // the same homomorphisms in both precisions, in the conjugate pairs [1,2] and [3,4]
+        assert forall{ i : i in [1..4] | Abs(h30[i](F)-h100[i](F)) lt 10^-10*Abs(h30[i](F)) };
+        assert forall{ i : i in [1,3] | Abs(ComplexConjugate(h30[i](F))-h30[i+1](F)) lt 10^-10*Abs(h30[i](F)) };
+        for s in [ [h30[1],h30[1]], [h30[1],h100[1]], [h100[3],h30[3]], [h30[1],h30[2]], [h30[1],h100[2]], [h100[3],h30[4]] ] do
+            try _:=CMType(s); ok:=false; catch e ok:=true; end try;
+            assert ok;
+        end for;
+        for s in [ [h30[1],h30[3]], [h30[2],h100[4]], [h100[1],h100[4]] ] do
+            b:=CMPositiveElement(CMType(s));
+            assert forall{ h : h in s | Im(h(b)) gt 0 };
+        end for;
+    end for;
+    // an empty sequence is refused with a message (it gave an index error)
+    for s in [* [], [Universe(h30)|] *] do
+        failed:=false; try _:=CMType(s); catch e failed:="at least one" in e`Object; end try; assert failed;
     end for;
     printf ".";
     printf " all good!";

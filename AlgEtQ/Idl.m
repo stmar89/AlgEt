@@ -39,6 +39,8 @@ declare attributes AlgEtQIdl : Index, //stores the index
                               Factorization,
                               IsProductOfIdeals,
                               TraceDualIdeal,
+                              ColonIdealOfOrder, // the ideal (O:I), where O = Order(I): see
+                                                 // ColonIdeal(O,I)
                               Hash, // the sequence returned by myHash
                               HashValue, // the integer returned by Hash
                               ExtensionToMaximalOrder, // the ideal O!!I, where O is the maximal
@@ -261,6 +263,31 @@ intrinsic '!!'(T::AlgEtQOrd,I::AlgEtQIdl) -> AlgEtQIdl
             return Ideal(T,ZBasis(I));
         end if;
         out:=Ideal(T,Generators(I));
+        if to_mr or (to_max and assigned I`MultiplicatorRing and I`MultiplicatorRing eq T) then
+            // T is the multiplicator ring of I (e.g. the maximal order, for the conductor), so
+            // I*T = I. ZBasis(out) would compute the HNF of the products of the generators of I
+            // with ZBasis(T): when the hash of I is known, this HNF basis is read from it instead
+            // (see hnf_from_hash), so that out gets the same working Z-basis, for free (measured
+            // 2026-11-29: WkAbstract_5.4 -12%; some representatives computed later by PicardGroup
+            // and ICM are other ones). The working Z-basis of I is not copied: it changed more
+            // outputs. The data which depend only on the lattice are copied, as above, and T is
+            // the multiplicator ring of out.
+            if assigned I`Hash and #Generators(I) gt 1 then
+                d:=I`Hash[1];
+                out`ZBasis:=zb_from_dM(Algebra(I),d,hnf_from_hash(I`Hash,d) : hnf:=true);
+                out`Hash:=I`Hash;
+                if assigned I`HashValue then
+                    out`HashValue:=I`HashValue;
+                end if;
+            end if;
+            if assigned I`CanonicalZBasis then
+                out`CanonicalZBasis:=I`CanonicalZBasis;
+            end if;
+            if assigned I`Index then
+                out`Index:=I`Index;
+            end if;
+            out`MultiplicatorRing:=T;
+        end if;
         if (assigned T`IsMaximal and IsMaximal(T)) or (assigned I`IsInvertible and IsInvertible(I)) then
             out`IsInvertible:=true;
             out`MultiplicatorRing:=T;
@@ -374,7 +401,9 @@ intrinsic 'eq'(I::AlgEtQIdl , J::AlgEtQIdl ) -> BoolElt
         // Every attribute of an ideal must be an invariant of the pair (lattice, order), since it
         // is copied between equal ideals: so are the records of the Z-bases, which carry the data
         // that depend on the basis (the inclusion matrix, whether the basis is LLL-reduced). A
-        // working Z-basis is copied only to an ideal which has none.
+        // working Z-basis is copied only to an ideal which has none. The ideals stored in
+        // attributes are over an order equal to Order(I), maybe another object (ColonIdeal checks
+        // the one of ColonIdealOfOrder with IsIdentical).
         for att in GetAttributes(AlgEtQIdl) do
             if assigned I``att and not assigned J``att then
                 J``att:=I``att;
@@ -676,14 +705,24 @@ end intrinsic;
 /// Returns the fractional ideal $x\cdot I$.
 intrinsic '*'(I::AlgEtQIdl , x::AlgEtQElt ) -> AlgEtQIdl
 {Returns the fractional ideal x*I.}
-    bool,x:=IsCoercible(Algebra(I),x);
+    A:=Algebra(I);
+    bool,x:=IsCoercible(A,x);
     require bool : "the element must be in the same algebra of I";
     require not IsZeroDivisor(x) : "the element must not be a zero-divisor";
     S:=Order(I);
-    gens:=[i*x : i in Generators(I) ];
-    id:=Ideal(S,gens);
+    // The products of x with the generators of I are in the algebra and, since x is not a
+    // zero-divisor, they span a lattice of full rank: the ideal is created directly, without the
+    // checks of Ideal. CreateAlgEtQIdl still removes the repeated generators, although there are
+    // none (the generators of I are distinct): without it, the random state of Magma afterwards
+    // was another one (measured 2026-11-29: other representatives in ICM and PicardGroup with the
+    // same seed), for a gain of a few microseconds per product.
+    id:=CreateAlgEtQIdl(S,[i*x : i in Generators(I) ]);
     if assigned I`ZBasis and not assigned id`ZBasis then
-        id`ZBasis:=zb_from_seq(Algebra(I),[x*z : z in ZBasis(I)]);
+        // x*ZBasis(I) is a Z-basis of x*I: without it, ZBasis(x*I) would compute the HNF of the
+        // products of the generators with ZBasis(S) (measured 2026-11-29: ZBasisLLL(x*I) 4-8 times
+        // slower). Computing it from the matrix of ZBasis(I) times the representation matrix of x
+        // was not faster.
+        id`ZBasis:=zb_from_seq(A,[x*z : z in ZBasis(I)]);
     end if;
     if assigned I`MultiplicatorRing then
         id`MultiplicatorRing:=MultiplicatorRing(I);
@@ -899,11 +938,45 @@ intrinsic ColonIdeal(I::AlgEtQIdl,J::AlgEtQIdl)->AlgEtQIdl
     return IJ;
 end intrinsic;
 
+copy_of_stored_ideal:=function(C)
+// A new ideal with the attributes that the ideal C had when it was created, for an ideal C which is
+// stored and never handed out (see ColonIdeal(O,J)): the creation sets only these attributes (see
+// CreateAlgEtQIdl and '*').
+    D:=New(AlgEtQIdl);
+    for att in [ "Algebra", "Order", "Generators", "ZBasis", "Hash", "MultiplicatorRing", "IsInvertible" ] do
+        if assigned C``att then
+            D``att:=C``att;
+        end if;
+    end for;
+    D`KnownPowers:=AssociativeArray();
+    return D;
+end function;
+
 /// Given an order $\mathcal{O}$ and a fractional $\mathcal{O}$-ideal $J$, returns $(\mathcal{O}:J)$.
 intrinsic ColonIdeal(O::AlgEtQOrd,J::AlgEtQIdl)->AlgEtQIdl
 {Given an order O and a fractional O-ideal J, returns (O:J).}
+    // (O:J) is stored in J when O is the order of J: IsInvertible computes it, and the callers
+    // often need it again, e.g. NonGorensteinPrimes after IsGorenstein. It is an invariant of the
+    // lattice of J and of O, as the attributes copied by 'eq' must be. The order of the stored
+    // ideal is checked with IsIdentical, as in '!!'. Every call returns a new copy of the stored
+    // ideal, as it was created, as before: the callers change the ideal they get (e.g.
+    // ShortElement replaces its Z-basis by an LLL-reduced one, in SmallRepresentative), and with
+    // a shared object the later calls would return another Z-basis (and SmallRepresentative
+    // another element, measured 2026-11-29). Only for J with more than one generator: then the
+    // Z-basis computed by ColonIdeal depends only on the lattices, and not on the generators of J
+    // (for one generator j it is (1/j)*ZBasis(O)), so the copy has the Z-basis of a new
+    // computation also when the stored ideal comes from another ideal equal to J, copied by 'eq'.
+    general:=not (assigned J`Generators and #J`Generators eq 1); // as in ColonIdeal(I,J)
+    if general and assigned J`ColonIdealOfOrder and IsIdentical(Order(J`ColonIdealOfOrder),O) then
+        return copy_of_stored_ideal(J`ColonIdealOfOrder);
+    end if;
     require Order(J) eq O : "The ideal is not defined of the same order";
-    return ColonIdeal(OneIdeal(O), J);
+    C:=ColonIdeal(OneIdeal(O), J);
+    if general and IsIdentical(Order(J),O) then
+        J`ColonIdealOfOrder:=C;
+        return copy_of_stored_ideal(C);
+    end if;
+    return C;
 end intrinsic;
 
 /// Given an order $\mathcal{O}$ and a fractional $\mathcal{O}$-ideal $I$, returns $(I:\mathcal{O})$.
@@ -912,6 +985,20 @@ intrinsic ColonIdeal(I::AlgEtQIdl,O::AlgEtQOrd)->AlgEtQIdl
     require Order(I) eq O : "The ideal is not defined of the same order";
     return I; //since we require O=Order(I)
 end intrinsic;
+
+products_hnf:=function(gens,X)
+// Given elements gens of an étale algebra A and a lattice X in A, returns H and d as in lattice_hnf
+// for the lattice spanned by the products g*z, for g in gens and z in ZBasis(X). They are computed
+// from the integer matrix of ZBasis(X) (see zb_dM) and the representation matrices of the elements
+// of gens, without products of elements and their coordinates. Here d is a common denominator of
+// the products, not necessarily the smallest one: H is then the HNF of d times their matrix.
+    dX,MX:=zb_dM(X);
+    Rs:=[ RepresentationMatrix(g) : g in gens ];
+    dRs:=[ Integers()!Denominator(R) : R in Rs ];
+    l:=LCM(dRs);
+    M:=VerticalJoin([ MX*((l div dRs[k])*crQZ(dRs[k]*Rs[k])) : k in [1..#Rs] ]);
+    return hnf(M),dX*l;
+end function;
 
 ///## Invertibility and multiplicator ring
 /// Let $I$ be a fractional $R$-ideal.
@@ -943,8 +1030,21 @@ intrinsic IsInvertible(I::AlgEtQIdl) ->BoolElt
             end if;
             I`IsInvertible:=test;
         else
-            COI:=ColonIdeal(O,I);
-            test:=One(O) in I*COI;
+            COI:=ColonIdeal(O,I); // (O:I) is then stored in I, see ColonIdeal
+            // I*(O:I) is contained in O, so it is O if and only if it has the same index. Its
+            // lattice is spanned by the products of the generators of I with ZBasis((O:I)): the
+            // index is read from the HNF of these products (see products_hnf), without creating the
+            // ideal I*(O:I) (its generators, hash, and inclusion matrix for the membership of 1).
+            // If I = O, which is cheap to see when the hash of I is known, then the HNF is not
+            // needed (as for the product, which returns (O:I) for I = O).
+            if assigned I`Hash and I`Hash eq myHash(OneIdeal(O)) then
+                test:=true;
+            else
+                H,d:=products_hnf(Generators(I),COI);
+                N:=Nrows(H);
+                test:=&*[ H[i,i] : i in [1..N] ]/d^N eq Index(O);
+            end if;
+            assert2 test eq (One(O) in Ideal(O,Generators(I))*Ideal(O,ZBasis(COI))); // on copies
             I`IsInvertible:=test;
             if test then
                 I`MultiplicatorRing:=O;
@@ -1762,6 +1862,104 @@ end intrinsic;
         end for;
     end for;
     printf ".";
+    // x*I is created directly: the generators are x times the generators of I, the Z-basis (when
+    // the one of I is known) is x times the Z-basis of I, and the ideal is the one generated by the
+    // products
+    _<x>:=PolynomialRing(Integers());
+    for f in [ (x^2+5)*(x^3-2000), x^8+16 ] do
+        A:=EtaleAlgebra(f); E:=EquationOrder(A); O:=MaximalOrder(A); pi:=PrimitiveElement(A);
+        for S in [ E, O ] do
+            I1:=Ideal(S,[ 2*pi+1, 3*pi^2-5, pi^3 ]); // no Z-basis
+            I2:=Ideal(S,[ 2*pi+1, 3*pi^2-5 ]); _:=ZBasis(I2); // the HNF basis
+            I3:=Ideal(S,[ (pi+3)^5, 7*pi ]); ZBasisLLL(I3); // an LLL-reduced basis
+            I4:=Conductor(E); // with its multiplicator ring, not invertible
+            I5:=(1/7)*I3; // a fractional ideal
+            I6:=Ideal(S,ZBasis(I3)); _:=myHash(I6); // dim generators
+            for I in [ I1, I2, I3, I4, I5, I6 ] do
+                for y in [ pi, (pi^2+1)/3, A!(1/2), 1+pi^7 ] do
+                    J:=y*I;
+                    assert Generators(J) eq [ g*y : g in Generators(I) ] and Order(J) eq Order(I);
+                    assert J eq Ideal(Order(I),[ g*y : g in Generators(I) ]) and I*y eq J;
+                    assert (assigned J`ZBasis) eq (assigned I`ZBasis);
+                    if assigned I`ZBasis then
+                        assert ZBasis(J) eq [ y*z : z in ZBasis(I) ];
+                    end if;
+                    assert myHash(J) eq myHash(Ideal(Order(I),[ g*y : g in Generators(I) ]));
+                    if assigned I`MultiplicatorRing then
+                        assert J`MultiplicatorRing eq I`MultiplicatorRing;
+                    end if;
+                    if assigned I`IsInvertible then
+                        assert J`IsInvertible eq I`IsInvertible;
+                    end if;
+                end for;
+            end for;
+        end for;
+        printf ".";
+    end for;
+    // IsInvertible: the index of I*(O:I) gives the same answer as the membership of 1 in the
+    // product, on trace duals of overorders (invertible if and only if the order is Gorenstein) and
+    // on ideals with two generators, also the unit ideal; (O:I) is stored in I and ColonIdeal
+    // returns copies of it, but not for another (equal) order object, nor for one generator
+    for f in [ (x^2+5)*(x^2+7), x^4+16, (x^3-2)*(x^3-3) ] do
+        A:=EtaleAlgebra(f); E:=EquationOrder(A); pi:=PrimitiveElement(A);
+        oo:=OverOrders(E);
+        ids:=[ TraceDualIdeal(S) : S in oo ] cat [ Ideal(E,[ A!p, pi^k+1 ]) : p in [2,3,5], k in [1..3] ];
+        U:=Ideal(E,[ A!2, A!3 ]); _:=myHash(U); // the unit ideal, with its hash: no HNF needed
+        Append(~ids,U);
+        for I in ids do
+            O:=Order(I);
+            I0:=Ideal(O,Generators(I)); C0:=ColonIdeal(O,I0); // fresh copies
+            test0:=One(A) in Ideal(O,Generators(I0))*Ideal(O,ZBasis(C0));
+            assert IsInvertible(I) eq test0;
+            // new copies of the stored (O:I), with the Z-basis of the colon; a change to one of
+            // them (here ZBasisLLL) does not change the next one
+            C:=ColonIdeal(O,I);
+            assert assigned I`ColonIdealOfOrder;
+            assert ZBasis(C) eq ZBasis(C0) and Generators(C) eq Generators(C0);
+            ZBasisLLL(C);
+            C2:=ColonIdeal(O,I);
+            assert not IsIdentical(C2,C) and ZBasis(C2) eq ZBasis(C0) and C2 eq C;
+            if test0 then
+                assert Inverse(I) eq C;
+            end if;
+        end for;
+        // not stored for one generator g: (O:J) is then (1/g)*O, with (1/g) times the Z-basis of
+        // O, also when 'eq' gave J the one of an equal ideal with two generators
+        g:=pi+1;
+        J1:=Ideal(E,[ g ]); J2:=Ideal(E,[ g, 2*g ]);
+        C2:=ColonIdeal(E,J2);
+        assert assigned J2`ColonIdealOfOrder and J1 eq J2 and assigned J1`ColonIdealOfOrder;
+        C1:=ColonIdeal(E,J1);
+        assert ZBasis(C1) eq [ (1/g)*z : z in ZBasis(OneIdeal(E)) ] and C1 eq C2;
+        S:=oo[#oo]; I:=TraceDualIdeal(S);
+        S2:=Order(ZBasis(S) : Check:=0, CheckIsKnownOrder:=false); // equal to S, another object
+        assert S2 eq S and not IsIdentical(S2,S);
+        C2:=ColonIdeal(S2,I);
+        assert IsIdentical(Order(C2),S2) and IsIdentical(Order(ColonIdeal(S,I)),S);
+        printf ".";
+    end for;
+    // T!!I for T the multiplicator ring of I: the same lattice, whose HNF basis is read from the
+    // hash of I: the same working Z-basis as computed from the generators, and T as multiplicator
+    // ring; also for the conductor, whose multiplicator ring is the maximal order
+    for f in [ (x^2+5)*(x^2+7), x^4+16 ] do
+        A:=EtaleAlgebra(f); E:=EquationOrder(A); O:=MaximalOrder(A); pi:=PrimitiveElement(A);
+        F:=Conductor(E);
+        ids:=[ F ] cat [ Ideal(E,[ A!p, pi^k+1 ]) : p in [2,3], k in [1..2] ];
+        for I in ids do
+            T:=MultiplicatorRing(I);
+            if T ne E then
+                _:=myHash(I);
+                TI:=T!!I;
+                assert assigned TI`ZBasis and TI`ZBasis`hnf and myHash(TI) eq myHash(I);
+                assert ZBasis(TI) eq ZBasis(Ideal(T,Generators(I))) and TI eq Ideal(T,ZBasis(I));
+                assert MultiplicatorRing(TI) eq T and IsIdentical(T!!I,TI);
+                if T ne O then
+                    assert O!!TI eq O!!I;
+                end if;
+            end if;
+        end for;
+        printf ".";
+    end for;
     SetAssertions(1);
     printf " all good!";
 */

@@ -54,11 +54,16 @@ intrinsic EtaleAlgebra(seq::SeqEnum[FldNum]) -> AlgEtQ
 end intrinsic;
 
 
-/// Given a polynomial with integer or rational coefficients, which is squarefree, that is, with no repeated complex roots, returns the étale algebra which is the product of the number fields defined by the irreducible factors of the polynomial.
+/// Given a polynomial $f$ with integer or rational coefficients, which is squarefree, that is, with no repeated complex roots, returns the étale algebra $\mathbb{Q}[x]/(f)$, which is the product of the number fields defined by the irreducible factors of $f$. A constant factor of $f$ is ignored: for example, $2x^2+2$ and $x^2+1$ give the same components. The defining polynomial of the output is $f$.
 intrinsic EtaleAlgebra(f::RngUPolElt[RngQZ]) -> AlgEtQ
-{Given a squarefree polynomial with integer or rational coefficients returns the product of the number fields defined by the irreducible factors.}
-    require IsSquarefree(f) : "The polynomial must be squarefree.";
-    A:=EtaleAlgebra([NumberField(g[1]: DoLinearExtension) : g in Factorization(f)]);
+{Given a polynomial f with integer or rational coefficients, which is squarefree, that is, with no repeated complex roots, returns the étale algebra Q[x]/(f), which is the product of the number fields defined by the irreducible factors of f. A constant factor of f is ignored: for example, 2x^2+2 and x^2+1 give the same components. The defining polynomial of the output is f.}
+    // Over Z, IsSquarefree and Factorization see the content of f (2x^2+2 has the factor 2, which
+    // is not a number field, and 4x^2+4 is not squarefree), while Q[x]/(f) does not depend on it:
+    // we use the primitive part of f, which is f itself when f is primitive. Over Q the leading
+    // coefficient plays no role (the factors are monic).
+    f0:=Type(CoefficientRing(f)) eq RngInt select PrimitivePart(f) else f;
+    require IsSquarefree(f0) : "The polynomial must be squarefree.";
+    A:=EtaleAlgebra([NumberField(g[1]: DoLinearExtension) : g in Factorization(f0)]);
     // DoLinearExtension is to avoid issues with g's of degree 1.
     // This can occur while computing TotallyRealSubAlgebra's, for example
     A`DefiningPolynomial:=f;
@@ -83,6 +88,40 @@ end intrinsic;
 
     seq:=[x-1,x-20];
     A:=EtaleAlgebra(&*seq);
+    printf ".";
+
+    // the content of a polynomial in Z[x] is ignored: 2x^2+2 failed in NumberField (the factor 2)
+    // and 4x^2+4 was refused as not squarefree
+    for f in [2*x^2+2, 4*x^2+4, -6*x^2-6] do
+        A:=EtaleAlgebra(f);
+        assert Dimension(A) eq 2;
+        assert [ DefiningPolynomial(K) : K in Components(A) ] eq [ x^2+1 ];
+        assert DefiningPolynomial(A) eq f;
+    end for;
+    A:=EtaleAlgebra(6*(2*x+1)*(x^2+1));
+    assert Dimension(A) eq 3;
+    assert [ DefiningPolynomial(K) : K in Components(A) ] eq [ 2*x+1, x^2+1 ];
+    // the components of a primitive polynomial are its irreducible factors over Z
+    A:=EtaleAlgebra(-(2*x+1)*(x^2+1));
+    assert [ DefiningPolynomial(K) : K in Components(A) ] eq [ 2*x+1, x^2+1 ];
+    // a polynomial which is not squarefree is still refused, also with a content
+    for f in [(x^2+1)^2, 2*(x^2+1)^2, 4*(x-1)^2] do
+        test:=false;
+        try
+            _:=EtaleAlgebra(f);
+        catch err
+            test:="squarefree" in err`Object;
+        end try;
+        assert test;
+    end for;
+    // a non-zero constant polynomial gives no number field
+    test:=false;
+    try
+        _:=EtaleAlgebra(3+0*x);
+    catch err
+        test:="at least one" in err`Object;
+    end try;
+    assert test;
     printf ".";
 
     // at least one component is needed

@@ -163,10 +163,18 @@ end intrinsic;
 
 intrinsic AbsoluteCoordinates(seq::SeqEnum[AlgEtQElt] , basis::SeqEnum[AlgEtQElt]) -> SeqEnum
 {Given a sequence of elements and a basis over the prime field, returns a sequence whose entries are the coordinates with respect to the given basis.}
-    A:=Algebra(seq[1]);
+    // seq or basis might be empty: the algebra is taken from the first one which is not (an empty
+    // basis is never a basis)
+    require #seq gt 0 or #basis gt 0 : "the elements given do not form a basis";
+    A:=#seq gt 0 select Algebra(seq[1]) else Algebra(basis[1]);
     require forall{ b : b in basis | Algebra(b) cmpeq A } : "the basis must be in the algebra of the elements";
+    // the size before the matrix, since Matrix fails on an empty sequence
+    require #basis eq AbsoluteDimension(A) : "the elements given do not form a basis";
     Mbasis:=Matrix([ AbsoluteCoordinates(b) : b in basis ]);
-    require #basis eq AbsoluteDimension(A) and Determinant(Mbasis) ne 0: "the elements given do not form a basis";
+    require Determinant(Mbasis) ne 0 : "the elements given do not form a basis";
+    if #seq eq 0 then
+        return []; // as AbsoluteCoordinates(seq); Matrix below fails on an empty sequence
+    end if;
     // one inversion for the whole sequence, instead of one system per element
     Mseq:=Matrix([ AbsoluteCoordinates(b) : b in seq ]);
     Mcoeff:=Mseq*Mbasis^-1;
@@ -307,21 +315,27 @@ intrinsic Random(A::AlgEtQ : bd:=3) -> AlgEtQElt
     return Random(A,bd);
 end intrinsic;
 
+/// Returns a random unit of the étale algebra $A$: the quotient of two units which are combinations of the powers $1,a,\ldots,a^{n-1}$ of the primitive element $a$ of $A$ ($n$ the dimension of $A$) with integer coefficients bounded in absolute value by the positive integer `bd` (default 3).
 intrinsic RandomUnit(A::AlgEtQ , bd::RngIntElt) -> AlgEtQElt
-{Returns a random unit of the étale algebra with coefficients are bounded by the positive integer bd.}
+{Returns a random unit of the étale algebra A: the quotient of two units which are combinations of the powers 1,a,...,a^(n-1) of the primitive element a of A (n the dimension of A) with integer coefficients bounded in absolute value by the positive integer bd (default 3).}
     require bd gt 0 : "The bound needs to be a positive integer.";
-    nf:=Components(A);
-    require BaseField(A) eq Rationals() : "The function works only for product of absolute number fields" ;
+    // the power basis of the primitive element (stored in A): unlike the equation orders of the
+    // components, it is defined for every algebra, also when the primitive element is not
+    // integral (e.g. for a component NumberField(2*x^2+1))
+    pow:=PowerBasis(A);
+    rnd:=function()
+        return &+[ Random(-bd,bd)*b : b in pow ];
+    end function;
     repeat
-        num:=A!< E!Random(EquationOrder(E),bd) : E in nf>;
-        den:=A!< E!Random(EquationOrder(E),bd) : E in nf>;
+        num:=rnd();
+        den:=rnd();
     until IsUnit(den) and IsUnit(num);
     return num/den;
 end intrinsic;
 
 ///ditto
 intrinsic RandomUnit(A::AlgEtQ : bd:=3) -> AlgEtQElt
-{Random element of A. The Coefficients are bounded by the VarArg bd (default 3).}
+{ " } // "
     return RandomUnit(A, bd);
 end intrinsic;
 
@@ -651,6 +665,9 @@ intrinsic _DotProduct(a::SeqEnum[AlgEtQElt], b::SeqEnum[AlgEtQElt]) -> AlgEtQElt
     A := Universe(a);
     require A eq Universe(b) : "The sequences don't have the same universe";
     require #a eq #b : "The sequences don't have the same size";
+    if #a eq 0 then
+        return Zero(A); // the empty sum: there is no bs[1] below
+    end if;
     as:=[ Components(ai) : ai in a ];
     bs:=[ Components(bi) : bi in b ];
     N := #a;
@@ -663,6 +680,9 @@ intrinsic _DotProduct(a::SeqEnum[RngQZElt], b::SeqEnum[AlgEtQElt]) -> AlgEtQElt
 { " } // "
     A := Universe(b);
     require #a eq #b : "The sequences don't have the same size";
+    if #a eq 0 then
+        return Zero(A); // the empty sum: there is no bs[1] below
+    end if;
     bs := [ Components(bi) : bi in b ];
     N := #a;
     N_comp := #bs[1];
@@ -685,6 +705,9 @@ intrinsic DotProduct(a::SeqEnum, b::SeqEnum) -> Any
     else
         // Fallback to the generic intrinsic
         require #a eq #b : "The sequences don't have the same size";
+        // &+ of an empty sequence needs a universe, which is known (above) only for sequences of
+        // elements of an étale algebra: e.g. DotProduct([],[]) is not defined
+        require #a gt 0 : "The sequences are empty and the universe of the result is not known";
         return &+[a[i]*b[i] : i in [1..#a]];
     end if;
 end intrinsic;
@@ -707,7 +730,7 @@ end intrinsic;
 intrinsic MinimalPolynomial(x::AlgEtQElt, F::Fld) -> RngUPolElt
 {Returns the minimal polynomial of the element over the field F.}
     m:=LCM( [ MinimalPolynomial(c, F) : c in Components(x) ] );
-    assert2 (0 eq Evaluate(m,x));
+    assert2 0 eq Evaluate(m,x); // m has coefficients in F: Evaluate works in the components
     return m;
 end intrinsic;
 
@@ -722,16 +745,33 @@ intrinsic IsIntegral(x::AlgEtQElt) -> BoolElt
     return IsMonic(m) and IsCoercible(PolynomialRing(Integers()), m);
 end intrinsic;
 
-/// Evaluate the polynomial $f(x)$ at the element $a$.
+/// Evaluate the polynomial $f(x)$ at the element $a$. The coefficients of $f$ are integers or rationals, or elements of a field which coerce into every component of the algebra of $a$ (e.g. of a common subfield of the components): then $f$ is evaluated in each component.
 intrinsic Evaluate(f::RngUPolElt,a::AlgEtQElt) -> AlgEtQElt
-{Evaluate the polynomial f at the element a.}
+{Evaluate the polynomial f at the element a. The coefficients of f are integers or rationals, or elements of a field which coerce into every component of the algebra of a (e.g. of a common subfield of the components): then f is evaluated in each component.}
     A:=Algebra(a);
-    // Horner's rule
-    out:=Zero(A);
-    for c in Reverse(Coefficients(f)) do
-        out:=out*a+c;
+    cs:=Reverse(Coefficients(f));
+    if Type(CoefficientRing(f)) eq RngInt or Type(CoefficientRing(f)) eq FldRat then
+        // Horner's rule in A
+        out:=Zero(A);
+        for c in cs do
+            out:=out*a+c;
+        end for;
+        return out;
+    end if;
+    // other coefficients do not coerce into A: Horner's rule in each component
+    nf:=Components(A);
+    require forall{ K : K in nf | forall{ c : c in cs | IsCoercible(K,c) } } :
+                    "The coefficients of the polynomial do not coerce into the components of the algebra.";
+    comps:=Components(a);
+    out:=< >;
+    for i in [1..#nf] do
+        v:=nf[i]!0;
+        for c in cs do
+            v:=v*comps[i]+nf[i]!c;
+        end for;
+        Append(~out,v);
     end for;
-    return out;
+    return A!out;
 end intrinsic;
 
 ///# Example 1
@@ -983,6 +1023,50 @@ end intrinsic;
     assert Degree(MinimalPolynomial(PrimitiveElement(A))) eq 4;
     // AbsoluteCoordinates with a basis of another algebra
     failed:=false; try _:=AbsoluteCoordinates([PrimitiveElement(EtaleAlgebra(x^2+1))],AbsoluteBasis(EtaleAlgebra(x^2+2))); catch e failed:=true; end try; assert failed;
+    printf ".";
+
+    // MinimalPolynomial over a subfield F of the components, at level 2: the assert2 used to
+    // evaluate m, which has coefficients in F, at the element of A
+    K:=NumberField(x^4-2); F:=Subfields(K,2)[1][1];
+    A:=EtaleAlgebra([K,K]); a:=PrimitiveElement(A);
+    m:=MinimalPolynomial(a,F);
+    assert Degree(m) eq 4 and forall{ c : c in Components(a) | IsZero(Evaluate(m,c)) };
+    // Evaluate at an element of A, of a polynomial with coefficients in a common subfield of the
+    // components (it failed, since they do not coerce into A); integer coefficients as before
+    assert 0 eq Evaluate(m,a) and not 0 eq Evaluate(m,a+1);
+    g:=Evaluate(m,a+1);
+    assert forall{ i : i in [1..2] | Components(g)[i] eq Evaluate(m,Components(a+1)[i]) };
+    assert Evaluate(x^2-3*x+1,a) eq a^2-3*a+1;
+    // coefficients which do not coerce into the components are refused with a message
+    _<z>:=PolynomialRing(CyclotomicField(7));
+    failed:=false; try _:=Evaluate(z^2+CyclotomicField(7).1,a); catch e failed:="coerce" in e`Object; end try; assert failed;
+    printf ".";
+
+    // empty sequences: the empty sum is Zero(A) when a universe gives the algebra A, and it is not
+    // defined otherwise (it used to fail with an index error or in &+)
+    A:=EtaleAlgebra([NumberField(x^2+5),NumberField(x^3-2)]);
+    for pair in [* <[A|],[A|]>, <[Integers()|],[A|]>, <[A|],[Integers()|]>, <[Rationals()|],[A|]>, <[A|],[Rationals()|]> *] do
+        assert DotProduct(pair[1],pair[2]) eq Zero(A) and _DotProduct(pair[1],pair[2]) eq Zero(A);
+    end for;
+    for pair in [* <[],[]>, <[],[A|]>, <[A|],[]>, <[Integers()|],[Integers()|]> *] do
+        failed:=false; try _:=DotProduct(pair[1],pair[2]); catch e failed:="empty" in e`Object; end try; assert failed;
+    end for;
+    // AbsoluteCoordinates of an empty sequence is empty, and the basis is still checked; an empty
+    // basis is refused with the require (it used to fail in Matrix)
+    assert AbsoluteCoordinates([A|],AbsoluteBasis(A)) eq [] and AbsoluteCoordinates([],PowerBasis(A)) eq [];
+    for basis in [* [A|], [], AbsoluteBasis(A)[2..5], [ 0*b : b in AbsoluteBasis(A) ] *] do
+        failed:=false; try _:=AbsoluteCoordinates([A|],basis); catch e failed:="basis" in e`Object; end try; assert failed;
+        failed:=false; try _:=AbsoluteCoordinates(A.1,basis); catch e failed:="basis" in e`Object; end try; assert failed;
+    end for;
+    printf ".";
+
+    // RandomUnit, a quotient of combinations of the powers of the primitive element, also when the
+    // primitive element is not integral (it used Magma's EquationOrder of the components, which
+    // fails when E.1 is not integral)
+    _<y>:=PolynomialRing(Rationals());
+    for A in [* EtaleAlgebra([NumberField(2*y^2+1),NumberField(3*y^2+1)]), EtaleAlgebra(2*x^2+1), EtaleAlgebra([NumberField(y^2+1/2),NumberField(x^3-2),NumberField(2*x-1 : DoLinearExtension)]) *] do
+        assert forall{ i : i in [1..20] | IsUnit(RandomUnit(A,3)) and IsUnit(RandomUnit(A)) };
+    end for;
     printf ".";
     SetAssertions(1);
     printf " all good!";

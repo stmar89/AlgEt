@@ -23,6 +23,36 @@ declare attributes AlgEtQIdl : ShortElement, SmallRepresentative;
 // ShortElement
 //------------
 
+next_short_non_zero_divisor:=function(zb,N,state)
+// The elements returned by short_non_zero_divisors(zb,N), one at a time and in the same order, so
+// that a caller which stops at the first one passing its own test does not compute the others
+// (CoprimeRepresentative in Idl.m and TwoGeneratingSet in MinimalGenerators.m: there the first one
+// usually passes, and building all of them took most of the time of the two intrinsics). The state
+// is a tuple <i,s,k>: zb[1..i] and the first k combinations have been looked at, and s is the state
+// of the Lehmer generator. The initial state is <0,1,0>. Returns true, the next element and the new
+// state, or false when there is none left.
+    i,s,k:=Explode(state);
+    while i lt #zb do
+        i+:=1;
+        if not IsZeroDivisor(zb[i]) then
+            return true,zb[i],<i,s,k>;
+        end if;
+    end while;
+    while k lt N do
+        k+:=1;
+        cs:=[];
+        for j in [1..#zb] do
+            s:=(48271*s) mod (2^31-1);
+            Append(~cs,(s mod 7)-3);
+        end for;
+        z:=DotProduct(cs,zb);
+        if not IsZeroDivisor(z) then
+            return true,z,<i,s,k>;
+        end if;
+    end while;
+    return false,_,_;
+end function;
+
 short_non_zero_divisors:=function(zb,N : First:=false)
 // Given a short Z-basis zb of a fractional ideal, returns short elements of the ideal which are not
 // zero-divisors, in a fixed order: the elements of zb which are not zero-divisors, then the ones
@@ -30,26 +60,17 @@ short_non_zero_divisors:=function(zb,N : First:=false)
 // with a fixed initial state. The combinations are needed in products of number fields, where the
 // elements of zb can all be zero-divisors (for example for an ideal of the maximal order). The
 // output depends only on zb: it is not random. With First, only the first of these elements is
-// returned (a sequence with at most one element), and no other combination is computed.
-    cands:=[ z : z in zb | not IsZeroDivisor(z) ];
-    if First and #cands gt 0 then
-        return cands[1..1];
-    end if;
-    s:=1;
-    for k in [1..N] do
-        cs:=[];
-        for i in [1..#zb] do
-            s:=(48271*s) mod (2^31-1);
-            Append(~cs,(s mod 7)-3);
-        end for;
-        z:=DotProduct(cs,zb);
-        if not IsZeroDivisor(z) then
-            Append(~cands,z);
-            if First then
-                break;
-            end if;
+// returned (a sequence with at most one element), and no other element is computed. The elements
+// are produced by next_short_non_zero_divisor.
+    cands:=[ Universe(zb) | ];
+    more,z,state:=next_short_non_zero_divisor(zb,N,<0,1,0>);
+    while more do
+        Append(~cands,z);
+        if First then
+            break;
         end if;
-    end for;
+        more,z,state:=next_short_non_zero_divisor(zb,N,state);
+    end while;
     return cands;
 end function;
 

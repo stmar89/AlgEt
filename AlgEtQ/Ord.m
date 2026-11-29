@@ -711,6 +711,17 @@ all_in:=function(seq,X)
     return is_in;
 end function;
 
+representation_matrix:=function(x,X)
+// The matrix of the multiplication by x in the coordinates of the working Z-basis zb of X (an
+// order, a fractional ideal or a module, with x in its algebra): row j contains the coordinates of
+// x*zb[j]. With B the matrix of the absolute coordinates of zb (one row for each element) and R the
+// matrix of x in the absolute basis (RepresentationMatrix), it is B*R*B^-1, where B^-1 is the
+// inclusion matrix: no products of elements are needed.
+    Minv:=inclusion_matrix(X); // also computes the Z-basis of an ideal or a module, if needed
+    d,M:=zb_dM(X); // M = d*B, an integer matrix
+    return (1/d)*crZQ(M)*RepresentationMatrix(x)*Minv;
+end function;
+
 intrinsic 'in'(x::AlgEtQElt,O::AlgEtQOrd) -> BoolElt
 {Inclusion of an element in the order.}
     require Algebra(x) cmpeq Algebra(O) : "the algebra is not the same";
@@ -755,6 +766,13 @@ intrinsic AbsoluteCoordinates(seq::SeqEnum[AlgEtQElt],O::AlgEtQOrd) -> SeqEnum
     Minv:=inclusion_matrix(O);
     M:=MatrixAtoQ(seq)*Minv;
     return [Eltseq(r) : r in Rows(M)];
+end intrinsic;
+
+/// Given an element $x$ and an order $S$ in the same algebra, returns the matrix of the multiplication by $x$ with respect to the stored $\mathbb{Z}$-basis of $S$: its $i$-th row contains the coordinates of $x$ times the $i$-th element of the $\mathbb{Z}$-basis. It has integer entries if and only if $x$ is in $S$. If the stored $\mathbb{Z}$-basis is replaced (see `ReplaceZBasis`), then the matrix refers to the new one.
+intrinsic RepresentationMatrix(x::AlgEtQElt,S::AlgEtQOrd) -> AlgMatElt
+{Given an element x and an order S in the same algebra, returns the matrix of the multiplication by x with respect to the stored Z-basis of S: its i-th row contains the coordinates of x times the i-th element of the Z-basis. It has integer entries if and only if x is in S. If the stored Z-basis is replaced (see ReplaceZBasis), then the matrix refers to the new one.}
+    require Algebra(x) cmpeq Algebra(S) : "the algebra is not the same";
+    return representation_matrix(x,S);
 end intrinsic;
 
 ///## Special and random elements in an order
@@ -1269,6 +1287,30 @@ end intrinsic;
         ReplaceZBasis(S,[ zb[1] ] cat [ zb[i]+(i+1)*zb[1] : i in [2..#zb] ] : Force:=true);
         zb:=ZBasis(S);
         assert Discriminant(S) eq Determinant(Matrix([ [ AbsoluteTrace(a*b) : b in zb ] : a in zb ]));
+    end for;
+    printf ".";
+    // RepresentationMatrix with respect to the Z-basis of an order S: the i-th row contains the
+    // coordinates of b times the i-th element of the Z-basis; the matrix is conjugate to the one in
+    // the absolute basis, multiplicative, integral if and only if b is in S, and it refers to the
+    // new Z-basis when the stored one is replaced
+    _<x>:=PolynomialRing(Integers());
+    for A in [ EtaleAlgebra((x^2+5)*(x^3-2)*(x-1)), EtaleAlgebra(x^6+3*x^5+99*x^2+2997) ] do
+        a:=PrimitiveElement(A);
+        O:=MaximalOrder(A);
+        for S in [ EquationOrder(A), O, Order([ 6*z : z in ZBasis(O) ]) ] do
+            bs:=[ a, a^2-3*a+1, (a+1)/2, A!(1/3) ] cat ZBasis(O);
+            for b in bs do
+                M:=RepresentationMatrix(b,S);
+                assert Type(M) eq AlgMatElt;
+                assert [ Eltseq(r) : r in Rows(M) ] eq AbsoluteCoordinates([ b*z : z in ZBasis(S) ],S);
+                assert CharacteristicPolynomial(M) eq CharacteristicPolynomial(RepresentationMatrix(b));
+                assert CanChangeRing(M,Integers()) eq (b in S);
+            end for;
+            assert RepresentationMatrix(bs[1]*bs[2],S) eq RepresentationMatrix(bs[1],S)*RepresentationMatrix(bs[2],S);
+            zb:=ZBasis(S);
+            ReplaceZBasis(S,[ zb[1] ] cat [ zb[i]+(i+1)*zb[1] : i in [2..#zb] ] : Force:=true);
+            assert [ Eltseq(r) : r in Rows(RepresentationMatrix(a,S)) ] eq AbsoluteCoordinates([ a*z : z in ZBasis(S) ],S);
+        end for;
     end for;
     printf ".";
     SetAssertions(1);

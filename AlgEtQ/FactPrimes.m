@@ -13,7 +13,7 @@ freeze;
 
 declare verbose FactPrimes, 3;
 
-import "Ord.m" : all_in, zb_dM, zb_inv, hnf, crZQ, MatrixAtoQ;
+import "Ord.m" : all_in, zb_dM, zb_inv, hnf, MatrixAtoQ;
 import "Idl.m" : ideal_from_hnf;
 
 declare attributes AlgEtQOrd :
@@ -50,11 +50,9 @@ declare attributes AlgEtQOrd :
 fp_multiplication:=function(S,p)
 // The F_p-algebra S/pS in the coordinates of zb = ZBasis(S): returns F = GF(p), V = F^n, the
 // matrices mult_by[i] of the multiplications by zb[i] (row j: the coordinates of zb[j]*zb[i]), and
-// the identity one, as a vector of V. Let BQ be the matrix of the absolute coordinates of zb and
-// R_i the matrix of the multiplication by zb[i] in the absolute basis (RepresentationMatrix): then
-// BQ*R_i*BQ^-1 is the matrix of the multiplication by zb[i] in the coordinates of zb, an integer
-// matrix since S is a ring, which we reduce modulo p. BQ^-1 is the inclusion matrix of S.
-// The integer matrices do not depend on p: they are computed once and stored in
+// the identity one, as a vector of V. The matrix of the multiplication by zb[i] in the coordinates
+// of zb is RepresentationMatrix(zb[i],S), an integer matrix since S is a ring, which we reduce
+// modulo p. The integer matrices do not depend on p: they are computed once and stored in
 // S`MultiplicationMatrices, together with the Z-basis they refer to (if the working Z-basis is
 // replaced, they are computed again).
     A:=Algebra(S);
@@ -62,11 +60,9 @@ fp_multiplication:=function(S,p)
     n:=#zb;
     F:=GF(p);
     V:=VectorSpace(F,n);
-    BQinv:=zb_inv(S);
+    BQinv:=zb_inv(S); // the inclusion matrix of S
     if not assigned S`MultiplicationMatrices or not IsIdentical(S`MultiplicationMatrices[2],zb) then
-        dS,MS:=zb_dM(S); // MS = dS*BQ, an integer matrix
-        BQ:=(1/dS)*crZQ(MS);
-        S`MultiplicationMatrices:=<[ ChangeRing(BQ*RepresentationMatrix(z)*BQinv,Integers()) : z in zb ],zb>;
+        S`MultiplicationMatrices:=<[ ChangeRing(RepresentationMatrix(z,S),Integers()) : z in zb ],zb>;
     end if;
     mult_by:=[ ChangeRing(M,F) : M in S`MultiplicationMatrices[1] ];
     one:=V![ F!c : c in Eltseq(MatrixAtoQ([One(A)])*BQinv) ];

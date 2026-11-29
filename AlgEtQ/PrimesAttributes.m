@@ -63,7 +63,7 @@ intrinsic Valuation(x::AlgEtQElt,P::AlgEtQIdl) -> RngIntElt
         // t = 1, 2, ...: for each of these number fields, the component of z is a polynomial in t
         // of degree less than #ann which is not identically 0, so at most #ann-1 values of t fail.
         zb:=ZBasis(S);
-        M:=Matrix(Rationals(),AbsoluteCoordinates([ z*x : z in zb ]));
+        M:=RepresentationMatrix(x,S); // row k: the coordinates of x*zb[k] in zb
         ker:=KernelMatrix(Matrix(Integers(),Denominator(M)*M)); // rows c with sum c[k]*zb[k]*x = 0
         ann:=[ DotProduct(Eltseq(c),zb) : c in Rows(ker) ]; // a Z-basis of Ann_S(x)
         if not all_in(ann,P) then

@@ -44,7 +44,8 @@ declare attributes AlgEtQIdl : Index, //stores the index
 
 import "Ord.m" : crQZ , crZQ , hnf , MatrixAtoQ , MatrixQtoA , meet_zbasis , inclusion_matrix ,
                  lattice_hnf , hash_from_hnf , hnf_from_hash , all_in , zb_from_seq , zb_from_dM ,
-                 zb_seq , zb_dM , replace_zbasis_if_smaller , sum_of_lattices_hnf;
+                 zb_seq , zb_dM , replace_zbasis_if_smaller , sum_of_lattices_hnf ,
+                 representation_matrix;
 import "ShortEltSmallRep.m" : short_non_zero_divisors;
 
 ///# Ideals of orders in étale algebras over $\mathbb{Q}$
@@ -410,6 +411,13 @@ intrinsic AbsoluteCoordinates(seq::SeqEnum[AlgEtQElt],I::AlgEtQIdl) -> SeqEnum
     Minv:=inclusion_matrix(I);
     M:=MatrixAtoQ(seq)*Minv;
     return [Eltseq(r) : r in Rows(M)];
+end intrinsic;
+
+/// Given an element $x$ and a fractional ideal $I$ in the same algebra, returns the matrix of the multiplication by $x$ with respect to the stored $\mathbb{Z}$-basis of $I$: its $i$-th row contains the coordinates of $x$ times the $i$-th element of the $\mathbb{Z}$-basis. It has integer entries if and only if $x$ is in the multiplicator ring $(I:I)$. If the stored $\mathbb{Z}$-basis is replaced, for example by `ZBasisLLL`, then the matrix refers to the new one.
+intrinsic RepresentationMatrix(x::AlgEtQElt,I::AlgEtQIdl) -> AlgMatElt
+{Given an element x and a fractional ideal I in the same algebra, returns the matrix of the multiplication by x with respect to the stored Z-basis of I: its i-th row contains the coordinates of x times the i-th element of the Z-basis. It has integer entries if and only if x is in the multiplicator ring (I:I). If the stored Z-basis is replaced, for example by ZBasisLLL, then the matrix refers to the new one.}
+    require Algebra(x) cmpeq Algebra(I) : "the algebra is not the same";
+    return representation_matrix(x,I);
 end intrinsic;
 
 intrinsic 'in'(x::AlgEtQElt , I::AlgEtQIdl ) -> BoolElt
@@ -1714,6 +1722,21 @@ end intrinsic;
                 assert IsInvertible(P1) eq IsInvertible(P2);
                 assert P1`MultiplicatorRing eq MultiplicatorRing(Ideal(S,ZBasis(P)));
             end for;
+        end for;
+    end for;
+    printf ".";
+    // RepresentationMatrix with respect to the Z-basis of a fractional ideal I: the i-th row
+    // contains the coordinates of b times the i-th element of the Z-basis; the matrix is conjugate
+    // to the one in the absolute basis, and integral if and only if b is in the multiplicator ring
+    _<x>:=PolynomialRing(Integers());
+    A:=EtaleAlgebra((x^2+5)*(x^2+7)); a:=PrimitiveElement(A);
+    E:=EquationOrder(A); O:=MaximalOrder(A);
+    for I in [ E!!OneIdeal(O), (1/3)*Ideal(E,[ A!2, a+1 ]), PrimesAbove(2*OneIdeal(E))[1] ] do
+        for b in [ a, (a^2+1)/2, A!(1/2) ] cat ZBasis(O) do
+            M:=RepresentationMatrix(b,I);
+            assert [ Eltseq(r) : r in Rows(M) ] eq AbsoluteCoordinates([ b*z : z in ZBasis(I) ],I);
+            assert CharacteristicPolynomial(M) eq CharacteristicPolynomial(RepresentationMatrix(b));
+            assert CanChangeRing(M,Integers()) eq (b in MultiplicatorRing(I));
         end for;
     end for;
     printf ".";

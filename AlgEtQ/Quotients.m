@@ -215,13 +215,16 @@ intrinsic QuotientVS(I::AlgEtQIdl, J::AlgEtQIdl, P::AlgEtQIdl) -> ModRng, Map
     S := Order(P);
     require Order(I) eq S and Order(J) eq S : "the ideals must be over the same order ";
     require J subset I : "The second argument should be a subset of the first.";
-    assert2 P*I subset J;
+    require P*I subset J : "I/J is not an R/P vector space";
     K,k:=ResidueField(P);
     A := Algebra(S);
     d := Ilog(#K,Integers() ! (Index(J)/Index(I))); // d = dim(I/J) over (S/P)
-    // a necessary condition for P*I c J (which is checked only with assert2 above)
     require (#K)^d eq Integers()!(Index(J)/Index(I)) : "I/J is not a vector space over the residue field of P";
     V := KModule(K,d);
+    if d eq 0 then
+        // J = I and V is the zero space: the maps below would form empty sums, which fail
+        return V, map<A->V | x:->Zero(V), y:->Zero(A) >;
+    end if;
     //need to find a basis of I/J over R/P.
     Minv:=inclusion_matrix(I); // see coords_wrt
     zbI:=ZBasis(I); // the Z-basis of the same record as Minv
@@ -362,6 +365,22 @@ end intrinsic;
     failed:=false; try _:=QuotientVS(O,R,PrimesAbove(3*OneIdeal(O))[1]); catch e failed:=true; end try; assert failed;
     failed:=false; try _:=QuotientVS(OneIdeal(O),6*OneIdeal(O),PrimesAbove(5*OneIdeal(O))[1]); catch e failed:=true; end try; assert failed;
     printf ".";
+
+    // I/I is the zero vector space over the residue field of P, also when the arguments are orders:
+    // the elements of I go to 0, and the preimage of 0 is in I (it used to fail with an empty sum)
+    A:=EtaleAlgebra(x^4+16);
+    E:=EquationOrder(A);
+    I:=E!!OneIdeal(MaximalOrder(A)); // an E-ideal which is not invertible
+    for P in SingularPrimes(E) cat PrimesAbove(3*OneIdeal(E)) do
+        for pair in [* <I,I>, <E,E>, <E,OneIdeal(E)>, <OneIdeal(E),E> *] do
+            V,v:=QuotientVS(pair[1],pair[2],P);
+            assert Dimension(V) eq 0;
+            assert forall{ z : z in ZBasis(pair[1]) | v(z) eq Zero(V) };
+            z:=Zero(V)@@v;
+            assert z in pair[1] and v(z) eq Zero(V);
+        end for;
+        printf ".";
+    end for;
     SetAssertions(1);
     printf " all good!";
 */

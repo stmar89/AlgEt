@@ -565,8 +565,14 @@ intrinsic ProductOfEquationOrders(A::AlgEtQ)->AlgEtQOrd
 {Given an étale algebra A, returns the order consisting of the product of the equation orders of the number fields, defined only if the primitive elements of the components of degree at least 2 are integral.}
     if not assigned A`ProductOfEquationOrders then
         // Magma's EquationOrder(K) is Z[K.1], defined only if K.1 is integral, and Z if K has
-        // degree 1: otherwise it fails with "There is no known equation order for this field"
-        require forall{ K : K in Components(A) | Degree(K) eq 1 or IsIntegral(PrimitiveElement(K)) } : "The primitive elements of the components of degree at least 2 are not all integral.";
+        // degree 1: otherwise it fails with "There is no known equation order for this field".
+        // K.1 is integral if and only if the defining polynomial of K (its minimal polynomial,
+        // which Magma stores without content) is monic with integer coefficients. We test the
+        // polynomial and not IsIntegral(K.1), which can use random numbers (e.g. for x^8+16) and
+        // so change the random choices made later.
+        integral:=func< K | IsMonic(f) and forall{ c : c in Coefficients(f) | IsIntegral(c) }
+                                where f:=DefiningPolynomial(K) >;
+        require forall{ K : K in Components(A) | Degree(K) eq 1 or integral(K) } : "The primitive elements of the components of degree at least 2 are not all integral.";
         E:=Order( A , <EquationOrder(E) : E in Components(A)> );
         A`ProductOfEquationOrders := E;
     end if;

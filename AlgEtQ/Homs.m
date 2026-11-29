@@ -45,7 +45,11 @@ end intrinsic;
 intrinsic Hom(A::AlgEtQ , B::AlgEtQ , img::SeqEnum[AlgEtQElt] : CheckMultiplicative:=false, CheckUnital:=false, ComputeInverse:=true)->Map
 {Given two étale algebras A and B and a sequence img of elements of B, returns the Q-algebra homomorphism defined by sending the AbsoluteBasis of A to img. The VarArg CheckMultiplicative determines if the multiplicativity of the defined map is checked, while the VarArg CheckUnital determines whether One(A) is sent to One(B). If the VarArg ComputeInverse is true, it checks whether the map is invertible and, if so, it defines also the inverse (by assigning preimages).}
     basis:=AbsoluteBasis(A);
-    require forall{x : x in img | x in B} and #img eq #basis : "the images do not defined an additive map.";
+    // The number of images first, since Universe fails on an empty sequence without universe. Then
+    // the universe of img, which costs nothing: 'x in B' fails with Magma's own error ("no covering
+    // structure") when x is an element of another algebra.
+    require #img eq #basis : "the number of images is not the absolute dimension of A.";
+    require Universe(img) cmpeq B : "the images are not elements of B.";
     image:=function(x)
         return DotProduct(AbsoluteCoordinates(x),img);
     end function;
@@ -143,6 +147,18 @@ end intrinsic;
     m:=Hom(A,B,[(-pi)^i : i in [0..Dimension(B)-1]]);
     assert Inverse(m)(pi) eq -PrimitiveElement(A);
     assert m(One(A)) eq One(B) and Inverse(m)(One(B)) eq One(A);
+    printf ".";
+    // Hom refuses, with its own messages, images in another algebra (Magma's error from 'in'
+    // before) and a wrong number of images; valid images are still accepted
+    A:=EtaleAlgebra(x^2+1); B:=EtaleAlgebra(x^2+1); C:=EtaleAlgebra(x^2+1);
+    for img in [* AbsoluteBasis(C), AbsoluteBasis(A) *] do
+        failed:=false; try _:=Hom(A,B,img); catch e failed:="not elements of B" in e`Object; end try; assert failed;
+    end for;
+    for img in [* [One(B)], AbsoluteBasis(B) cat [One(B)], [B|], [], [One(C)] *] do
+        failed:=false; try _:=Hom(A,B,img); catch e failed:="number of images" in e`Object; end try; assert failed;
+    end for;
+    m:=Hom(A,B,AbsoluteBasis(B) : CheckMultiplicative:=true, CheckUnital:=true);
+    assert m(PrimitiveElement(A)) eq PrimitiveElement(B) and Inverse(m)(PrimitiveElement(B)) eq PrimitiveElement(A);
     printf ".";
     // NaturalAction, also when the components of V are copies of the ones of K (same polynomial,
     // different objects)

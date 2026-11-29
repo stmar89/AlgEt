@@ -13,7 +13,14 @@ freeze;
 
 declare verbose AlgEtQTraceNorm, 3;
 
-import "Ord.m" : zb_from_seq;
+declare attributes AlgEtQ : InverseTraceForm; // the inverse of the matrix (Tr(b_i*b_j))_{i,j} of
+                                              // the trace form on the absolute basis b_1,...,b_n
+                                              // of the algebra: its rows are the absolute
+                                              // coordinates of the trace dual basis of
+                                              // b_1,...,b_n. Written by inverse_trace_form, for
+                                              // TraceDualIdeal.
+
+import "Ord.m" : zb_from_seq, inclusion_matrix, MatrixQtoA;
 
 ///# Trace and norm
 /// Let $A$ be an étale algebra over $\mathbb{Q}$, with components $K_1\times\cdots\times K_n$.
@@ -64,22 +71,46 @@ end intrinsic;
 // Trace dual ideal
 //------------
 
+inverse_trace_form:=function(A)
+// The inverse of the matrix T of the trace form on the absolute basis of A, for an algebra A over
+// the prime field, computed once and stored in A`InverseTraceForm. The absolute basis of A is the
+// concatenation of the absolute bases of the components (see AbsoluteBasis), and the product of
+// elements of different components is zero: T is block diagonal, with blocks the trace forms of the
+// components.
+    if not assigned A`InverseTraceForm then
+        nf:=Components(A);
+        // the trace form of a component K, on its absolute basis
+        trace_form:=func< K | Matrix(Rationals(),[ [ AbsoluteTrace(b*c) : c in AbsoluteBasis(K) ] :
+                                                                         b in AbsoluteBasis(K) ]) >;
+        // DiagonalJoin accepts a sequence of matrices only if they have the same size (see
+        // AbsoluteRepresentationMatrix): the blocks are joined one at a time
+        T:=trace_form(nf[1]);
+        for k in [2..#nf] do
+            T:=DiagonalJoin(T,trace_form(nf[k]));
+        end for;
+        assert2 T eq Matrix(Rationals(),[ [ AbsoluteTrace(b*c) : c in AbsoluteBasis(A) ] :
+                                                                  b in AbsoluteBasis(A) ]);
+        A`InverseTraceForm:=T^-1;
+    end if;
+    return A`InverseTraceForm;
+end function;
+
 intrinsic TraceDualIdeal(I::AlgEtQIdl) -> AlgEtQIdl
 {Returns the trace dual ideal of the given fractional ideal.}
     if not assigned I`TraceDualIdeal then
         A:=Algebra(I);
         require PrimeField(A) eq BaseField(A) : "implementend only for algebras over the prime field";
         S:=Order(I);
-        B:=ZBasis(I);
-        Nnf:=#Components(A);
-        n:=#B;
-        Q:=MatrixRing(RationalField(), n)![AbsoluteTrace(B[i]*B[j]): i, j in [1..n] ];
-        QQ:=Q^-1;
-        //BB:=[A ! (&+[ (QQ[i,j]*B[j]): j in [1..n]]) : i in [1..n]] ; //too many coercions
-        B_comp:=[Components(b) : b in B];
-        BB:=< [(&+[ (QQ[i,j]*B_comp[j][k]): j in [1..n]]) : i in [1..n]] : k in [1..Nnf]>;
-        BB:=[ A ! < BB[k][i] : k in [1..Nnf] > : i in [1..n] ];
-        assert2 forall{ i : i,j in [1..n] | AbsoluteTrace( B[i]*BB[j] ) eq KroneckerDelta(i,j) };
+        // Let M be the matrix of the absolute coordinates of the Z-basis of I (one row for each
+        // element) and T the trace form on the absolute basis of A. The traces of the products of
+        // the elements of the Z-basis are the entries of Q = M*T*M^t, and the dual basis is the one
+        // with coordinates Q^-1*M = (M^-1)^t*T^-1, where M^-1 is the inclusion matrix of I (stored)
+        // and T^-1 is computed once for A: one matrix product, instead of the n^2 products of
+        // elements and their traces needed for Q.
+        Minv:=inclusion_matrix(I); // it computes the Z-basis of I, if needed
+        BB:=MatrixQtoA(A,Transpose(Minv)*inverse_trace_form(A));
+        assert2 Matrix(Rationals(),[ [ AbsoluteTrace(b*c) : c in BB ] : b in ZBasis(I) ]) eq
+                IdentityMatrix(Rationals(),#BB);
         It:=Ideal(S,BB);
         It`ZBasis:=zb_from_seq(A,BB); //we know that BB is a ZBasis
         if assigned I`MultiplicatorRing then
@@ -173,6 +204,21 @@ end intrinsic;
     It:=TraceDualIdeal(I);
     assert IsIdentical(TraceDualIdeal(It),I);
     assert TraceDualIdeal(Ideal(E,ZBasis(It))) eq I;
+    printf ".";
+    // TraceDualIdeal from the trace form of the algebra, block diagonal: components of degree one
+    // (also A = Q), and an algebra given by number fields. J = I^t if and only if the matrix of the
+    // traces of the products of the Z-bases of I and J is integral of determinant 1 or -1.
+    K1:=NumberField(x^3-2); K2:=NumberField(x^2+3); KQ:=NumberField(x-1 : DoLinearExtension);
+    for A in [ EtaleAlgebra((x-1)*(x^2+5)*(x^3-2)), EtaleAlgebra(x-1), EtaleAlgebra([K1,K2,KQ]) ] do
+        E:=EquationOrder(A);
+        O:=MaximalOrder(A);
+        for I in [ OneIdeal(E), 2*OneIdeal(E), Conductor(E), OneIdeal(O), (1/3)*OneIdeal(O) ] do
+            It:=TraceDualIdeal(I);
+            Tr:=Matrix([ [ AbsoluteTrace(b*c) : c in ZBasis(It) ] : b in ZBasis(I) ]);
+            assert IsCoercible(MatrixRing(Integers(),AbsoluteDimension(A)),Tr) and
+                   Abs(Determinant(Tr)) eq 1;
+        end for;
+    end for;
     printf ".";
     SetAssertions(1);
     printf " all good!";

@@ -40,6 +40,14 @@ intrinsic CohenMacaulayTypeAtPrime(S::AlgEtQOrd,P::AlgEtQIdl)->RngIntElt
 {Given an order S and a prime P, returns the Cohen-Macaulay type of S at P. This integer equals the dimension of S^t/P*S^t where S^t is the trace dual of S.}
     // free for the primes computed by the package
     require Order(P) eq S and IsPrime(P) : "P must be a prime of S";
+    // An invertible prime P is regular: S_P is a discrete valuation ring, so the S_P-ideal S^t_P is
+    // principal and S^t/P*S^t has dimension 1 over S/P. The attribute is free for most primes
+    // computed by the package (see primes_above_p_fp and SingularPrimes in FactPrimes.m), while
+    // IsGorenstein(S) below needs the trace dual of S and a test of its invertibility, and the
+    // computation at the end the product P*S^t.
+    if assigned P`IsInvertible and P`IsInvertible then
+        return 1;
+    end if;
     if IsGorenstein(S) then
         return 1;
     end if;
@@ -87,6 +95,12 @@ intrinsic IsGorensteinAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
     if assigned S`IsGorenstein and S`IsGorenstein then
         return true;
     end if;
+    // An invertible prime P is regular: S_P is a discrete valuation ring, so S is Gorenstein at P
+    // (see CohenMacaulayTypeAtPrime). The attribute is free for most primes computed by the
+    // package, while the test below needs the trace dual of S, and P*S^t.
+    if assigned P`IsInvertible and P`IsInvertible then
+        return true;
+    end if;
     if assigned S`IsMaximal and S`IsMaximal then // we dont want to trigger the computation of the
                                                  // maximal order
         return true;
@@ -127,6 +141,14 @@ intrinsic IsBassAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
     // free for the primes computed by the package
     require Order(P) eq S and IsPrime(P) : "P must be a prime of S";
     if assigned S`IsBass and S`IsBass then
+        return true;
+    end if;
+    // An invertible prime P is regular: S_P is a discrete valuation ring, hence integrally closed,
+    // so S_P = O_P for the maximal order O. Then T_P = O_P for every overorder T of S, and T is
+    // maximal, hence Gorenstein, at the primes above P; equivalently O/P*O = S/P has dimension 1.
+    // The attribute is free for most primes computed by the package, and this exit avoids the
+    // maximal order.
+    if assigned P`IsInvertible and P`IsInvertible then
         return true;
     end if;
     // The maximal order is needed below: computed first, so that IsMaximal(S) is only a comparison
@@ -297,6 +319,33 @@ end function;
     failed:=false; try _:=IsGorensteinAtPrime(E,P2); catch e failed:=true; end try; assert failed;
     failed:=false; try _:=IsBassAtPrime(E,P2); catch e failed:=true; end try; assert failed;
     assert not IsMaximalAtPrime(E,P);
+    printf ".";
+    // the ...AtPrime intrinsics at the primes known to be invertible (early exits) agree with the
+    // computation at fresh copies of the primes, which do not know it; S is neither Gorenstein nor
+    // Bass at the prime above 2
+    _<x>:=PolynomialRing(Integers());
+    A:=EtaleAlgebra((x^2+5)*(x^3-2));
+    O:=MaximalOrder(A);
+    S:=Order([ 2*z : z in ZBasis(O) ]);
+    for p in [2,3,5,7] do
+        for P in PrimesAboveRationalPrime(S,p) do
+            inv:=IsInvertible(P);
+            assert inv eq (p ne 2);
+            Q:=Ideal(S,ZBasis(P));
+            assert not assigned Q`IsInvertible;
+            cm:=CohenMacaulayTypeAtPrime(S,Q);
+            gor:=IsGorensteinAtPrime(S,Q);
+            bass:=IsBassAtPrime(S,Q);
+            if inv then
+                assert cm eq 1 and gor and bass;
+            else
+                assert cm eq 4 and not gor and not bass; // the type of Z+2*O is 5-1
+            end if;
+            assert cm eq CohenMacaulayTypeAtPrime(S,P);
+            assert gor eq IsGorensteinAtPrime(S,P);
+            assert bass eq IsBassAtPrime(S,P);
+        end for;
+    end for;
     printf ".";
     SetAssertions(1);
     printf " all good!";

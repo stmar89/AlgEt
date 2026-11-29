@@ -145,13 +145,14 @@ intrinsic MultiplicationTable(W::AlgEtQWECM)->Assoc
     if not assigned W`MultiplicationTable then
         W`MultiplicationTable:=AssociativeArray();
     end if;
-    kk:=Keys(W`MultiplicationTable);
     cl:=Classes(W);
-    for x,y in cl do
-        //this fills all the missing entries. No operation is done for the already computed ones.
-        if {x,y} notin kk then
-            _:=x*y;
-        end if;
+    // The key {x,y} does not depend on the order of x and y: the pairs with i le j are enough.
+    // '*' fills the missing entries and only looks up the ones already computed.
+    for i in [1..#cl] do
+        x:=cl[i];
+        for j in [i..#cl] do
+            _:=x*cl[j];
+        end for;
     end for;
     return W`MultiplicationTable;
 end intrinsic;
@@ -366,19 +367,23 @@ end intrinsic;
 /// Given a weak equivalence class monoid $W$ and a sequence of classes in $W$, returns whether the sequence is a generating set of $W$.
 intrinsic IsGeneratingSet(W::AlgEtQWECM,seq::SeqEnum[AlgEtQWECMElt])->BoolElt
 {Given a weak equivalence class monoid W and a sequence of classes in W, returns whether the sequence is a generating set of W.}
-    cl:=Seqset(seq);
-    Include(~cl,One(W));
     require forall{w:w in seq|w in W} : "The sequence does not consists of elements of W.";
-    submonoid_old:=cl;
-    repeat
-        submonoid_new:=submonoid_old;
-        N:=#submonoid_old;
-        for x,y in submonoid_old do
-           Include(~submonoid_new,x*y);
+    sub:={@ One(W) @};
+    for w in seq do
+        Include(~sub,w);
+    end for;
+    // The closure of sub under multiplication: each class sub[i] is multiplied once by sub[1..i],
+    // and the new products are appended to sub, to be multiplied in turn. At the end the products
+    // of all the pairs of classes of sub are in sub, each pair computed once (W is commutative).
+    i:=0;
+    while i lt #sub do
+        i+:=1;
+        x:=sub[i];
+        for j in [1..i] do
+            Include(~sub,x*sub[j]);
         end for;
-        submonoid_old:=submonoid_new;
-    until #submonoid_old eq N;
-    return N eq #W;
+    end while;
+    return #sub eq #W;
 end intrinsic;
 
 /// Given the weak equivalence class monoid $W$ of $R$ and a sequence of fractional $R$-ideals, returns whether the sequence represents a generating set of $W$.

@@ -119,7 +119,10 @@ intrinsic ResidueRingUnits(S::AlgEtQOrd,I::AlgEtQIdl) -> GrpAb,Map
         else
             OO:=MaximalOrder(Algebra(S));
             IOO:=OO!!I;
-            O_I,map:=maximal_order_case(OO,IOO);
+            // (OO/IOO)^* from the intrinsic, which stores it in IOO = I`ExtensionToMaximalOrder
+            // (see '!!'): for the conductor F, PicardGroup and IsPrincipal ask for the same group,
+            // ResidueRingUnits(O,FO) with FO = O!!F, so RayResidueRing is computed once
+            O_I,map:=ResidueRingUnits(OO,IOO);
             gens:=ResidueRingUnitsSubgroupGenerators(I);
             assert2 forall{ g : g in gens | map(g@@map)-g in IOO };
             //assert2 forall{ g : g in gens | map(g@@map)-g in I };
@@ -721,6 +724,13 @@ picard_glue_generators:=function(S, O, FO, GO, gO)
 // For every generator of GO = Pic(O): an ideal cI of O in its class, coprime to FO (see
 // CoprimeRepresentative), and the invertible S-ideal cI meet S, with two generators. Returns the
 // two sequences.
+    // The primes of FO, so that CoprimeRepresentative tests each candidate x with memberships of
+    // the x*g, g in Generators(I), in them, instead of forming x*I and the sum x*I+FO (see
+    // CoprimeRepresentative): the candidates, hence the outputs, are the same. Otherwise FO gets
+    // its primes only later, when ResidueRingUnitsSubgroupGenerators factors it. They are cheap:
+    // the primes of O above the rational primes dividing MinimalInteger(FO) are built once per
+    // algebra (see PrimesAbove), and each one is tested on the generators of FO.
+    _:=PrimesAbove(FO);
     gens_GO_in_S:=[]; //coprime with FO, in S and then meet S
     gens_GO_in_O:=[]; //coprime with FO, in O
     for i in [1..#Generators(GO)] do
@@ -1315,6 +1325,25 @@ end intrinsic;
     F:=Conductor(S); _:=ResidueRingUnits(S,F);
     failed:=false; try _:=ResidueRingUnits(O,F); catch e failed:=true; end try; assert failed;
     assert #ResidueRingUnits(O,O!!F) eq 8;
+    printf ".";
+    // ResidueRingUnits(E,F) stores (O/FO)^* in FO = O!!F, where PicardGroup finds it.
+    A:=EtaleAlgebra((x^2+5)*(x^2+20)); E:=EquationOrder(A); O:=MaximalOrder(A);
+    F:=Conductor(E); FO:=O!!F;
+    D,m:=ResidueRingUnits(E,F);
+    assert assigned FO`ResidueRingUnits and IsIdentical(m,FO`ResidueRingUnits[2]);
+    P,p:=PicardGroup(E : GRH:=true);
+    assert forall{ g : g in Generators(P) | p(g)@@p eq g };
+    // PicardGroup gives FO its primes, so that CoprimeRepresentative tests its candidates with
+    // memberships: the same outputs as with a copy of FO without the primes (in a fresh algebra,
+    // where FO has no primes before).
+    A:=EtaleAlgebra((x^2+5)*(x^2+20)); E:=EquationOrder(A); O:=MaximalOrder(A);
+    F:=Conductor(E); FO:=O!!F;
+    assert not assigned FO`PrimesAbove and not assigned FO`Factorization;
+    P,p:=PicardGroup(E : GRH:=true);
+    assert assigned FO`PrimesAbove;
+    GO,gO:=PicardGroup(O : GRH:=true);
+    FO2:=Ideal(O,ZBasis(FO));
+    assert forall{ g : g in Generators(GO) | CoprimeRepresentative(gO(g),FO) eq CoprimeRepresentative(gO(g),FO2) };
     printf ".";
     SetAssertions(1);
     printf " all good!";

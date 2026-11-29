@@ -14,7 +14,7 @@ freeze;
 //------------
 // TwoGeneratingSet
 //------------
-import "ShortEltSmallRep.m" : short_non_zero_divisors;
+import "ShortEltSmallRep.m" : next_short_non_zero_divisor;
 import "Ord.m" : zb_from_seq;
 
 ///## Two-generating set
@@ -38,15 +38,19 @@ intrinsic TwoGeneratingSet(I::AlgEtQIdl : Short:=false)
             // We try elements of I in a fixed order: the LLL-reduced ZBasis of I (computed by
             // ShortElement) and small combinations of it, see short_non_zero_divisors. We take b
             // short modulo aS: the generators are used to multiply ideals, which is faster with
-            // small generators.
+            // small generators. The candidates are generated one at a time: usually the first one
+            // works, and the others are not computed.
             found:=false;
-            for c in short_non_zero_divisors(ZBasis(I),30) do
+            zb:=ZBasis(I);
+            more,c,state:=next_short_non_zero_divisor(zb,30,<0,1,0>);
+            while more do
                 b:=ShortElementModulo(c,aS);
                 if generates(b) then
                     found:=true;
                     break;
                 end if;
-            end for;
+                more,c,state:=next_short_non_zero_divisor(zb,30,state);
+            end while;
             if not found then
                 // This can happen when Q has many local components with small residue fields. Then
                 // b is built with CoprimeRepresentative: since I is invertible, b*S+a*S=I if and

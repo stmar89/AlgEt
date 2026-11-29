@@ -541,13 +541,13 @@ forall{ S : S in orders | ISA(Type(S),RngOrd) } : "The second input should be a 
 end intrinsic;
 
 ///## Equation orders
-/// If $a$ is the stored primitive element of $A$ then we refer to the order $\mathbb{Z}[a]$ as the `equation order` of $A$.
+/// If $a$ is the stored primitive element of $A$, and $a$ is integral, then we refer to the order $\mathbb{Z}[a]$ as the `equation order` of $A$.
 
 intrinsic EquationOrder(A::AlgEtQ) -> AlgEtQOrd
-{Returns the monogenic order of the étale algebra, which depends on the stored primitive element.}
+{Returns the monogenic order of the étale algebra, which depends on the stored primitive element, defined only if the primitive element is integral.}
     if not assigned A`EquationOrder then
-        require PrimeField(A) eq BaseField(A) : "Defined only for algebras over the Rationals()";
-        require IsIntegral(PrimitiveElement(A)) : "the primitive element is not integral";
+        require PrimeField(A) eq BaseField(A) : "Defined only for algebras over the Rationals().";
+        require IsIntegral(PrimitiveElement(A)) : "The primitive element is not integral.";
         pow:=PowerBasis(A);
         E:=Order(pow : Check:=0); //the PowerBasis generates a multiplicatively closed lattice
         assert2 E eq Order([pow[2]]);

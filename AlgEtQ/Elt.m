@@ -16,7 +16,8 @@ declare verbose AlgEtQElt, 3;
 declare attributes AlgEtQElt : Algebra, // AlgEtQ
                               AbsoluteCoordinates,
                               Components, // Tup
-                              HashValue; // RngIntElt, the integer returned by Hash (as for orders and ideals)
+                              HashValue; // RngIntElt, the integer returned by Hash (as for orders
+                                         // and ideals)
 
 declare attributes AlgEtQ : Basis,
                            AbsoluteBasis,
@@ -739,10 +740,66 @@ intrinsic AbsoluteMinimalPolynomial(x::AlgEtQElt) -> RngUPolElt
     return MinimalPolynomial(x, PrimeField(Algebra(x)));
 end intrinsic;
 
+is_integral_nf_elt:=function(c)
+// Whether the element c of an absolute number field K is integral, that is, whether its
+// characteristic polynomial over Q, a power of its minimal polynomial, has integer coefficients
+// (Gauss's lemma). We do not call MinimalPolynomial, CharacteristicPolynomial or IsIntegral of c:
+// in fields of degree at least 3 they draw random numbers at every call (IsIntegral does not when
+// the maximal order of K is known), which changes the random choices made later, e.g. in
+// PicardGroup; and they are slower on the elements which are not integral, for which Newton's
+// identities below stop early (Q[x]/(x^40-2x-5): 84 ms per element, against 0.4 ms).
+    K:=Parent(c);
+    n:=Degree(K);
+    f:=DefiningPolynomial(K);
+    s:=Eltseq(c); // c=g(a), where a=K.1 is a root of f and g has the coordinates s of c
+    if IsMonic(f) and forall{ q : q in Coefficients(f) | IsIntegral(q) } and
+                      forall{ q : q in s | IsIntegral(q) } then
+        return true; // a is integral, and so is every element of Z[a]
+    end if;
+    Q:=Rationals();
+    P:=PolynomialRing(Q);
+    f:=P!f;
+    f:=f/LeadingCoefficient(f); // e.g. NumberField(2*x^2-3)
+    cf:=Coefficients(f); // f = x^n + cf[n]*x^(n-1) + ... + cf[1]
+    // tr[i+1] = Tr(a^i), the power sum of the roots of f, by Newton's identities:
+    // Tr(a^k) = -k*cf[n-k+1] - sum_{i=1..k-1} cf[n-i+1]*Tr(a^(k-i))
+    tr:=[ Q | n ];
+    for k in [1..n-1] do
+        Append(~tr, -k*cf[n-k+1] - &+[ Q | cf[n-i+1]*tr[k-i+1] : i in [1..k-1] ]);
+    end for;
+    // Tr(z(a)) = sum_i z_i*Tr(a^i), for z of degree less than n, is the coefficient of x^(n-1) in
+    // z*T: one product, faster than the sum
+    T:=P!Reverse(tr);
+    // The coefficients of the characteristic polynomial of c are, up to sign, the elementary
+    // symmetric functions e_k of its conjugates. Newton's identities give them from the power sums
+    // p_k = Tr(c^k): k*e_k = sum_{i=1..k} (-1)^(i-1)*e_(k-i)*p_i. We stop at the first e_k which is
+    // not an integer.
+    g:=P!s;
+    z:=g; // c^k = z(a)
+    e:=[ Q | 1 ]; // e[k+1] = e_k
+    p:=[ Q | ];
+    for k in [1..n] do
+        if k gt 1 then
+            z:=(z*g) mod f;
+        end if;
+        Append(~p, Coefficient(z*T,n-1));
+        ek:=&+[ (-1)^(i-1)*e[k-i+1]*p[i] : i in [1..k] ]/k;
+        if not IsIntegral(ek) then
+            return false;
+        end if;
+        Append(~e,ek);
+    end for;
+    return true;
+end function;
+
 intrinsic IsIntegral(x::AlgEtQElt) -> BoolElt
 {Returns whether the element is integral (over the integers).}
-    m:=AbsoluteMinimalPolynomial(x);
-    return IsMonic(m) and IsCoercible(PolynomialRing(Integers()), m);
+    // x is integral if and only if each of its components is: one component at a time, without the
+    // LCM of their minimal polynomials, stopping at the first component which is not integral.
+    // When the maximal order O of the algebra is known, the test x in O (one product with its
+    // inclusion matrix) is faster on the integral elements which are not in Z[K.1], but the first
+    // test draws random numbers in large dimension (the inverse of the matrix of the Z-basis of O).
+    return forall{ c : c in Components(x) | is_integral_nf_elt(c) };
 end intrinsic;
 
 /// Evaluate the polynomial $f(x)$ at the element $a$. The coefficients of $f$ are integers or rationals, or elements of a field which coerce into every component of the algebra of $a$ (e.g. of a common subfield of the components): then $f$ is evaluated in each component.
@@ -954,7 +1011,8 @@ end intrinsic;
     assert #Keys(AA) eq #elts;
     assert forall{ i : i in [1..#elts] | AA[copies[i]] eq i };
     printf ".";
-    // 2. Forced collisions: all the elements get the same hash value, stored in the attribute HashValue.
+    // 2. Forced collisions: all the elements get the same hash value, stored in the attribute
+    //   HashValue.
     elts:=[ elt_from_coords(s) : s in seqs[1..60] ]; // distinct elements
     copies:=[ A!Components(e) : e in elts ];
     for e in elts cat copies do y:=e; y`HashValue:=0; end for; // y and e are the same object
@@ -1066,6 +1124,26 @@ end intrinsic;
     _<y>:=PolynomialRing(Rationals());
     for A in [* EtaleAlgebra([NumberField(2*y^2+1),NumberField(3*y^2+1)]), EtaleAlgebra(2*x^2+1), EtaleAlgebra([NumberField(y^2+1/2),NumberField(x^3-2),NumberField(2*x-1 : DoLinearExtension)]) *] do
         assert forall{ i : i in [1..20] | IsUnit(RandomUnit(A,3)) and IsUnit(RandomUnit(A)) };
+    end for;
+    printf ".";
+
+    // IsIntegral, one component at a time with Newton's identities: the same answers as the
+    // definition (the minimal polynomial is monic with integer coefficients), in an algebra whose
+    // maximal order is known (A) or not (B), also for defining polynomials which are not monic or
+    // not integral and for components Q, with the shortcut for the elements of Z[K.1] when K.1 is
+    // integral; and the random state does not change (the minimal polynomial of an element of a
+    // field of degree at least 3 draws random numbers)
+    by_minpoly:=func< t | IsMonic(m) and IsCoercible(PolynomialRing(Integers()),m) where m:=MinimalPolynomial(t) >;
+    for f in [ (x^8+16)*(x^3-2), (2*x^2-3)*(3*x^3-2)*(2*x-1), (y^3-1/2*y+1/3)*(y-1/5)*(y^2+1/4) ] do
+        A:=EtaleAlgebra(f); O:=MaximalOrder(A);
+        els:=[ Random(O,3) : i in [1..20] ] cat [ Random(O,3)/2 : i in [1..20] ] cat [ PrimitiveElement(A), A!(1/2), Zero(A) ] cat OrthogonalIdempotents(A);
+        B:=EtaleAlgebra(f); nfB:=Components(B);
+        elsB:=[ B!< nfB[j]!Eltseq(Components(t)[j]) : j in [1..#nfB] > : t in els ];
+        SetSeed(1); r:=Random(10^30);
+        SetSeed(1); ans:=[ IsIntegral(t) : t in els ]; ansB:=[ IsIntegral(t) : t in elsB ]; assert Random(10^30) eq r;
+        assert not assigned B`MaximalOrder;
+        assert ans eq ansB and ans eq [ by_minpoly(t) : t in els ];
+        assert exists{ a : a in ans | a } and exists{ a : a in ans | not a };
     end for;
     printf ".";
     SetAssertions(1);

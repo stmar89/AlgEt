@@ -27,8 +27,9 @@ import "Ord.m" : lattice_hnf, hash_from_hnf, MatrixQtoA, crZQ, zb_from_dM;
 /// An element $a$ of $A$ is called `totally real` if $a=\overline{a}$ and totally imaginary if $a=-\overline{a}$.
 /// A totally real element $a$ is called `totally positive (resp. negative)` if $\varphi(a) > 0$ (resp. $\varphi(a)<0$) for every homomorphism $\varphi:A\to \mathbb{C}$.
 
+/// Returns whether $A$ has a complex conjugation, that is, whether every component is a CM-field or a totally real field (on which complex conjugation is the identity). The CM-étale algebras are the ones whose components are all CM-fields (see `IsCMEtaleAlgebra`).
 intrinsic HasComplexConjugate(A::AlgEtQ) -> BoolElt
-{Returns if the algebra is the product of CM fields.}
+{Returns whether A has a complex conjugation, that is, whether every component is a CM-field or a totally real field (on which complex conjugation is the identity). The CM-étale algebras are the ones whose components are all CM-fields (see IsCMEtaleAlgebra).}
     if not assigned A`HasComplexConjugate then
         A`HasComplexConjugate:=forall{L : L in A`Components[1] | HasComplexConjugate(L)};
     end if;
@@ -38,7 +39,7 @@ end intrinsic;
 intrinsic ComplexConjugate(x::AlgEtQElt) -> AlgEtQElt
 {Returns the complex conjugate of the argument.}
     A:=Parent(x);
-    require HasComplexConjugate(A) : "it is not a product of CM fields";
+    require HasComplexConjugate(A) : "the algebra must have a complex conjugation: every component must be a CM-field or totally real";
     return A!<ComplexConjugate(xi) : xi in Components(x)>;
 end intrinsic;
 

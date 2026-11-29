@@ -33,10 +33,10 @@ units_of_S_in_units_of_O:=function(S)
 end function;
 
 totally_real_units_data:=function(S)
-// Given an order S in a CM algebra K, returns the totally real subalgebra F of K with its embedding
-// FtoK, the unit group UF,uF of the maximal order of F, US:=UnitGroup(S), and the unit group UK,uK
-// of the maximal order of K, of which US is a subgroup (see units_of_S_in_units_of_O). Shared by
-// TotallyRealUnitGroup and TotallyRealPositiveUnitGroup.
+// Given an order S in an algebra K with complex conjugation, returns the totally real subalgebra F
+// of K with its embedding FtoK, the unit group UF,uF of the maximal order of F, US:=UnitGroup(S),
+// and the unit group UK,uK of the maximal order of K, of which US is a subgroup (see
+// units_of_S_in_units_of_O). Shared by TotallyRealUnitGroup and TotallyRealPositiveUnitGroup.
     K:=Algebra(S);
     F,FtoK:=TotallyRealSubAlgebra(K);
     OF:=MaximalOrder(F); // computing OF is not optimal, and possibly avoidable
@@ -58,12 +58,18 @@ end function;
 //////////////////////////
 
 ///## Totally real and totally positive elements and units
-/// Let $K$ be a CM-étale algebra, and $F$ its totally real subalgebra (see `TotallyRealSubAlgebra`). The totally real and the totally positive elements are defined in the section on complex conjugation above. For an order $S$ in $K$, the totally real units of $S$ and the totally positive ones are returned as subgroups of the group $S^*$ given by `UnitGroup(S)`. They are computed without writing down the units of $S$, so they work also when $S^*$ has a huge index in the unit group of the maximal order.
+/// Let $K$ be an étale algebra with complex conjugation (every component is a CM-field or totally real, see `HasComplexConjugate`), and $F$ its totally real subalgebra (see `TotallyRealSubAlgebra`). The totally real and the totally positive elements are defined in the section on complex conjugation above. For an order $S$ in $K$, the totally real units of $S$ and the totally positive ones are returned as subgroups of the group $S^*$ given by `UnitGroup(S)`. They are computed without writing down the units of $S$, so they work also when $S^*$ has a huge index in the unit group of the maximal order.
 
 /// Returns whether $a$ is totally real.
 intrinsic IsTotallyReal(a::AlgEtQElt) -> BoolElt
 {Returns whether a is totally real.}
     return a eq ComplexConjugate(a);
+end intrinsic;
+
+/// Returns whether the étale algebra $A$ is totally real, that is, whether every component is a totally real field.
+intrinsic IsTotallyReal(A::AlgEtQ) -> BoolElt
+{Returns whether the étale algebra A is totally real, that is, whether every component is a totally real field.}
+    return forall{ L : L in Components(A) | IsTotallyReal(L) };
 end intrinsic;
 
 /// Returns whether $a$ is totally positive, that is, totally real and with positive image under every homomorphism $\varphi:A\to\mathbb{C}$.
@@ -76,41 +82,51 @@ end intrinsic;
 // Totally Real SubAlgebra
 //////////////////////////
 
-/// Given a CM-étale algebra $K$, returns its unique totally real subalgebra $F$, together with an embedding $F\to K$.
+/// Given an étale algebra $K$ with complex conjugation (every component is a CM-field or totally real), returns its totally real subalgebra $F$, that is, the subalgebra fixed by complex conjugation, together with an embedding $F\to K$. If $K$ is totally real, then $F$ is $K$ itself and the embedding is the identity.
 intrinsic TotallyRealSubAlgebra(K::AlgEtQ) -> AlgEtQ,Map
-{Given a CM algebra K, returns the unique totally real subalgebra, with an embedding.}
+{Given an étale algebra K with complex conjugation (every component is a CM-field or totally real), returns its totally real subalgebra F, that is, the subalgebra fixed by complex conjugation, together with an embedding F->K. If K is totally real, then F is K itself and the embedding is the identity.}
     if not assigned K`TotallyRealSubAlgebra then
-        require HasComplexConjugate(K) : "the algebra does not have CM ";
-        a:=PrimitiveElement(K);
-        ac:=ComplexConjugate(a);
-        // b must generate the totally real subalgebra K^+: since b is in K^+, this holds if and only
-        // if its minimal polynomial has degree dim(K)/2. a+conj(a) is tried first, but it can fail,
-        // e.g. it is 0 when a has trace 0 in every component (as for x^2+d): then other elements of
-        // K^+ are tried, in a fixed order.
-        half:=Dimension(K) div 2;
-        ts:=[ a^k+ac^k : k in [1..Dimension(K)-1] ];
-        cands:=[ ts[1], a*ac ] cat ts[2..#ts] cat [ ts[1]+j*t : t in ts[2..#ts] cat [a*ac], j in [1..10] ];
-        found:=false;
-        for c in cands do
-            if Degree(MinimalPolynomial(c)) eq half then
-                b:=c; found:=true;
-                break;
-            end if;
-        end for;
-        require found : "no generator of the totally real subalgebra found";
-        F:=EtaleAlgebra(MinimalPolynomial(b));
-        dim:=Dimension(F);
-        bF:=PrimitiveElement(F);
-        bF_pows:=[i gt 1 select Self(i-1)*bF else One(F) : i in [1..dim]];
-        b_pows:=[i gt 1 select Self(i-1)*b else One(K) : i in [1..dim]];
-        assert Dimension(K)/Dimension(F) eq 2;
-        // the coordinates in the power basis of bF, with the inverse computed once (not a system at
-        // every evaluation)
-        Minv:=Matrix([ AbsoluteCoordinates(z) : z in bF_pows ])^-1;
-        FtoK:=map<F->K | x:->DotProduct(b_pows,Eltseq(Vector(AbsoluteCoordinates(x))*Minv)) >;
-        //FtoK:=hom<F->K | [&+[b^i*coord[j][i+1] : i in [0..dim-1]] : j in [1..dim] ] >;
-        assert FtoK(PrimitiveElement(F)) eq b;
-        K`TotallyRealSubAlgebra:=<F,FtoK>;
+        require HasComplexConjugate(K) : "the algebra must have a complex conjugation: every component must be a CM-field or totally real";
+        if IsTotallyReal(K) then
+            // complex conjugation is the identity
+            K`TotallyRealSubAlgebra:=<K,map<K->K | x:->x >>;
+        else
+            // K^+ is the product of the totally real subfields of the CM components and of the
+            // totally real components: its dimension N is the number of places of K (real
+            // embeddings and pairs of complex ones). An element b of K^+ generates it if and only
+            // if its values at the N places are distinct, that is, if its minimal polynomial has
+            // degree N. a+conj(a), for a the primitive element, is tried first, but it can fail
+            // (e.g. it is 0 when a has trace 0 in every component, as for x^2+d). Then t_c =
+            // (a+c)*conj(a+c), for c = 0,1,2,...: its value at a place is |phi(a)+c|^2 (with phi a
+            // homomorphism to CC at that place), and two places give the same value for at most one
+            // c, since a is primitive. So at most N(N-1)/2 values of c fail.
+            N:=0;
+            for L in Components(K) do
+                r1,r2:=Signature(L);
+                N+:=r1+r2;
+            end for;
+            a:=PrimitiveElement(K);
+            ac:=ComplexConjugate(a);
+            b:=a+ac;
+            c:=0;
+            while Degree(MinimalPolynomial(b)) ne N do
+                assert c le N*(N-1) div 2; // see above
+                b:=(a+c)*(ac+c);
+                c+:=1;
+            end while;
+            F:=EtaleAlgebra(MinimalPolynomial(b));
+            dim:=Dimension(F);
+            assert dim eq N;
+            bF:=PrimitiveElement(F);
+            bF_pows:=[i gt 1 select Self(i-1)*bF else One(F) : i in [1..dim]];
+            b_pows:=[i gt 1 select Self(i-1)*b else One(K) : i in [1..dim]];
+            // the coordinates in the power basis of bF, with the inverse computed once (not a
+            // system at every evaluation)
+            Minv:=Matrix([ AbsoluteCoordinates(z) : z in bF_pows ])^-1;
+            FtoK:=map<F->K | x:->DotProduct(b_pows,Eltseq(Vector(AbsoluteCoordinates(x))*Minv)) >;
+            assert FtoK(PrimitiveElement(F)) eq b;
+            K`TotallyRealSubAlgebra:=<F,FtoK>;
+        end if;
     end if;
     return K`TotallyRealSubAlgebra[1],K`TotallyRealSubAlgebra[2];
 end intrinsic;
@@ -254,5 +270,31 @@ end intrinsic;
     end for;
     printf ".";
     SetAssertions(1);
+    // A36: HasComplexConjugate holds also for totally real components (conjugation is the
+    // identity); the CM-etale algebras are the ones without real embeddings; the totally real
+    // subalgebra of a totally real algebra is the algebra itself, and of a mixed one the product of
+    // the K^+ and of the totally real components; it is found also when a+conj(a) is 0 (trace zero
+    // components)
+    A:=EtaleAlgebra(x^2-2);
+    assert HasComplexConjugate(A) and not IsCMEtaleAlgebra(A) and IsTotallyReal(A);
+    F,FtoA:=TotallyRealSubAlgebra(A);
+    assert IsIdentical(F,A) and forall{ z : z in AbsoluteBasis(A) | FtoA(z) eq z };
+    O:=MaximalOrder(A);
+    U,u:=UnitGroup(O);
+    assert TotallyRealUnitGroup(O) eq U; // every unit is totally real
+    assert #Invariants(TotallyRealPositiveUnitGroup(O)) eq 1; // generated by (1+sqrt(2))^2
+    for f in [ (x^2+1)*(x^2-2), (x^2+1)*(x^2+2), x^4+6*x^2+1, (x^2+5)*(x^3-3*x+1) ] do
+        A:=EtaleAlgebra(f);
+        assert HasComplexConjugate(A) and not IsTotallyReal(A);
+        F,FtoA:=TotallyRealSubAlgebra(A);
+        N:=0;
+        for L in Components(A) do
+            r1,r2:=Signature(L);
+            N+:=r1+r2;
+        end for;
+        assert Dimension(F) eq N and IsCMEtaleAlgebra(A) eq (2*N eq Dimension(A));
+        assert forall{ z : z in AbsoluteBasis(F) | IsTotallyReal(FtoA(z)) };
+    end for;
+    printf ".";
     printf " all good!";
 */

@@ -17,7 +17,8 @@ declare verbose ComplexMult, 1;
 // CMType for AlgEtQ
 /////////////////////////////////////////////////////
 
-declare attributes AlgEtQ : AllCMTypes;
+declare attributes AlgEtQ : AllCMTypes,
+                            IsCMEtaleAlgebra;
 declare type AlgEtQCMType;
 declare attributes AlgEtQCMType : Homs, // homs from Q(Frob) of the isogeny class to CC
                                  CMPositiveElement; // a totally imaginary element b in Q(Frob),
@@ -38,12 +39,23 @@ _Precision := Precision; // so we can use it when there is a optional parameter 
 // Creation, print, access and equality testing for AlgEtQCMType
 /////////////////////////////////////////////////////
 
+/// Returns whether $A$ is a CM-étale algebra, that is, whether every component is a CM-field.
+intrinsic IsCMEtaleAlgebra(A::AlgEtQ) -> BoolElt
+{Returns whether A is a CM-étale algebra, that is, whether every component is a CM-field.}
+    if not assigned A`IsCMEtaleAlgebra then
+        // Magma's HasComplexConjugate holds for the CM-fields and for the totally real fields: a
+        // CM-field is a field with complex conjugation and without real embeddings
+        A`IsCMEtaleAlgebra:=HasComplexConjugate(A) and forall{ L : L in Components(A) | Signature(L) eq 0 };
+    end if;
+    return A`IsCMEtaleAlgebra;
+end intrinsic;
+
 /// Given a sequence of homomorphisms from a CM-algebra to CC, one per conjugate pair, it returns the corresponding CMType.
 intrinsic CMType(seq::SeqEnum[Map]) -> AlgEtQCMType
 {Given a sequence of homomorphisms from a CM-algebra to CC, one per conjugate pair, it returns the corresponding CMType.}
     A:=Domain(seq[1]);
     require &and[Domain(s) eq A : s in seq[2..#seq]] : "the maps must have the same domain";
-    require HasComplexConjugate(A) : "the algebra must be a CM-algebra";
+    require IsCMEtaleAlgebra(A) : "the algebra must be a CM-étale algebra";
     g:=Dimension(A) div 2;
     require #seq eq g : "there must be one homomorphism per pair of complex conjugate ones";
     F:=PrimitiveElement(A);
@@ -63,6 +75,7 @@ end intrinsic;
 /// Given a totally imaginary element $b$ in an CM-étale algebra $A$ such that $b\in A^\times$, returns the CM-type $\Phi$ for which $b$ is $\Phi$-positive.
 intrinsic CMType( b::AlgEtQElt  ) -> AlgEtQCMType
 {Given a totally imginary element b, it returns the CMType PHI for which b is PHI-positive, that is, Im(phi(b))>0 for every phi in PHI.}
+    require IsCMEtaleAlgebra(Parent(b)) : "the algebra must be a CM-étale algebra";
     require not IsZeroDivisor(b) and (b eq -ComplexConjugate(b)) : "the element must be a non-zero-divisor b with conj(b) = -b";
     PHI:=New(AlgEtQCMType);
     PHI`CMPositiveElement:=b;
@@ -93,34 +106,38 @@ intrinsic CMPositiveElement( PHI::AlgEtQCMType )->AlgEtQElt
         if forall{ff: ff in Homs(PHI) | Im(ff(e)) gt 0 } then cm_pos_elt:=e;
         elif forall{ff: ff in Homs(PHI) | Im(ff(-e)) gt 0} then cm_pos_elt:=-e;
         else
-          // We try e1-conj(e1) for elements e1 of the equation order in a fixed order: combinations
-          // of its Z-basis with coefficients in [-bb..bb] from a Lehmer generator with a fixed
-          // initial state, doubling bb every 100 tries. The output does not depend on the random
-          // state.
-          zR:=ZBasis(EquationOrder(A));
-          bb:=5;
-          counter:=0;
-          s:=1;
-          go:=false;
-          repeat
-            cs:=[];
-            for i in [1..#zR] do
-                s:=(48271*s) mod (2^31-1);
-                Append(~cs,(s mod (2*bb+1))-bb);
+            // e is totally imaginary and not a zero-divisor (F is primitive, so it is not totally
+            // real in any component), and so is u*e for every totally real u which is not a
+            // zero-divisor, with Im(phi(u*e)) = phi(u)*Im(phi(e)). We take u = p(t), with t the
+            // generator of the totally real subalgebra, whose values phi(t) for phi in PHI are
+            // distinct real numbers (see TotallyRealSubAlgebra), and p in Z[x] with the sign of
+            // Im(phi(e)) at phi(t) for every phi in PHI: in the order of the values phi(t), p
+            // changes sign exactly where Im(phi(e)) does, with a factor num-den*t for a rational
+            // num/den in between. No search, and no order is needed (the equation order is not
+            // defined when F is not integral).
+            Fp,FtoA:=TotallyRealSubAlgebra(A);
+            t:=FtoA(PrimitiveElement(Fp));
+            homs:=Homs(PHI);
+            vals:=[ Re(h(t)) : h in homs ];
+            sgns:=[ Im(h(e)) gt 0 select 1 else -1 : h in homs ];
+            ParallelSort(~vals,~sgns);
+            u:=sgns[1]*One(A); // the sign at the smallest value
+            for j in [1..#vals-1] do
+                if sgns[j] ne sgns[j+1] then
+                    // q = m/2^k strictly between vals[j] and vals[j+1]; num-den*t = den*(q-t) is
+                    // positive at the places with a value smaller than q and negative at the others
+                    mid:=(vals[j]+vals[j+1])/2;
+                    k:=0;
+                    q:=Round(mid);
+                    while not (vals[j] lt q and q lt vals[j+1]) do
+                        k+:=1;
+                        q:=Round(2^k*mid)/2^k;
+                    end while;
+                    u*:=Numerator(q)-Denominator(q)*t;
+                end if;
             end for;
-            e1:=DotProduct(cs,zR);
-            e:=e1-ComplexConjugate(e1);
-            if not IsZeroDivisor(e) and forall{ff: ff in Homs(PHI) | Im(ff(e)) gt 0} then
-                go:=true;
-            else
-                counter +:=1;
-            end if;
-            if counter eq 100 then
-                bb:= 2*bb;
-                counter:=1;
-            end if;
-          until go;
-          cm_pos_elt:=e;
+            cm_pos_elt:=u*e;
+            assert forall{ ff : ff in homs | Im(ff(cm_pos_elt)) gt 0 };
         end if;
         PHI`CMPositiveElement:=cm_pos_elt;
     end if;
@@ -236,7 +253,7 @@ intrinsic AllCMTypes(A::AlgEtQ : Precision := 0 ) -> SeqEnum[AlgEtQCMType]
 {Returns all the CM-types of the given étale algebra. The parameter Precision determines the precision of the output: by default (0) it is the precision of the stored CM-types, or the default real field precision if none are stored. With a different precision, copies of the stored CM-types with that precision are returned (see ChangePrecision).}
     require Precision ge 0 : "Precision must be a non-negative integer";
     if not assigned A`AllCMTypes then
-        require HasComplexConjugate(A) : "the algebra must be a CM-algebra";
+        require IsCMEtaleAlgebra(A) : "the algebra must be a CM-étale algebra";
         prec:=Precision gt 0 select Precision else _Precision(GetDefaultRealField());
         // this uses the fact that if A HasComplexConjugation then HomsToC come in conjugate pairs
         cc:=CartesianProduct(Partition([ h: h in HomsToC(A : Precision := prec )],2));
@@ -304,7 +321,8 @@ end intrinsic;
     _<x>:=PolynomialRing(Integers());
     failed:=false; try _:=AllCMTypes(EtaleAlgebra(x^4+2)); catch e failed:=true; end try; assert failed;
     printf ".";
-    // the vararg Precision is used also when the homomorphisms are already stored, without changing them
+    // the vararg Precision is used also when the homomorphisms are already stored, without changing
+    // them
     _<x>:=PolynomialRing(Integers());
     A:=EtaleAlgebra(x^4+x^2+529);
     PHI:=AllCMTypes(A)[1];
@@ -315,6 +333,42 @@ end intrinsic;
     assert Precision(Codomain(Homs(PHI)[1])) eq 80; // the default keeps the stored precision
     printf ".";
     SetAssertions(1);
+    // A36: HasComplexConjugate holds for CM-fields and for totally real fields; IsCMEtaleAlgebra
+    // only when every component is a CM-field
+    for t in [ <x^2+1,true,true>, <x^2-2,true,false>, <(x^2+1)*(x^2-2),true,false>, <x^3-2,false,false>, <x^4+2,false,false>,
+               <(x^4+6*x^2+1)*(x^2+3),true,true> ] do
+        A:=EtaleAlgebra(t[1]);
+        assert HasComplexConjugate(A) eq t[2] and IsCMEtaleAlgebra(A) eq t[3];
+    end for;
+    printf ".";
+    // A36: no CM types for algebras with real embeddings (totally real or mixed components)
+    for f in [ x^2-2, (x^2+1)*(x^2-2), x^3-2 ] do
+        A:=EtaleAlgebra(f);
+        assert not IsCMEtaleAlgebra(A);
+        try _:=AllCMTypes(A); ok:=false; catch e ok:=true; end try;
+        assert ok;
+    end for;
+    // A38: CMPositiveElement without an order and without a search, also when the primitive
+    // element is not integral (the equation order is not defined); b is PHI-positive, determines
+    // PHI, and the CM types can be printed
+    _<y>:=PolynomialRing(Rationals());
+    for comps in [ [NumberField(2*y^2+1),NumberField(3*y^2+1)], [NumberField(y^2+1),NumberField(y^2+2),NumberField(y^2+5)],
+                   [NumberField(y^4+6*y^2+1),NumberField(y^2+3)] ] do
+        A:=EtaleAlgebra(comps);
+        assert IsCMEtaleAlgebra(A);
+        all:=AllCMTypes(A);
+        assert #all eq 2^(Dimension(A) div 2);
+        for PHI in all do
+            b:=CMPositiveElement(PHI);
+            assert b eq -ComplexConjugate(b) and not IsZeroDivisor(b);
+            assert forall{ h : h in Homs(PHI) | Im(h(b)) gt 0 };
+            assert CMType(b) eq PHI;
+            _:=Sprint(PHI);
+        end for;
+        // b determines PHI: the CM types are pairwise distinct
+        assert forall{ i : i in [1..#all], j in [1..#all] | i eq j or all[i] ne all[j] };
+    end for;
+    printf ".";
     printf " all good!";
 
 */

@@ -286,9 +286,17 @@ end intrinsic;
 
 // eq 
 intrinsic 'eq'(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> BoolElt
-{Is x1=x2 ?}
+{Is x1=x2 ? Matrices of different sizes are not equal.}
     A:=Universe(x1);
     require A cmpeq Universe(x2): "The matrices are not defined over the same algebra.";
+    // Matrices of different sizes are different. Magma's own matrices of different sizes cannot be
+    // compared (they live in different matrix spaces), but sets, indexed sets and associative
+    // arrays of AlgEtQMtrx can mix sizes and compare two matrices whose hash values collide: so
+    // false, not an error. Without this check, comparing the components gave "Arguments are not
+    // compatible".
+    if NumberOfRows(x1) ne NumberOfRows(x2) or NumberOfColumns(x1) ne NumberOfColumns(x2) then
+        return false;
+    end if;
     // matrix operations are only on components: it is more likely that entries are not assigned.
     if assigned x1`Components and assigned x2`Components then
         return Components(x1) eq Components(x2);
@@ -315,10 +323,13 @@ intrinsic Hash(x::AlgEtQMtrx) -> RngIntElt
 end intrinsic;
 
 // +
+// The operations on two or more matrices check the sizes first (also -, *, &+ and &* below):
+// otherwise the error comes from the components, e.g. "Arguments are not compatible".
 intrinsic '+'(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> AlgEtQMtrx
 {x1+x2.}
     A:=Universe(x1);
     require A cmpeq Universe(x2): "The matrices are not defined over the same algebra.";
+    require NumberOfRows(x1) eq NumberOfRows(x2) and NumberOfColumns(x1) eq NumberOfColumns(x2) : "The matrices do not have the same size.";
     comp1:=Components(x1);
     comp2:=Components(x2);
     return CreateMtrxFromComponents(A,<comp1[i]+comp2[i] : i in [1..#comp1]> );
@@ -335,6 +346,7 @@ intrinsic '-'(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> AlgEtQMtrx
 {x1-x2.}
     A:=Universe(x1);
     require A cmpeq Universe(x2): "The matrices are not defined over the same algebra.";
+    require NumberOfRows(x1) eq NumberOfRows(x2) and NumberOfColumns(x1) eq NumberOfColumns(x2) : "The matrices do not have the same size.";
     comp1:=Components(x1);
     comp2:=Components(x2);
     return CreateMtrxFromComponents(A,<comp1[i]-comp2[i] : i in [1..#comp1]> );
@@ -345,6 +357,7 @@ intrinsic '*'(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> AlgEtQMtrx
 {x1*x2.}
     A:=Universe(x1);
     require A cmpeq Universe(x2): "The matrices are not defined over the same algebra.";
+    require NumberOfColumns(x1) eq NumberOfRows(x2) : "The number of columns of x1 is not the number of rows of x2.";
     comp1:=Components(x1);
     comp2:=Components(x2);
     return CreateMtrxFromComponents(A,<comp1[i]*comp2[i] : i in [1..#comp1]> );
@@ -443,6 +456,7 @@ intrinsic '&+'(seq::SeqEnum[AlgEtQMtrx]) -> AlgEtQMtrx
 {Given a sequence of AlgEtQMtrx returns the sum of the matrices.}
     require #seq ne 0 : "The sequence should be non-empty.";
     require forall{ x : x in seq | Universe(x) cmpeq Universe(seq[1]) } : "the matrices must be over the same algebra";
+    require forall{ x : x in seq | NumberOfRows(x) eq NumberOfRows(seq[1]) and NumberOfColumns(x) eq NumberOfColumns(seq[1]) } : "the matrices must have the same size";
     if #seq eq 1 then
         out:=seq[1];
     else
@@ -458,12 +472,18 @@ intrinsic '&*'(seq::SeqEnum[AlgEtQMtrx]) -> AlgEtQMtrx
 {Given a sequence of AlgEtQMtrx returns the product of the matrices.}
     require #seq ne 0 : "The sequence should be non-empty.";
     require forall{ x : x in seq | Universe(x) cmpeq Universe(seq[1]) } : "the matrices must be over the same algebra";
+    require forall{ k : k in [1..#seq-1] | NumberOfColumns(seq[k]) eq NumberOfRows(seq[k+1]) } : "the number of columns of each matrix must be the number of rows of the next one";
     if #seq eq 1 then
         out:=seq[1];
     else
-        comps:=<>;
         N:=#Components(seq[1]);
-        comps:=< &*[ Components(s)[i] : s in seq ] : i in [1..N] >;
+        // multiplied one by one: a sequence [ Components(s)[i] : s in seq ] cannot mix matrices of
+        // different sizes, so &* of it failed for matrices which are not all of the same size.
+        comps:=Components(seq[1]);
+        for k in [2..#seq] do
+            comps_k:=Components(seq[k]);
+            comps:=< comps[i]*comps_k[i] : i in [1..N] >;
+        end for;
         out:=CreateMtrxFromComponents(Universe(seq[1]),comps);
     end if;
     return out;
@@ -598,6 +618,26 @@ end intrinsic;
     failed:=false; try _:=&*[M1,M2]; catch e failed:=true; end try; assert failed;
     failed:=false; try _:=InsertBlock(M1,M2,1,1); catch e failed:=true; end try; assert failed;
     failed:=false; try _:=Solution(M1,M2); catch e failed:=true; end try; assert failed;
+    printf ".";
+
+    // matrices of different sizes: eq is false (it crashed when both matrices had their
+    // components), also in a set with colliding hash values; the operations refuse them
+    M12:=Matrix(1,2,[One(A1),One(A1)]); M21:=Matrix(2,1,[One(A1),One(A1)]); // entries only
+    assert M12 ne M21 and not M12 eq M21;
+    C12:=M12*IdentityMatrix(A1,2); C21:=M21*IdentityMatrix(A1,1); // components only
+    assert not assigned C12`Entries and not assigned C21`Entries;
+    assert C12 ne C21 and not C12 eq C21 and M12 ne C21 and C12 eq M12 and C21 eq M21;
+    assert Matrix([[One(A1)]]) ne C12 and C12 ne Matrix([[One(A1),One(A1)],[One(A1),One(A1)]]);
+    for M in [C12,C21,M12,M21] do y:=M; y`HashValue:=0; end for; // y and M are the same object
+    assert #{ C12, C21 } eq 2 and #{ C12, C21, M12, M21 } eq 2;
+    size_error:=func< e | Position(e`Object,"size") gt 0 or Position(e`Object,"number of") gt 0 >;
+    failed:=false; try _:=M12+M21; catch e failed:=size_error(e); end try; assert failed;
+    failed:=false; try _:=M12-M21; catch e failed:=size_error(e); end try; assert failed;
+    failed:=false; try _:=M12*M12; catch e failed:=size_error(e); end try; assert failed;
+    failed:=false; try _:=&+[M12,M21]; catch e failed:=size_error(e); end try; assert failed;
+    failed:=false; try _:=&*[M12,M21,M12,M12]; catch e failed:=size_error(e); end try; assert failed;
+    // products of compatible sizes (&* failed when the matrices were not all of the same size)
+    assert M12*M21 eq Matrix([[A1!2]]) and &*[M21,M12,M21] eq 2*M21;
     printf ".";
     printf " all good!\n"; 
 

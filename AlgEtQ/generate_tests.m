@@ -10,13 +10,15 @@
 // Based on
 // https://github.com/stmar89/AlgEt/blob/0e293da57edfd90f57380ac9d684b7a1d4a7090a/dev/fast_tests_AlgEtQ_make/magma_make_fast_tests_AlgEtQ.txt
 /*
-    This script collects all the fast tests from the various .m files in AlgEtQ/ and puts them in a file (or files) which can then be run.
+    This script collects all the fast tests from the various .m files in AlgEtQ/ and puts them in a
+    file (or files) which can then be run.
 
     input:
         - input: = a spec file containing a folder and a sequence of .m files to be scanned
         - output_file:= fast_tests_AlgEtQ.txt
         or
-        - prefix: = a prefix for the output files. If assigned, the output files will be named prefix_filename.txt
+        - prefix: = a prefix for the output files. If assigned, the output files will be named
+          prefix_filename.txt
 
 
 For example:
@@ -96,7 +98,9 @@ header cat:= "SetAssertions(2);\n";
 if not assigned no_attach_spec then
     header cat:= "AttachSpec(\"" cat input cat "\");\n";
 end if;
-base_folder := Join(s[1..#s-1], "/") where s := Split(input, "/");
+// IncludeEmpty keeps the empty string before the leading "/" of an absolute path: without it, the
+// folder of "/a/b/spec" was the relative path "a/b", and Read failed unless run from "/".
+base_folder := Join(s[1..#s-1], "/") where s := Split(input, "/" : IncludeEmpty);
 if base_folder eq "" then
     base_folder := ".";
 end if;

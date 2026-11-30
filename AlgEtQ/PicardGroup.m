@@ -17,7 +17,10 @@ declare verbose ResidueRingUnits, 3;
 // Who writes what:
 //  - PicardGroup and UnitGroup: the intrinsics with the same names, as <group, map, GRH>, where GRH
 //    says whether GRH was assumed (see valid_for). The helpers that compute them return values and
-//    store nothing.
+//    store nothing. For a maximal order, PicardGroup stores <group, map, GRH, small_log>, where
+//    small_log is the discrete logarithm without SmallRepresentative (see picard_group_maximal),
+//    used by the Picard groups of the non-maximal orders; the other readers use the first three
+//    entries.
 //  - conductor_sequence: the function conductor_sequence (see conductor_sequence_fmt).
 import "Ord.m" : all_but_one, all_in;
 
@@ -438,7 +441,8 @@ end function;
 picard_group_maximal:=function(O, GRH)
 // Given the maximal order O, returns the Picard group of O, which is the direct sum of the class
 // groups of the components, and the map from it to small representatives of the ideal classes, with
-// preimages.
+// preimages. Also returns the discrete logarithm without SmallRepresentative, for ideals of O which
+// are already small.
     A:=Algebra(O);
     assert IsMaximal(O); // this function should be used only for maximal orders
     test,O_asProd:=IsProductOfOrders(O);
@@ -468,7 +472,8 @@ picard_group_maximal:=function(O, GRH)
             return Zero(G);
         end function;
         codomain:=Parent(OneIdeal(O));
-        return G,map<G -> codomain | x:-> from_G_to_ideals(x) , y:->from_ideals_to_G(y) >;
+        return G,map<G -> codomain | x:-> from_G_to_ideals(x) , y:->from_ideals_to_G(y) >,
+                                                                        func< y | Zero(G) >;
     end if;
     // the components of the unit ideal span O; each one alone does not span a fractional ideal, so
     // they are put together in one ideal (a single zero-divisor is not accepted by Ideal: for a
@@ -495,21 +500,25 @@ picard_group_maximal:=function(O, GRH)
         coeff:=Eltseq(x);
         return small_prod_of_powers(O, geninO, coeff);
     end function;
+    // the class of id, computed on the components without reducing id first: for ideals which are
+    // already small (see picard_discrete_log), the SmallRepresentative of inverse_map is wasted
+    small_log:=function(id)
+        test,id_asprod:=IsProductOfIdeals(id);
+        assert test;
+        return &+[g[i](id_asprod[i]@@groups_maps_fields_maps[i,2]) : i in [1..#id_asprod]];
+    end function;
     inverse_map:=function(id)
         vprint AlgEtQPicardGroup, 2: "picard_group_maximal: inverse_map\n";
         assert2 IsInvertible(id);
         // same ideal class, but integral and with a small Z-basis
-        id:=SmallRepresentative(id);
-        test,id_asprod:=IsProductOfIdeals(id);
-        assert test;
-        return &+[g[i](id_asprod[i]@@groups_maps_fields_maps[i,2]) : i in [1..#id_asprod]];
+        return small_log(SmallRepresentative(id));
     end function;
     Codomain:=Parent(rep_idinA(Zero(G)));
     mapGtoO:=map<G -> Codomain | rep:-> rep_idinA(rep) , y:->inverse_map(y) >;
     assert2 forall{a : a in Generators(G)| (mapGtoO(a))@@mapGtoO eq a};
     vprintf AlgEtQPicardGroup, 2:"picard_group_maximal:\n
                           geninO = %o\n",[PrintSeqAlgEtQElt(ZBasis(I)) : I in geninO];
-    return G,mapGtoO;
+    return G,mapGtoO,small_log;
 end function;
 
 unit_group_maximal:=function(O, GRH)
@@ -707,8 +716,10 @@ end function;
 // (picard_discrete_log):
 //  - S, its maximal order O, its conductor F, FO = F*O, and the map r of (O/FO)^* = R;
 //  - GO, gO: PicardGroup(O), or the trivial group with no generators if Pic(O) is trivial (then gO
-//    is not used); gens_GO_in_O: ideals of O, coprime to FO, in the classes of the generators of
-//    GO; gens_GO_in_S: the invertible S-ideals gens_GO_in_O meet S, with two generators;
+//    is not used); gO_small_log: the discrete logarithm of gO for ideals which are already small,
+//    stored with gO in O`PicardGroup (see PicardGroup); gens_GO_in_O: ideals of O, coprime to FO,
+//    in the classes of the generators of GO; gens_GO_in_S: the invertible S-ideals gens_GO_in_O
+//    meet S, with two generators;
 //  - H: the free abelian group on the generators of GO; D = R + H, with the injections mRD, mHD and
 //    the projections mDR, mDH;
 //  - P, mDP: Pic(S), the quotient of D by the relations: the classes of (S/F)^*, the images of O^*,
@@ -717,7 +728,7 @@ end function;
 //  - generators_ideals: small representatives of the classes of the generators of P, with two
 //    generators;
 //  - GRH: whether GRH was assumed.
-picard_fmt:=recformat< S, O, F, FO, r, GO, gO, gens_GO_in_S, gens_GO_in_O, H, D, mRD, mHD, mDR, mDH, P, mDP,
+picard_fmt:=recformat< S, O, F, FO, r, GO, gO, gO_small_log, gens_GO_in_S, gens_GO_in_O, H, D, mRD, mHD, mDR, mDH, P, mDP,
                        generators_ideals, GRH >;
 
 picard_glue_generators:=function(S, O, FO, GO, gO)
@@ -923,7 +934,15 @@ picard_discrete_log:=function(data, id)
     crep:=1/(CoprimeRepresentative(id^-1,F)); // here we check if id is invertible; (crep*id)^-1 is
                                               // coprime with F
     idO:=O!!(crep*id); //idO is coprime with FO
-    GOrep:=idO@@data`gO;
+    if #data`GO eq 1 then
+        // Pic(O) is trivial: O!!id is not needed
+        GOrep:=Zero(data`GO);
+    else
+        // idO and O!!id have the same class, and O!!id is small: its class is computed without the
+        // SmallRepresentative of the inverse of gO
+        GOrep:=data`gO_small_log(O!!id);
+        assert2 GOrep eq idO@@data`gO;
+    end if;
     // prod = idO^-1 * &*[ gens_GO_in_O[i]^GOrep[i] ] is principal and coprime to FO (no negative
     // exponents): its generator elt gives the class of idO in Pic(S). The product is never formed:
     // prod = mu^-1*K with K small (see compact_power_product), and elt = gK/mu with gK a generator
@@ -942,6 +961,8 @@ picard_group_non_maximal:=function(S, GRH)
     A:=Algebra(S);
     O:=MaximalOrder(A);
     GO,gO:=PicardGroup(O : GRH:=GRH); //stored in O
+    // the discrete logarithm of gO for small ideals, stored with gO (see PicardGroup)
+    gO_small_log:=O`PicardGroup[4];
     F:=Conductor(S);
     FO:=O!!F;
     if #GO gt 1 then
@@ -997,7 +1018,8 @@ picard_group_non_maximal:=function(S, GRH)
         return P,map<P->Parent(OneIdeal(S)) | rep:->OneIdeal(S), id:->trivial_log(id) >;
     end if;
 
-    data:=rec< picard_fmt | S:=S, O:=O, F:=F, FO:=FO, r:=r, GO:=GO, gO:=gO, gens_GO_in_S:=gens_GO_in_S,
+    data:=rec< picard_fmt | S:=S, O:=O, F:=F, FO:=FO, r:=r, GO:=GO, gO:=gO, gO_small_log:=gO_small_log,
+                            gens_GO_in_S:=gens_GO_in_S,
                             gens_GO_in_O:=gens_GO_in_O, H:=H, D:=D, mRD:=mRD, mHD:=mHD, mDR:=mDR, mDH:=mDH,
                             P:=P, mDP:=mDP, GRH:=GRH >;
     // the generators of P as small invertible ideals: [x O meet S] times the power product of the
@@ -1059,11 +1081,13 @@ intrinsic PicardGroup( S::AlgEtQOrd : GRH:=false ) -> GrpAb, Map
         // conductor): computed first, so that IsMaximal(S) is only a comparison (see IsMaximal).
         _:=MaximalOrder(Algebra(S));
         if IsMaximal(S) then
-            P,p:=picard_group_maximal(S,GRH);
+            // the 4th entry: see the top of the file
+            P,p,small_log:=picard_group_maximal(S,GRH);
+            S`PicardGroup:=<P,p,GRH,small_log>;
         else
             P,p:=picard_group_non_maximal(S,GRH);
+            S`PicardGroup:=<P,p,GRH>;
         end if;
-        S`PicardGroup:=<P,p,GRH>;
     end if;
     return S`PicardGroup[1],S`PicardGroup[2];
 end intrinsic;
@@ -1344,6 +1368,19 @@ end intrinsic;
     GO,gO:=PicardGroup(O : GRH:=true);
     FO2:=Ideal(O,ZBasis(FO));
     assert forall{ g : g in Generators(GO) | CoprimeRepresentative(gO(g),FO) eq CoprimeRepresentative(gO(g),FO2) };
+    printf ".";
+    // The discrete logarithm of a non-maximal order uses the one of Pic(O) without
+    // SmallRepresentative, stored with Pic(O) in O`PicardGroup: it stays valid when Pic(O) is
+    // computed again without GRH, and the new one is used by a Picard group computed without GRH.
+    A:=EtaleAlgebra((x^2+5)*(x^2+20)); E:=EquationOrder(A); O:=MaximalOrder(A);
+    P1,p1:=PicardGroup(E : GRH:=true);
+    GO1:=PicardGroup(O : GRH:=true);
+    GO2,gO2:=PicardGroup(O);
+    assert not IsIdentical(GO1,GO2) and #O`PicardGroup eq 4 and not O`PicardGroup[3];
+    assert forall{ g : g in Generators(P1) | p1(g)@@p1 eq g };
+    P2,p2:=PicardGroup(E);
+    assert forall{ g : g in Generators(P2) | p2(g)@@p2 eq g };
+    assert forall{ g : g in Generators(GO2) | gO2(g)@@gO2 eq g and O`PicardGroup[4](gO2(g)) eq g };
     printf ".";
     SetAssertions(1);
     printf " all good!";

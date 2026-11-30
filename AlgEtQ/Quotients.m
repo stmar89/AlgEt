@@ -209,6 +209,38 @@ intrinsic QuotientVS(I::AlgEtQIdl, J::AlgEtQOrd, P::AlgEtQIdl) -> ModRng, Map
     return QuotientVS(IS,JS,P);
 end intrinsic;
 
+fp_quotient_data:=function(I,J,Fp)
+// Given lattices J c I (orders or fractional ideals) and the prime field Fp = F_p, the F_p-vector
+// space I/(p*I+J), from the coordinates of ZBasis(J) in ZBasis(I) modulo p. Returns:
+// - np: the images u_t of the zbI[np[t]], for zbI = ZBasis(I), form a basis of I/(p*I+J), so the
+//   lift of a vector v is sum_t v_t*zbI[np[t]], with v_t in [0..p-1];
+// - Proj: the matrix over F_p sending the coordinates modulo p in ZBasis(I) of an element of I to
+//   its coordinates in the basis u_t.
+// With E the reduced echelon form of the coordinates of ZBasis(J) modulo p, np are the columns
+// without a pivot. Proj sends the unit vector of a column in np to the corresponding unit vector,
+// and the one of the pivot of the i-th row of E to minus the entries of that row at the columns np.
+    Minv:=inclusion_matrix(I); // see coords_wrt
+    N:=#ZBasis(I);
+    E:=EchelonForm(Matrix(Fp,#ZBasis(J),N,[ Integers()!c : c in &cat coords_wrt(ZBasis(J),Minv) ]));
+    piv:=[]; // the pivot columns of the non-zero rows of E
+    for i in [1..Nrows(E)] do
+        c:=Depth(E[i]);
+        if c eq 0 then
+            break;
+        end if;
+        Append(~piv,c);
+    end for;
+    np:=[ c : c in [1..N] | not c in piv ];
+    Proj:=ZeroMatrix(Fp,N,#np);
+    for t in [1..#np] do
+        Proj[np[t],t]:=1;
+    end for;
+    for i in [1..#piv], t in [1..#np] do
+        Proj[piv[i],t]:=-E[i,np[t]];
+    end for;
+    return np,Proj;
+end function;
+
 quotient_vs_data:=function(I,J,P)
 // Given fractional ideals J c I over an order containing S = Order(P), with P*I c J, returns the
 // K-vector space V = I/J, for the residue field K of P, the map I -> V (with preimages), as
@@ -248,17 +280,9 @@ quotient_vs_data:=function(I,J,P)
     zbI:=ZBasis(I); // the Z-basis of the same record as Minv
     N:=#zbI;
     to_Fp:=func< cs | Vector(Fp,[ Integers()!c : c in cs ]) >; // integer coordinates modulo p
-    // E: the reduced echelon form of W, spanned by the coordinates of ZBasis(J) modulo p
-    E:=EchelonForm(Matrix(Fp,N,N,[ Integers()!c : c in &cat coords_wrt(ZBasis(J),Minv) ]));
-    piv:=[]; // the pivot columns of the non-zero rows of E
-    for i in [1..N] do
-        c:=Depth(E[i]);
-        if c eq 0 then
-            break;
-        end if;
-        Append(~piv,c);
-    end for;
-    np:=[ c : c in [1..N] | not c in piv ]; // the images u_t of the zbI[np[t]]: an F_p-basis of I/J
+    // the images u_t of the zbI[np[t]] form an F_p-basis of I/J, and Proj (see fp_quotient_data):
+    // p*I c J
+    np,Proj:=fp_quotient_data(I,J,Fp);
     df:=#np; // the dimension of I/J over F_p
     d:=df div f; // over K
     V:=KModule(K,d);
@@ -266,18 +290,6 @@ quotient_vs_data:=function(I,J,P)
         // J = I and V is the zero space: the maps below would form empty sums, which fail
         return V, map<A->V | x:->Zero(V), y:->Zero(A) >, ZeroMatrix(K,N,0), ZeroMatrix(Integers(),0,N);
     end if;
-    // Proj: the coordinates modulo p of an element of I -> its coordinates in the basis u_t of I/J.
-    // The unit vector of a non-pivot column goes to the corresponding unit vector; the one of the
-    // pivot of the i-th row of E to minus the entries of that row at the columns np.
-    Proj:=ZeroMatrix(Fp,N,df);
-    for t in [1..df] do
-        Proj[np[t],t]:=1;
-    end for;
-    for i in [1..#piv] do
-        for t in [1..df] do
-            Proj[piv[i],t]:=-E[i,np[t]];
-        end for;
-    end for;
     // the K-basis and the change of basis C (rows a^i*b_j)
     if f eq 1 then
         C:=IdentityMatrix(Fp,df); // K = F_p: the u_t are the K-basis

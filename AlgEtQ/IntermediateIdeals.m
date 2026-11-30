@@ -9,7 +9,8 @@
 freeze;
 declare verbose IntermediateIdeals, 2;
 
-import "Ord.m" : MatrixAtoQ, MatrixQtoA;
+import "Ord.m" : MatrixAtoQ, MatrixQtoA, representation_matrix, crQZ;
+import "Quotients.m" : fp_quotient_data;
 import "Idl.m" : CreateAlgEtQIdl;
 
 lift_map:=function(A,Q,q)
@@ -34,38 +35,42 @@ maximal_intermediate_ideals:=function(I,J,n)
     // If J c K c I is maximal then I/K is a simple module, that is, isomorphic to S/P for some
     // prime P of S. In particular, if p is the characteristic of S/P, then p*I c K c I.
     // Note that I/pI is an Fp-vector space.
-    Q,q:=Quotient(I,J);
-    lift:=lift_map(Algebra(I),Q,q);
+    A:=Algebra(I);
+    zbI:=ZBasis(I);
     zbJ:=ZBasis(J);
     max_ideals:={@ Universe({@ I @}) | @}; // not a null set: with n ne 0 it can stay empty
-    for p in PrimeDivisors(#Q) do
+    // the matrices of ring generators of S on ZBasis(I): integral, since I is an S-ideal
+    Rs:=[ crQZ(representation_matrix(zS,I)) : zS in Generators(S) ];
+    for p in PrimeDivisors(Integers()!(Index(J)/Index(I))) do // the primes dividing [I:J]
         if n ne 0 and n mod p ne 0 then
             continue;
         end if;
-        mp:=[ p*(Q.j) : j in [1..Ngens(Q)] ];
-        mp_in_I:=lift(mp) cat zbJ; // Z-spans p*I+J
-        Qp,qp:=quo<Q|mp>;
-        rk:=Ngens(Qp);
-        assert #Qp eq p^rk;
+        mp_in_I:=[ p*z : z in zbI ] cat zbJ; // Z-spans p*I+J
+        // Qp = I/(p*I+J), an F_p-vector space: the images of the zbI[np[t]] form a basis, and Proj
+        // gives the coordinates in it (see fp_quotient_data)
+        Fp:=FiniteField(p);
+        np,Proj:=fp_quotient_data(I,J,Fp);
+        rk:=#np;
         // the K with [I:K] = p^f are needed only for f le e (f le rk always)
         e:=n eq 0 select rk else Valuation(n,p);
-        Fp:=FiniteField(p);
-        // Note: Qp = Fp^rk as a vector space
-        // So its S-module structure can be realized over Fp.
-        // More precisely, given generators ai of S over Z, to find the (minimal) sub-S-modules,
-        // it is enough to look at Qp as module over Fp[ai]. In matrices we store the matrix
-        // representations of the action of the ZBasis of S on Qp.
-        // ring generators of S suffice
-        matrices:=[Matrix(Fp,[ Eltseq(qp(q(zS*(Qp.j@@qp@@q)))) : j in [1..Ngens(Qp)]]) : zS in Generators(S) ];
+        // The S-module structure of Qp is realized over Fp: to find the (maximal) sub-S-modules, it
+        // is enough to look at Qp as module over Fp[ai], for ring generators ai of S. The matrix of
+        // ai on Qp has rows the coordinates of the ai*zbI[np[t]]: the rows np of the matrix of ai
+        // on ZBasis(I), modulo p, times Proj.
+        matrices:=[ ChangeRing(Matrix(Integers(),[ Eltseq(R[c]) : c in np ]),Fp)*Proj : R in Rs ];
         matrices:=Setseq(Seqset(matrices)); //possibly there are repetiions.
         Qp_Rmod:=RModule(matrices);
         max_Rmod:=MaximalSubmodules(Qp_Rmod);
         // K/(p*I+J) = max, so K is the Z-span of mp_in_I and lifts of a basis of max: no
-        // products with ZBasis(S) are needed. [I:K] = [Qp:max] = p^(rk-Dimension(max)).
+        // products with ZBasis(S) are needed. [I:K] = [Qp:max] = p^(rk-Dimension(max)). The lift
+        // of a vector v of Qp is sum_t v_t*zbI[np[t]] (Lnp: the coordinates in A of the zbI[np[t]]).
+        Lnp:=MatrixAtoQ([ zbI[c] : c in np ]);
+        lift:=func< vs | #vs eq 0 select [A|] else
+                    MatrixQtoA(A,Matrix(Rationals(),[ [ Integers()!c : c in Eltseq(v) ] : v in vs ])*Lnp) >;
         for max in max_Rmod do
             f:=rk-Dimension(max);
             if f le e then
-                K:=CreateAlgEtQIdl(S, mp_in_I cat lift([ (Qp!Eltseq(Qp_Rmod!b))@@qp : b in Basis(max) ]) : ZSpan:=true);
+                K:=CreateAlgEtQIdl(S, mp_in_I cat lift([ Qp_Rmod!b : b in Basis(max) ]) : ZSpan:=true);
                 if assigned I`Index then
                     assert2 Index(K) eq I`Index*p^f; // computed from the Z-basis of K
                     K`Index:=I`Index*p^f;

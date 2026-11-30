@@ -170,6 +170,7 @@ CreateAlgEtQIdl:=function(S,gens : ZSpan:=false)
     I`KnownPowers:=AssociativeArray();
     return I;
 end function;
+
 ideal_from_hnf:=function(S,H,d)
 // The fractional S-ideal whose lattice has HNF H (with d as in lattice_hnf), with its hash and its
 // working Z-basis, the HNF basis, as generators: as CreateAlgEtQIdl(S,gens : ZSpan:=true) for gens
@@ -293,8 +294,18 @@ intrinsic '!!'(T::AlgEtQOrd,I::AlgEtQIdl) -> AlgEtQIdl
     if Order(I) eq T then
         return I;
     elif T subset Order(I) then
-        //in this case, Generators of I might not be a generating set over T
-        id:=Ideal(T,ZBasis(I));
+        // I is also a T-ideal, with the same lattice (the generators of I might not generate it over
+        // T, but its Z-basis does). It is created directly with the Z-basis record of I: its
+        // generators are its working Z-basis, created only when they are asked for, as for the
+        // ideals created from an HNF (see ideal_from_hnf and Generators). Ideal(T,ZBasis(I)) would
+        // coerce, check and hash the elements of the Z-basis, and then its Z-basis would be replaced
+        // by the one of I: about 0.4 ms per call, two thirds of the time of '!!' in WKICM_4.14
+        // (2026-11-30).
+        _:=ZBasis(I); // computed now if it is not known
+        id:=New(AlgEtQIdl);
+        id`Algebra:=Algebra(I);
+        id`Order:=T;
+        id`KnownPowers:=AssociativeArray();
         id`ZBasis:=I`ZBasis; //the ZBasis stays the same (its record, with the inclusion matrix)..
         if assigned I`CanonicalZBasis then
             id`CanonicalZBasis:=I`CanonicalZBasis;

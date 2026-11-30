@@ -50,9 +50,12 @@ SELECTED := $(sort $(foreach t,$(TESTS),$(wildcard $(TESTDIR)/$(t).m)))
 endif
 # By default, run and all skip the selected tests that already have a line in timings.log for this machine and
 # commit, so that isolated runs logged earlier are not repeated; FORCE=1 runs them anyway (e.g. for more rounds).
+# The commits are compared as strings ($$4""==c""): awk compares two values that look like numbers
+# as numbers, and some hashes do, e.g. 73e2610 and 251e880, both of which overflow to infinity in
+# GNU awk, so that 73e2610 counted as logged.
 ifeq ($(strip $(FORCE)),)
 ifneq ($(filter run all,$(MAKECMDGOALS)),)
-DONETESTS := $(shell [ -f $(LOGFILE) ] && awk -F'\t' -v m="$(MACHINE)" -v c="$(COMMIT)" '!/^\#/ && $$2==m && $$4==c {print $$6}' $(LOGFILE) | sort -u)
+DONETESTS := $(shell [ -f $(LOGFILE) ] && awk -F'\t' -v m="$(MACHINE)" -v c="$(COMMIT)" '!/^\#/ && $$2==m && $$4""==c"" {print $$6}' $(LOGFILE) | sort -u)
 SKIPPED := $(filter $(addprefix $(TESTDIR)/,$(addsuffix .m,$(DONETESTS))),$(SELECTED))
 SELECTED := $(filter-out $(SKIPPED),$(SELECTED))
 endif
@@ -144,7 +147,7 @@ compare:
 	@awk -F'\t' -v a="$(A)" -v b="$(B)" -v m="$(MACHINE)" ' \
 	  function median(str,   n,i,j,x,arr,tmp) { n=split(str,arr," "); for(i=2;i<=n;i++){x=arr[i]+0;j=i-1;while(j>=1&&arr[j]+0>x){arr[j+1]=arr[j];j--}arr[j+1]=x} \
 	       if(n==0) return -1; if(n%2) return arr[(n+1)/2]+0; return (arr[n/2]+arr[n/2+1])/2 } \
-	  function matches(c,x) { return c==x || c==x "-dirty" } \
+	  function matches(c,x) { return c""==x"" || c""==x "-dirty" } \
 	  function limit(s) { sub(/^TIMEOUT\(/,"",s); sub(/s\)$$/,"",s); return (s ~ /^[0-9]+$$/) ? s+0 : 0 } \
 	  function show(x,l,h) { if (x>=0) return sprintf("%.2f",x); if (l>0) return ">" l; if (h) return "timeout"; return "-" } \
 	  !/^#/ && $$2==m { if (matches($$4,a)) s="a"; else if (matches($$4,b)) s="b"; else next; names[$$6]=1; \

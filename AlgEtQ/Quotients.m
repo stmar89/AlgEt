@@ -209,29 +209,14 @@ intrinsic QuotientVS(I::AlgEtQIdl, J::AlgEtQOrd, P::AlgEtQIdl) -> ModRng, Map
     return QuotientVS(IS,JS,P);
 end intrinsic;
 
-///ditto
-intrinsic QuotientVS(I::AlgEtQIdl, J::AlgEtQIdl, P::AlgEtQIdl) -> ModRng, Map
-{Let I, J, P be fractional R-ideals such that:
- - P is prime of some order R;
- - J in I and I/J is a vector space over R/P, say of dimension d;
- the function returns the KModule K^d=V and the natural surjection I->V (with preimages).}
-    S := Order(P);
-    require Order(I) eq S and Order(J) eq S : "the ideals must be over the same order ";
-    require J subset I : "The second argument should be a subset of the first.";
-    // P*I c J is checked only at assertion level 2: forming P*I costs an ideal product at every
-    // call. Without it an invalid input can give a wrong map silently (see the TESTS block).
-    if GetAssertions() ge 2 then
-        require P*I subset J : "I/J is not an R/P vector space";
-    end if;
-    K,k:=ResidueField(P);
-    A := Algebra(S);
-    d := Ilog(#K,Integers() ! (Index(J)/Index(I))); // d = dim(I/J) over (S/P)
-    require (#K)^d eq Integers()!(Index(J)/Index(I)) : "I/J is not a vector space over the residue field of P";
-    V := KModule(K,d);
-    if d eq 0 then
-        // J = I and V is the zero space: the maps below would form empty sums, which fail
-        return V, map<A->V | x:->Zero(V), y:->Zero(A) >;
-    end if;
+quotient_vs_data:=function(I,J,P)
+// Given fractional ideals J c I over an order containing S = Order(P), with P*I c J, returns the
+// K-vector space V = I/J, for the residue field K of P, the map I -> V (with preimages), as
+// QuotientVS does, and two matrices for the callers that evaluate the map on many elements:
+// - FW, over K, with q(x) = (the coordinates of x in ZBasis(I), reduced in K)*FW;
+// - Lq, over the integers, whose j-th row contains the coordinates in ZBasis(I) of the lift of the
+//   j-th basis vector of V that the preimage map returns.
+// I and J need not be ideals of S (e.g. ideals of (P:P), see wkicm_bar_with_P_P in WkClasses.m).
     // I/J by linear algebra over F_p, with K = S/P = F_p[r], [K:F_p] = f, and r = k(a) for the
     // element a of S fixed by ResidueField (see its data pows and Rinv):
     // - p*I c J, since p is in P, so I/J = F_p^N/W, where N = #ZBasis(I) and W is spanned by the
@@ -252,12 +237,13 @@ intrinsic QuotientVS(I::AlgEtQIdl, J::AlgEtQIdl, P::AlgEtQIdl) -> ModRng, Map
     // Both maps are a few products of matrices over F_p and no arithmetic in the algebra: the
     // preimages are used very often (e.g. MinimalOverOrdersAtPrime, wkicm_bar_with_P_P in
     // WkClasses.m). The basis of V depends only on ZBasis(I), ZBasis(J) and a.
+    K,k:=ResidueField(P);
+    A:=Algebra(I);
     // From ResidueField: pows = [1,a,a^2,...], elements of S, and Rinv, the matrix sending the
     // coordinates of an element of K (Eltseq) to its coordinates in the basis 1,r,...,r^(f-1).
     pows,Rinv:=Explode(P`ResidueField[3]);
     Fp:=BaseRing(Rinv);
     f:=Nrows(Rinv); // [K:F_p]
-    df:=d*f; // the dimension of I/J over F_p
     Minv:=inclusion_matrix(I); // see coords_wrt
     zbI:=ZBasis(I); // the Z-basis of the same record as Minv
     N:=#zbI;
@@ -273,7 +259,13 @@ intrinsic QuotientVS(I::AlgEtQIdl, J::AlgEtQIdl, P::AlgEtQIdl) -> ModRng, Map
         Append(~piv,c);
     end for;
     np:=[ c : c in [1..N] | not c in piv ]; // the images u_t of the zbI[np[t]]: an F_p-basis of I/J
-    assert #np eq df;
+    df:=#np; // the dimension of I/J over F_p
+    d:=df div f; // over K
+    V:=KModule(K,d);
+    if d eq 0 then
+        // J = I and V is the zero space: the maps below would form empty sums, which fail
+        return V, map<A->V | x:->Zero(V), y:->Zero(A) >, ZeroMatrix(K,N,0), ZeroMatrix(Integers(),0,N);
+    end if;
     // Proj: the coordinates modulo p of an element of I -> its coordinates in the basis u_t of I/J.
     // The unit vector of a non-pivot column goes to the corresponding unit vector; the one of the
     // pivot of the i-th row of E to minus the entries of that row at the columns np.
@@ -316,13 +308,25 @@ intrinsic QuotientVS(I::AlgEtQIdl, J::AlgEtQIdl, P::AlgEtQIdl) -> ModRng, Map
     Cinv:=C^-1;
     PC:=Proj*Cinv; // F_p^N -> coefficients w_ji, in the order (j,i)
     r:=f eq 1 select One(K) else k(pows[2]); // the image of a in K
-    rp:=Matrix(K,f,1,[ r^i : i in [0..f-1] ]); // the column 1,r,...,r^(f-1)
+    // FW: the map I -> V on the coordinates in ZBasis(I), reduced in K: PC gives the w_ji, and the
+    // column (i,j) of B sends them to sum_i w_ji*r^i, the j-th coordinate in V
+    B:=ZeroMatrix(K,df,d);
+    for j in [1..d], i in [1..f] do
+        B[(j-1)*f+i,j]:=r^(i-1);
+    end for;
+    FW:=ChangeRing(PC,K)*B;
+    // Lq: the integer coordinates in ZBasis(I) of the lifts of the V.j computed by the preimage
+    // map below (the coordinates of 1 in the basis 1,r,... of K are 1,0,...: the row (j-1)*f+1
+    // of C)
+    Lq:=ZeroMatrix(Integers(),d,N);
+    for j in [1..d], t in [1..df] do
+        Lq[j,np[t]]:=Integers()!C[(j-1)*f+1,t];
+    end for;
     // Lnp: the coordinates in A of the lifts zbI[np[t]] of the u_t (rows)
     Lnp:=MatrixAtoQ([ zbI[c] : c in np ]);
     mIV:=function(x)
-        w:=to_Fp(coords_wrt([x],Minv)[1])*PC; // x is in I: the coordinates are integers
-        // the w_ji as a d x f matrix: its j-th row times rp is the j-th coordinate in V
-        return V!Eltseq(Matrix(K,d,f,Eltseq(w))*rp);
+        // x is in I: its coordinates are integers
+        return V!Eltseq(Vector(K,[ Integers()!c : c in coords_wrt([x],Minv)[1] ])*FW);
     end function;
     mVI:=function(y)
         ys:=Eltseq(y); // the coordinates y_j in K
@@ -331,7 +335,29 @@ intrinsic QuotientVS(I::AlgEtQIdl, J::AlgEtQIdl, P::AlgEtQIdl) -> ModRng, Map
         // the lift: the combination of the zbI[np[t]] with these coordinates, taken in [0..p-1]
         return MatrixQtoA(A,Matrix(Rationals(),1,df,[ Integers()!c : c in Eltseq(w) ])*Lnp)[1];
     end function;
-    return V, map<A->V | x:->mIV(x), y:->mVI(y) >;
+    return V, map<A->V | x:->mIV(x), y:->mVI(y) >, FW, Lq;
+end function;
+
+///ditto
+intrinsic QuotientVS(I::AlgEtQIdl, J::AlgEtQIdl, P::AlgEtQIdl) -> ModRng, Map
+{Let I, J, P be fractional R-ideals such that:
+ - P is prime of some order R;
+ - J in I and I/J is a vector space over R/P, say of dimension d;
+ the function returns the KModule K^d=V and the natural surjection I->V (with preimages).}
+    S := Order(P);
+    require Order(I) eq S and Order(J) eq S : "the ideals must be over the same order ";
+    require J subset I : "The second argument should be a subset of the first.";
+    // P*I c J is checked only at assertion level 2: forming P*I costs an ideal product at every
+    // call. Without it an invalid input can give a wrong map silently (see the TESTS block).
+    if GetAssertions() ge 2 then
+        require P*I subset J : "I/J is not an R/P vector space";
+    end if;
+    K:=ResidueField(P);
+    d := Ilog(#K,Integers() ! (Index(J)/Index(I))); // d = dim(I/J) over (S/P)
+    require (#K)^d eq Integers()!(Index(J)/Index(I)) : "I/J is not a vector space over the residue field of P";
+    V,m:=quotient_vs_data(I,J,P);
+    assert Dimension(V) eq d;
+    return V,m;
 end intrinsic;
 
 /* TESTS

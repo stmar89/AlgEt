@@ -19,7 +19,9 @@ declare attributes AlgEtQOrd:   WKICM,
                                 WKICM_bar;
 import "LowCohenMacaulayType.m" : wkicm_bar_CM_type2;
 import "OverOrders.m" : store_overorders;
-import "Ord.m" : all_but_one, order_from_sum;
+import "Ord.m" : all_but_one, order_from_sum, representation_matrix, crQZ;
+import "Quotients.m" : quotient_vs_data;
+import "Idl.m" : CreateAlgEtQIdl;
 
 
 ///# Weak equivalence class monoid
@@ -140,33 +142,25 @@ wkicm_bar_with_P_P:=function(I,P,gensU)
     end if;
     TP:=T!!P;
     PI:=TP*I;
-    IS:=S!!I;
-    PIS:=S!!PI;
     zbPI:=ZBasis(PI);
-    Q,q:=QuotientVS(IS,PIS,P); // q:I->I/PI=Q
+    // Q=I/PI over k=S/P, computed from the T-ideals I and PI (no restriction to S needed), with
+    // q:I->Q, FW and Lq as in quotient_vs_data
+    Q,q,FW,Lq:=quotient_vs_data(I,PI,P);
     dimQ:=Dimension(Q);
     k:=Field(Q);
     MS:=MatrixRing(k,dimQ);
-    // mat(t) is the matrix in MS representing the multiplication by t on Q, 
-    // acting on the right: q(v*t) = q(v)*mat(t).
-    // Its rows are the images of the standard basis vectors of Q.
-    // The forward map q costs about 1 ms per element, and the matrices below would need dimQ
-    // evaluations for each element of zbT. Since q is Z-linear, we evaluate it only on the Z-basis
-    // zbI of I (matrix qzbI) and take q(x) = (coordinates of x in zbI, reduced in k)*qzbI. The
-    // coordinates are integral since every Qpre[i]*t is in I (I is a T-ideal). The preimages Qpre
-    // of the basis of Q do not depend on t: computed once.
-    Qpre:=[ Q.i@@q : i in [1..dimQ] ];
-    zbI:=ZBasis(I);
-    qzbI:=Matrix(k,[ Eltseq(q(b)) : b in zbI ]);
+    // mat(t) is the matrix in MS representing the multiplication by t in T on Q, acting on the
+    // right: q(v*t) = q(v)*mat(t). Its i-th row is q(l_i*t), for the lift l_i of Q.i whose
+    // coordinates in ZBasis(I) are the i-th row of Lq. The coordinates of the l_i*t are the rows
+    // of Lq times the matrix of t on ZBasis(I), which is integral since I is a T-ideal: so mat(t)
+    // is one product of integer matrices, reduced in k, times FW (no product of elements, no
+    // evaluation of q).
+    mat:=func< t | MS!(ChangeRing(Lq*crQZ(representation_matrix(t,I)),k)*FW) >;
     zbT:=ZBasis(T);
-    coords:=AbsoluteCoordinates(&cat[ [ Qpre[i]*t : t in zbT ] : i in [1..dimQ] ],I);
-    red:=Matrix(k,[ [ k!Integers()!c : c in cc ] : cc in coords ])*qzbI;
-    // the row i of mat(zbT[j]) is q(Qpre[i]*zbT[j]), the row (i-1)*#zbT+j of red
+    mats_zbT:=[ mat(t) : t in zbT ];
+    assert2 forall{ t : t in zbT | mat(t) eq MS!Matrix([ q((Q.i@@q)*t) : i in [1..dimQ] ]) };
     // The k-span of the images of a Z-basis of T is the image of A=T/P in End_k(Q):
     // it contains the identity and it is closed under multiplication.
-    mats_zbT:=[ MS!Matrix([ red[(i-1)*#zbT+j] : i in [1..dimQ] ]) : j in [1..#zbT] ];
-    assert2 forall{ j : j in [1..#zbT] | mats_zbT[j] eq
-                                    MS!Matrix([ q(Qpre[i]*zbT[j]) : i in [1..dimQ] ]) };
     A_space:=sub<MS | mats_zbT >;
     A_basis:=Basis(A_space);
     // If A->End_k(Q) is not injective, then its kernel is (PI:I)/P, which is not zero, so (PI:I) is
@@ -182,11 +176,7 @@ wkicm_bar_with_P_P:=function(I,P,gensU)
     end if;
     // Matrices representing the action of generators of A^* on Q. Scalar matrices act trivially on
     // subspaces.
-    // t:->mat(t) is Z-linear and the elements of gensU are in T, so mat(g) is the combination of
-    // mats_zbT with the coordinates of g in zbT (reduced in k): no evaluation of q.
-    coords_gensU:=AbsoluteCoordinates(gensU,T); // w.r.t. zbT, integral
-    U_gens:=[ g : g in Seqset([ &+[ (k!Integers()!c[j])*mats_zbT[j] : j in [1..#zbT] ]
-                                                            : c in coords_gensU ]) | not IsScalar(g) ];
+    U_gens:=[ g : g in Seqset([ mat(u) : u in gensU ]) | not IsScalar(g) ];
 
     // Magma's sets of subspaces of a KModule (type ModFld, as Q) are slow: a membership compares
     // the subspaces one by one (about 1.5 ms each for subspaces of GF(11)^4). We keep sets of keys
@@ -248,7 +238,19 @@ wkicm_bar_with_P_P:=function(I,P,gensU)
                 seen join:=orbit(M);
                 Append(~new_reps,M);
                 if is_mult_ring_S(Q,k,A_basis,M) then
-                    Append(~output,Ideal(S,[ (Q!b)@@q : b in Basis(M) ] cat zbPI));
+                    // J = PI + the lifts of W: a Z-basis of PI and the lifts of an F_p-basis of
+                    // W span J over Z (p*I c PI)
+                    J:=CreateAlgEtQIdl(S,[ ((k.1^e)*(Q!b))@@q : e in [0..Degree(k)-1],
+                                                    b in Basis(M) ] cat zbPI : ZSpan:=true);
+                    // J is not invertible (IsInvertible would cost two HNFs, and J is often
+                    // tested later, e.g. as an ideal of the order T of a smaller order). The
+                    // invertible ideals with multiplicator ring S form the weak class of S. If I is
+                    // invertible, that class is OneIdeal(S), added above: an ideal xS_P with
+                    // PT c xS c T and xT=T gives a W of dimension 1, below min_dim. Otherwise
+                    // J*T=I is not invertible over T, so J is not invertible over S.
+                    J`IsInvertible:=false;
+                    assert2 not IsInvertible(Ideal(S,ZBasis(J))); // on a fresh copy
+                    Append(~output,J);
                 end if;
             end for;
         end for;

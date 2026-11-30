@@ -140,45 +140,61 @@ ideals_of_index_prime_power:=function(S,pp,e)
     return [ &*[ pows[k][v[k]] : k in [1..#pp] | v[k] gt 0 ] : v in exps ];
 end function;
 
-meets_coprime_indices:=function(S,J1s,N1,J2s,N2)
-// Given fractional S-ideals J1 in J1s and J2 in J2s and coprime positive integers N1 and N2 such
-// that N1*I c J1 c I and N2*I c J2 c I for some fractional S-ideal I, returns the J1 meet J2, for
-// J2 in J2s and, for each J2, J1 in J1s. Since N1*J2 c N1*I c J1 and N2*J1 c N2*I c J2, the
+meets_coprime_indices:=function(S,Jss,Ns)
+// Given k ge 2 non-empty sequences Jss[i] of fractional S-ideals and pairwise coprime positive
+// integers Ns[i] such that Ns[i]*I c J c I for every J in Jss[i], for some fractional S-ideal I,
+// returns the meets J_1 meet ... meet J_k, one for each tuple with J_i in Jss[i].
+// For two of them, with indices N1 and N2: since N1*J2 c N1*I c J1 and N2*J1 c N2*I c J2, the
 // lattice N2*J1 + N1*J2 is contained in J1 meet J2; conversely, if u*N1 + v*N2 = 1, every x in J1
 // meet J2 is u*N1*x + v*N2*x, which is in N1*J2 + N2*J1. So J1 meet J2 is the Z-span of
 // N2*ZBasis(J1) and N1*ZBasis(J2): one HNF of 2*dim rows, from the integer matrices of the Z-bases,
 // computed once for each ideal. Measured on the 480 ideals of index 8*289 of the equation order of
 // (x^8+16)*(x^8+81): 0.27 s, against 0.37 s for J1 meet J2 (an HNF of a 2*dim x 2*dim matrix),
-// 1.09 s for the products J1*Q (J2 = I*Q) and 1.84 s for N2*J1 + N1*J2 with '+'. The output has
-// the HNF basis as Z-basis and generators, as the ideals of _IntermediateIdealsOfIndex.
-    scaled:=function(Js,c)
-    // the <d,c*M> with d and M of the Z-bases of the J in Js (see zb_dM)
+// 1.09 s for the products J1*Q (J2 = I*Q) and 1.84 s for N2*J1 + N1*J2 with '+'.
+// For more of them, step by step: if L is the meet of one ideal of each of some of the sequences,
+// and M the product of their Ns[i], then M*I c L c I, so L meet J = Ns[j]*L + M*J for J in another
+// sequence Jss[j] (M and Ns[j] are coprime). The L are kept as HNF matrices: only the final meets
+// become ideals (most of the time goes into their elements, see ideal_from_hnf). The sequences are
+// taken by increasing length, so that the earlier steps, whose meets are all met again, are the
+// shortest.
+// The output has the HNF basis as Z-basis and generators, as the ideals of
+// _IntermediateIdealsOfIndex.
+    assert #Jss ge 2 and #Jss eq #Ns and forall{ Js : Js in Jss | #Js gt 0 };
+    dMs:=function(Js)
+    // the <d,M> of the Z-bases of the J in Js (see zb_dM)
         out:=[];
         for J in Js do
             if not assigned J`ZBasis then
                 _:=ZBasis(J);
             end if;
             d,M:=zb_dM(J);
-            Append(~out,<d,c*M>);
+            Append(~out,<d,M>);
         end for;
         return out;
     end function;
-    M1s:=scaled(J1s,N2);
-    M2s:=scaled(J2s,N1);
-    result:=[ Universe(J2s) | ];
-    for t2 in M2s do
-        for t1 in M1s do
-            d:=LCM(t1[1],t2[1]);
-            H:=hnf(VerticalJoin((d div t1[1])*t1[2],(d div t2[1])*t2[2]));
-            Append(~result,ideal_from_hnf(S,H,d));
+    lens:=[ #Js : Js in Jss ];
+    ord:=[ 1..#Jss ];
+    ParallelSort(~lens,~ord);
+    Ls:=dMs(Jss[ord[1]]); // the L, as <d,H>: the lattice of L is spanned by the rows of (1/d)*H
+    m:=Ns[ord[1]];
+    for i in ord[2..#ord] do
+        n:=Ns[i];
+        new:=[];
+        for t2 in dMs(Jss[i]) do
+            for t1 in Ls do
+                d:=LCM(t1[1],t2[1]);
+                Append(~new,<d,hnf(VerticalJoin((n*(d div t1[1]))*t1[2],(m*(d div t2[1]))*t2[2]))>);
+            end for;
         end for;
+        Ls:=new;
+        m*:=n;
     end for;
-    return result;
+    return [ Universe(Jss[1]) | ideal_from_hnf(S,t[2],t[1]) : t in Ls ];
 end function;
 
-/// Given a fractional $O$-ideal $I$ and a positive integer $N$, returns all the fractional $O$-ideals $J$ satisfying $J \subseteq I$ and $[I:J]=N$. Write $N=N_1N_2$, where $N_2$ is the product of the prime powers $p^e$ exactly dividing $N$ such that the primes of $O$ above $p$ are invertible, that is, the largest divisor of $N$ coprime to the conductor of $O$. The ideals of index $N_2$ in $I$ are the products of $I$ and of the powers of these primes, which is very fast. The ideals of index $N_1$ in $I$ are computed with a slower algorithm, which enumerates the intermediate ideals between $N_1I$ and $I$. The ideals $J$ are the intersections $J_1 \cap J_2$ of the ideals $J_1$ of index $N_1$ and $J_2$ of index $N_2$. So the intrinsic is very fast if $N$ is coprime to the conductor of $O$, and otherwise the slower algorithm is used only for $N_1$. The maximal order is not computed. One can force the slower algorithm for the whole $N$ by setting the parameter `Method:="Slow"`.
+/// Given a fractional $O$-ideal $I$ and a positive integer $N$, returns all the fractional $O$-ideals $J$ satisfying $J \subseteq I$ and $[I:J]=N$. Write $N=N_1N_2$, where $N_2$ is the product of the prime powers $p^e$ exactly dividing $N$ such that the primes of $O$ above $p$ are invertible, that is, the largest divisor of $N$ coprime to the conductor of $O$. The ideals of index $N_2$ in $I$ are the products of $I$ and of the powers of these primes, which is very fast. For each prime power $p^e$ exactly dividing $N_1$, the ideals of index $p^e$ in $I$ are computed with a slower algorithm, which enumerates the intermediate ideals between $p^eI$ and $I$. The ideals $J$ are the intersections of one ideal of index $N_2$ and one ideal of index $p^e$ for each $p^e$ exactly dividing $N_1$. So the intrinsic is very fast if $N$ is coprime to the conductor of $O$, and otherwise the slower algorithm is used only for the prime powers exactly dividing $N_1$, one at a time. The maximal order is not computed. One can force the slower algorithm for the whole $N$, on the intermediate ideals between $NI$ and $I$, by setting the parameter `Method:="Slow"`.
 intrinsic IdealsOfIndex(I::AlgEtQIdl, N::RngIntElt : Method := "Default") -> SeqEnum[AlgEtQIdl]
-{Given a fractional O-ideal I and a positive integer N, returns all the fractional O-ideals J satisfying J subseteq I and [I:J]=N. Write N=N1*N2, where N2 is the product of the prime powers p^e exactly dividing N such that the primes of O above p are invertible, that is, the largest divisor of N coprime to the conductor of O. The ideals of index N2 in I are the products of I and of the powers of these primes, which is very fast. The ideals of index N1 in I are computed with a slower algorithm, which enumerates the intermediate ideals between N1*I and I. The ideals J are the intersections J1 meet J2 of the ideals J1 of index N1 and J2 of index N2. So the intrinsic is very fast if N is coprime to the conductor of O, and otherwise the slower algorithm is used only for N1. The maximal order is not computed. One can force the slower algorithm for the whole N by setting the parameter Method:="Slow".}
+{Given a fractional O-ideal I and a positive integer N, returns all the fractional O-ideals J satisfying J subseteq I and [I:J]=N. Write N=N1*N2, where N2 is the product of the prime powers p^e exactly dividing N such that the primes of O above p are invertible, that is, the largest divisor of N coprime to the conductor of O. The ideals of index N2 in I are the products of I and of the powers of these primes, which is very fast. For each prime power p^e exactly dividing N1, the ideals of index p^e in I are computed with a slower algorithm, which enumerates the intermediate ideals between p^e*I and I. The ideals J are the intersections of one ideal of index N2 and one ideal of index p^e for each p^e exactly dividing N1. So the intrinsic is very fast if N is coprime to the conductor of O, and otherwise the slower algorithm is used only for the prime powers exactly dividing N1, one at a time. The maximal order is not computed. One can force the slower algorithm for the whole N, on the intermediate ideals between N*I and I, by setting the parameter Method:="Slow".}
     require Method in {"Default","Slow"} : "The method is not recognized. It should be either Default or Slow";
     require N gt 0 : "N must be a strictly positive integer";
     if N eq 1 then
@@ -196,15 +212,19 @@ intrinsic IdealsOfIndex(I::AlgEtQIdl, N::RngIntElt : Method := "Default") -> Seq
         // integral ideals Q = P_1^a_1*...*P_k^a_k of S of index N, each one once. The primes come
         // from the F_p-algebras S/pS (see PrimesAboveRationalPrime): the maximal order is not
         // computed.
-        // In general, N = N1*N2, where N2 is the product of the p^e exactly dividing N such that
-        // the primes of S above p are invertible (the largest divisor of N coprime to the
-        // conductor of S). The ideals J of index N correspond one-to-one to the pairs (J1,J2) of
-        // ideals of index N1 and N2 in I, by J1 = J + N1*I, J2 = J + N2*I and J = J1 meet J2: in
-        // the S-module I/J of order N, (J + N1*I)/J = N1*(I/J) is the part of order N2, and
-        // (J + N2*I)/J the part of order N1, whose intersection is 0; conversely, J1 + J2
-        // contains N1*I + N2*I = I, so I/(J1 meet J2) = I/J1 x I/J2 has order N. The J2 are the
-        // products I*Q above, and only the J1 come from the slow method below: the intermediate
-        // ideals of I/N1*I, a much smaller module than I/N*I.
+        // In general, let N = N_1*...*N_k with pairwise coprime N_i gt 1. The ideals J of index N
+        // correspond one-to-one to the tuples (J_1,...,J_k) of ideals of index N_i in I, by J_i =
+        // J + N_i*I and J = J_1 meet ... meet J_k: the S-module I/J of order N is the direct sum
+        // of its parts of order N_i, and (J + N_i*I)/J = N_i*(I/J) is the sum of the parts other
+        // than the i-th, so [I:J_i] = N_i; conversely, J_i + (the meet of the J_j with j ne i)
+        // contains N_i*I + (N/N_i)*I = I, so I/(J_1 meet ... meet J_k) = I/J_1 x ... x I/J_k has
+        // order N (see meets_coprime_indices). The N_i used here are N2, the product of the p^e
+        // exactly dividing N such that the primes of S above p are invertible (the largest divisor
+        // of N coprime to the conductor of S), whose ideals are the products I*Q above, and the
+        // other p^e exactly dividing N, whose ideals come from the slow method below, on I/p^e*I,
+        // one p at a time. On I/N*I, the slow method would visit the intermediate ideals of every
+        // index dividing N, that is, the meets of all the tuples of intermediate ideals of index
+        // dividing the p^e: the product of their numbers instead of the sum.
         // The primes above every p | N are computed, also when N2 turns out to be 1. In a fresh
         // order this draws random numbers, and the order of the output of the slow method depends
         // on the random state (e.g. N = 6 in the equation order of (x^8+16)*(x^8+81) after
@@ -214,13 +234,18 @@ intrinsic IdealsOfIndex(I::AlgEtQIdl, N::RngIntElt : Method := "Default") -> Seq
         fast:=[]; // the <e,pp> for the p^e exactly dividing N, such that the primes pp of S above
                   // p are invertible
         N2:=1;
+        slow:=[]; // the other p^e exactly dividing N
         for pe in fac do
             pp:=PrimesAboveRationalPrime(S,pe[1]);
             if forall{ P : P in pp | IsInvertible(P) } then
                 Append(~fast,<pe[2],pp>);
                 N2*:=pe[1]^pe[2];
+            else
+                Append(~slow,pe[1]^pe[2]);
             end if;
         end for;
+        Jss:=[]; // the sequences of the ideals of index Ns[i] in I
+        Ns:=[];
         if N2 gt 1 then
             // the integral ideals of S of index N2, the products of those of index p^e for the p^e
             // in fast (the primes above different p are distinct)
@@ -229,26 +254,37 @@ intrinsic IdealsOfIndex(I::AlgEtQIdl, N::RngIntElt : Method := "Default") -> Seq
                 Qps:=ideals_of_index_prime_power(S,t[2],t[1]);
                 Qs:=[ Q*Qp : Qp in Qps, Q in Qs ];
             end for;
-            result:=[ Universe([ I ]) | I*Q : Q in Qs ];
-            N1:=N div N2;
-            // no J1 is needed if there is no J2, e.g. if an inert p divides N exactly once
-            if N1 gt 1 and #result gt 0 then
-                vprintf IdealsOfIndex,2 : "Slow version for the index %o\n",N1;
-                J1s:=_IntermediateIdealsOfIndex(I,N1*I,N1);
-                result:=meets_coprime_indices(S,J1s,N1,result,N2);
-            end if;
-            assert2 forall{ J : J in result | J subset I and Index(I,J) eq N };
-            return result;
+            Append(~Jss,[ Universe([ I ]) | I*Q : Q in Qs ]);
+            Append(~Ns,N2);
         end if;
+        for q in slow do
+            // if there is no ideal of index Ns[i] (e.g. if an inert p divides N exactly once),
+            // there is none of index N: the remaining slow calls are skipped
+            if #Jss gt 0 and #Jss[#Jss] eq 0 then
+                break;
+            end if;
+            vprintf IdealsOfIndex,2 : "Slow version for the index %o\n",q;
+            Append(~Jss,[ J : J in _IntermediateIdealsOfIndex(I,q*I,q) ]); // convert to SeqEnum
+            Append(~Ns,q);
+        end for;
+        if #Jss[#Jss] eq 0 then
+            result:=[ Universe([ I ]) | ];
+        elif #Jss eq 1 then
+            result:=Jss[1];
+        else
+            result:=meets_coprime_indices(S,Jss,Ns);
+        end if;
+        assert2 forall{ J : J in result | J subset I and Index(I,J) eq N };
+        return result;
     end if;
     vprintf IdealsOfIndex,2 : "Slow version\n";
     result:=[ K : K in _IntermediateIdealsOfIndex(I,N*I,N)]; // convert to SeqEnum
     return result;
 end intrinsic;
 
-/// Given an order $O$ and a positive integer $N$, returns all the $O$-ideals $J$ with index $[O:J]=N$. Write $N=N_1N_2$, where $N_2$ is the product of the prime powers $p^e$ exactly dividing $N$ such that the primes of $O$ above $p$ are invertible, that is, the largest divisor of $N$ coprime to the conductor of $O$. The ideals of index $N_2$ are the products of powers of these primes, which is very fast. The ideals of index $N_1$ are computed with a slower algorithm, which enumerates the intermediate ideals between $N_1O$ and $O$. The ideals $J$ are the intersections $J_1 \cap J_2$ of the ideals $J_1$ of index $N_1$ and $J_2$ of index $N_2$. So the intrinsic is very fast if $N$ is coprime to the conductor of $O$, and otherwise the slower algorithm is used only for $N_1$. The maximal order is not computed. One can force the slower algorithm for the whole $N$ by setting the parameter `Method:="Slow"`.
+/// Given an order $O$ and a positive integer $N$, returns all the $O$-ideals $J$ with index $[O:J]=N$. Write $N=N_1N_2$, where $N_2$ is the product of the prime powers $p^e$ exactly dividing $N$ such that the primes of $O$ above $p$ are invertible, that is, the largest divisor of $N$ coprime to the conductor of $O$. The ideals of index $N_2$ are the products of powers of these primes, which is very fast. For each prime power $p^e$ exactly dividing $N_1$, the ideals of index $p^e$ are computed with a slower algorithm, which enumerates the intermediate ideals between $p^eO$ and $O$. The ideals $J$ are the intersections of one ideal of index $N_2$ and one ideal of index $p^e$ for each $p^e$ exactly dividing $N_1$. So the intrinsic is very fast if $N$ is coprime to the conductor of $O$, and otherwise the slower algorithm is used only for the prime powers exactly dividing $N_1$, one at a time. The maximal order is not computed. One can force the slower algorithm for the whole $N$, on the intermediate ideals between $NO$ and $O$, by setting the parameter `Method:="Slow"`.
 intrinsic IdealsOfIndex(O::AlgEtQOrd, N::RngIntElt : Method := "Default") -> SeqEnum[AlgEtQIdl]
-{Given an order O and a positive integer N, returns all the O-ideals J with index [O:J]=N. Write N=N1*N2, where N2 is the product of the prime powers p^e exactly dividing N such that the primes of O above p are invertible, that is, the largest divisor of N coprime to the conductor of O. The ideals of index N2 are the products of powers of these primes, which is very fast. The ideals of index N1 are computed with a slower algorithm, which enumerates the intermediate ideals between N1*O and O. The ideals J are the intersections J1 meet J2 of the ideals J1 of index N1 and J2 of index N2. So the intrinsic is very fast if N is coprime to the conductor of O, and otherwise the slower algorithm is used only for N1. The maximal order is not computed. One can force the slower algorithm for the whole N by setting the parameter Method:="Slow".}
+{Given an order O and a positive integer N, returns all the O-ideals J with index [O:J]=N. Write N=N1*N2, where N2 is the product of the prime powers p^e exactly dividing N such that the primes of O above p are invertible, that is, the largest divisor of N coprime to the conductor of O. The ideals of index N2 are the products of powers of these primes, which is very fast. For each prime power p^e exactly dividing N1, the ideals of index p^e are computed with a slower algorithm, which enumerates the intermediate ideals between p^e*O and O. The ideals J are the intersections of one ideal of index N2 and one ideal of index p^e for each p^e exactly dividing N1. So the intrinsic is very fast if N is coprime to the conductor of O, and otherwise the slower algorithm is used only for the prime powers exactly dividing N1, one at a time. The maximal order is not computed. One can force the slower algorithm for the whole N, on the intermediate ideals between N*O and O, by setting the parameter Method:="Slow".}
     return IdealsOfIndex(OneIdeal(O),N : Method:=Method);
 end intrinsic;
 
@@ -313,12 +349,14 @@ end intrinsic;
         printf ".";
     end for;
     // a fresh algebra: N coprime to [O:E], with several prime factors and several primes above
-    // them, and N = 14, 21 with the parts 2 and 3 at singular primes; the maximal order is not
-    // computed
+    // them, N = 14, 21 with the parts 2 and 3 at singular primes, N = 6, 12 with two singular
+    // prime factors, N = 102 = 2*3*17 with two singular prime factors and a part at invertible
+    // primes, and N = 3750 = 2*3*5^4 with three singular prime factors (the primes above 5 have
+    // index 5^4); the maximal order is not computed
     f:=(x^8+16)*(x^8+81);
     A:=EtaleAlgebra(f); E:=EquationOrder(A);
     P:=[ P : P in PrimesAboveRationalPrime(E,2) | not IsInvertible(P) ][1];
-    Ns:=[7,17,49,77,289,14,21];
+    Ns:=[7,17,49,77,289,14,21,6,12,102,3750];
     ids:=[ IdealsOfIndex(OneIdeal(E),N) : N in Ns ] cat [ IdealsOfIndex(P,N) : N in Ns ];
     assert not assigned A`MaximalOrder;
     for N in Ns do

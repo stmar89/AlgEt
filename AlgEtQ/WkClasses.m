@@ -19,9 +19,9 @@ declare attributes AlgEtQOrd:   WKICM,
                                 WKICM_bar;
 import "LowCohenMacaulayType.m" : wkicm_bar_CM_type2;
 import "OverOrders.m" : store_overorders;
-import "Ord.m" : all_but_one, order_from_sum, representation_matrix, crQZ;
+import "Ord.m" : all_but_one, order_from_sum, representation_matrix, crQZ, sum_of_lattices_hnf;
 import "Quotients.m" : quotient_vs_data;
-import "Idl.m" : CreateAlgEtQIdl;
+import "Idl.m" : CreateAlgEtQIdl, ideal_from_hnf;
 
 
 ///# Weak equivalence class monoid
@@ -303,7 +303,7 @@ no_weakly_equivalent_pairs:=function(wk, N)
 end function;
 
 local_orders:=function(S, pp)
-// Given an order S and its singular primes pp, returns the orders S+P^k*O, for P in pp, where O is
+// Given an order S and singular primes pp of S, returns the orders S+P^k*O, for P in pp, where O is
 // the maximal order and k = v_p([O:S]), with p the rational prime below P; and the rational primes.
 // S+P^k*O is locally equal to S at P and to O at every other prime, so its weak equivalence classes
 // are the P-local ones of S, and it has a unique singular prime, the extension of P.
@@ -324,19 +324,28 @@ local_orders:=function(S, pp)
         p:=MinimalInteger(P); // P meet Z = pZ
         Append(~ps,p);
         k:=Valuation(Index(O,S),p);
-        // S+P^kO is closed under multiplication
-        Append(~SPs,order_from_sum([* S,O!!P^k *]));
+        // S+P^kO is closed under multiplication. P^kO is computed as O!!(P^k), with products of
+        // S-ideals: (O!!P)^k, which O!!P^k means, finds two generators of the invertible O-ideal
+        // O!!P (TwoGeneratingSet) and was 2-4 times slower on the singular primes of the orders of
+        // WKICM_4.16 (2026-11-30). The powers of P are also stored in P, and patch_local_parts
+        // computes P^k' again, for another k'.
+        Append(~SPs,order_from_sum([* S,O!!(P^k) *]));
     end for;
     return SPs,ps;
 end function;
 
 patch_local_parts:=function(S, pp, ps, wk_pp, flag)
-// Given an order S with singular primes pp (at least 2), the rational primes ps below them, and for
-// each P = pp[i] a sequence wk_pp[i] of fractional S-ideals representing the P-local weak
-// equivalence classes (see local_orders), returns the fractional S-ideals J with J = I_P locally at
-// every P, for every choice of the I_P in the wk_pp[i]: they represent the weak equivalence classes
-// of S which are, at each P, one of the given local classes. flag is the name of the verbose flag
-// of the caller ("WKICM" or "WKICM_bar").
+// Given an order S, singular primes pp of S, the rational primes ps below them, and for each
+// P = pp[i] a sequence wk_pp[i] of fractional ideals of the local order S+P^kO representing P-local
+// weak equivalence classes (see local_orders), returns the fractional S-ideals J with J = I_P
+// locally at every P and J = S at the other primes, for every choice of the I_P in the wk_pp[i]:
+// they represent the weak equivalence classes of S which are, at each P, one of the given local
+// classes, and trivial at the other primes. Either pp are all the singular primes (WKICM), or S is
+// Gorenstein at the other ones (WKICM_bar). flag is the name of the verbose flag of the caller
+// ("WKICM" or "WKICM_bar").
+// Returns also, for each output ideal, the sequence [i_1,...,i_n] of the positions of its local
+// parts I_P = wk_pp[k][i_k] (the output follows the order of CartesianProduct: the last index
+// changes fastest).
     verb:=GetVerbose(flag);
     // We make all the local parts integral, and Pk[i] = pp[i]^k_i is contained in each of them
     // locally at pp[i].
@@ -348,9 +357,21 @@ patch_local_parts:=function(S, pp, ps, wk_pp, flag)
         wk_exps:=[];
         wk_idls:=[];
         for i in [1..#wk] do
+            // I is an ideal of SP:=S+P^kO, P=pp[ip], which is equal to S at P. We replace it by an
+            // integral S-ideal equal to x*I at P, for some x: the weak class at P does not change.
+            // First x*I c SP, with x=1 if I is integral, otherwise with the small representative
+            // of I over SP. Then x*I meet S, which is equal to x*I at P, since SP and S are. The
+            // small representative over SP is computed once for each local class, and stored in
+            // it: the local classes are the ones of SP (WKICM or WKICM_bar of SP), shared by all
+            // the orders S with the same localization at P. Over S, it was computed for each S:
+            // about 40% of WKICM_4.16 (2026-11-30).
             I:=wk[i];
             if not IsIntegral(I) then
-                I:=SmallRepresentative(I); // I c S with small norm
+                I:=SmallRepresentative(I); // I c SP with small norm
+            end if;
+            I:=S!!I;
+            if not IsIntegral(I) then
+                I:=I meet OneIdeal(S);
             end if;
             k:=Valuation(Index(S,I),ps[ip]);
             Append(~wk_exps,k);
@@ -391,20 +412,27 @@ patch_local_parts:=function(S, pp, ps, wk_pp, flag)
 
     t0:=Cputime();
     tot:=&*[#x : x in wk_pp_idls]; perc_old:=0; iI:=0;
-    wk_pp_idls:=CartesianProduct(wk_pp_idls);
     if verb ge 2 then printf "We start patching together the local parts\n"; end if;
     wk:=[];
-    for I_Ps in wk_pp_idls do
+    positions:=[];
+    for pos in CartesianProduct([ [1..#x] : x in wk_pp_idls ]) do
         if verb ge 3 then
             iI +:=100; perc:=Truncate(iI/tot);
             if perc gt perc_old then perc_old:=perc; printf "\t%o%% in %o secs\n",perc,Cputime(t0); end if;
         end if;
-        J:=&+[ I_Ps[ip] : ip in [1..n] ];
+        I_Ps:=[ wk_pp_idls[ip][pos[ip]] : ip in [1..n] ];
+        // the HNF of the sum of the lattices, as &+ computes it when the summands have more than
+        // dim generators in total, as here with at least 2 primes: with a single prime (WKICM_bar)
+        // &+ would keep the generators of the summand, and the LLL reduction below would then start
+        // from them, and not from the HNF
+        H,d:=sum_of_lattices_hnf(I_Ps);
+        J:=ideal_from_hnf(S,H,d);
         // J satisfies: J = I_Ps[ip] locally at pp[ip] for every ip.
         assert2 forall{ ip : ip in [1..n] |
                                         (J+I_Ps[ip]) eq I_Ps[ip]+pp[ip]*(J+I_Ps[ip]) and
                                         (J+I_Ps[ip]) eq J+pp[ip]*(J+I_Ps[ip])};
         Append(~wk,J);
+        Append(~positions,[ pos[ip] : ip in [1..n] ]);
     end for;
     if verb ge 2 then printf "\t...Done in %o secs.\n",Cputime(t0); end if;
 
@@ -420,7 +448,7 @@ patch_local_parts:=function(S, pp, ps, wk_pp, flag)
     assert2 forall{ J : J in wk | Order(J) eq S };
     // that the classes are pairwise distinct is checked by the callers (WKICM_bar, WKICM)
     if verb ge 2 then printf "\t...Done in %o secs\n",Cputime(t0); end if;
-    return wk;
+    return wk,positions;
 end function;
 
 /// Given an order $S$, returns representatives $I$ of all weak equivalence classes of fractional $S$-ideals satisfying $(I:I)=S$.
@@ -445,8 +473,14 @@ intrinsic WKICM_bar(S::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
             vprintf WkClasses,2:"Order of CohenMacaulayType = %o\n",CohenMacaulayType(S);
             // general case
             seqWk_bar:=[];
-            pp:=SingularPrimes(S);
-            if #pp eq 1 then
+            // A fractional ideal with multiplicator ring S is locally principal at the primes where
+            // S is Gorenstein. So W_bar(S) is the product of the local parts at the non-Gorenstein
+            // primes, which CohenMacaulayType has computed, and the singular primes of S are not
+            // needed (SingularPrimes took a quarter of WKICM_4.16, 2026-11-30). S has a unique
+            // singular prime if and only if it has a unique non-Gorenstein prime P and S=S+P^kO.
+            pp:=NonGorensteinPrimes(S);
+            SPs,ps:=local_orders(S,pp);
+            if #pp eq 1 and SPs[1] eq S then
                 vprint WKICM_bar,2 : "WKICM_bar: type >2, only 1 singular prime";
                 P:=pp[1];
                 T:=MultiplicatorRing(P);
@@ -473,18 +507,18 @@ intrinsic WKICM_bar(S::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
             else
                 vprint WKICM_bar,2 : "WKICM_bar: type >2, more than 1 singular prime";
                 // We have W_bar(S) = \prod_P W_P_bar(S), where:
-                //     - P runs over the singular primes of S,
+                //     - P runs over the non-Gorenstein primes of S (at least one, and S has other
+                //       singular primes if there is only one),
                 //     - W_bar(S) is the monoid of weak equivalence classes with mult ring S, and
                 //     - W_P_bar(S) is monoid of local P-equivalence classes with mult ring equal to
                 //       S at P.
                 // We also have W_P_bar(S) = W_bar(S+P^kO), see local_orders.
-                SPs,ps:=local_orders(S,pp);
                 wk_pp:=[];
                 for iP->SP in SPs do
                     t0:=Cputime();
                     vprintf WKICM_bar,2 : "We start the local computation at the %o-th singular prime.",iP;
                     wk_P_bar:=$$(SP); // recursion
-                    Append(~wk_pp,[ S !! I : I in wk_P_bar ]);
+                    Append(~wk_pp,wk_P_bar); // ideals of SP: see patch_local_parts
                     vprintf WKICM_bar,2 : "...Done in %o secs.\n",Cputime(t0);
                 end for;
                 // We now reconstruct W_bar(S) using the P-local parts W_P_bar(S) = W_bar(S+P^kO)
@@ -557,11 +591,11 @@ intrinsic WKICM(E::AlgEtQOrd)->SeqEnum[AlgEtQIdl]
                 t0:=Cputime();
                 vprintf WKICM,2 : "We start the local computation at the %o-th singular prime.",iP;
                 wk_P:=$$(EP); // recursion
-                Append(~wk_pp,[ E !! I : I in wk_P ]);
+                Append(~wk_pp,wk_P); // ideals of EP: see patch_local_parts
                 vprintf WKICM,2 : "...Done in %o secs.\n",Cputime(t0);
             end for;
             // We now reconstruct W(E) using the P-local parts W_P(E) = W(E+P^kO)
-            wk:=patch_local_parts(E,pp,ps,wk_pp,"WKICM");
+            wk,positions:=patch_local_parts(E,pp,ps,wk_pp,"WKICM");
             // pairwise distinct classes: all the pairs, at level 3 only (the classes have different
             // multiplicator rings, and the test is quadratic in #wk)
             assert3 forall{ J : J in wk | not exists{ I : I in wk | I ne J and IsWeakEquivalent(I,J) } };
@@ -589,8 +623,32 @@ intrinsic WKICM(E::AlgEtQOrd)->SeqEnum[AlgEtQIdl]
                 oo_E:={@ @};
             end if;
             wk_bar:=AssociativeArray();
-            for I in wk do
-                S:=MultiplicatorRing(I); // calls IsKnownOrder
+            // The multiplicator ring of a class J in wk depends only on the multiplicator rings of
+            // its local parts: J is locally equal at each P in pp to its local part, an ideal
+            // whose multiplicator ring R_P contains E+P^kO, and E is maximal at the primes not in
+            // pp; so (J:J) is the intersection of the R_P. We compute it (ColonIdeal(J,J) and the
+            // lookup among the known orders) only for the first J with given R_P's, and assign it
+            // to the others: for every J it took about a third of WKICM_4.14 (2026-11-30).
+            // mr_pos[ip][i] is the position of the multiplicator ring of wk_pp[ip][i] among the
+            // distinct ones of wk_pp[ip] (the classes of WKICM(EP) carry it: WKICM_bar and WKICM
+            // set it), and positions[j] gives the local parts of wk[j] (see patch_local_parts).
+            mr_pos:=[];
+            for wk_P in wk_pp do
+                mr_P:={@ MultiplicatorRing(I) : I in wk_P @};
+                Append(~mr_pos,[ Index(mr_P,MultiplicatorRing(I)) : I in wk_P ]);
+            end for;
+            mr_of_key:=AssociativeArray();
+            for j->I in wk do
+                key:=[ mr_pos[ip][positions[j][ip]] : ip in [1..#pp] ];
+                is_def,S:=IsDefined(mr_of_key,key);
+                if is_def then
+                    J:=I; // the same object: attributes cannot be assigned to the loop variable
+                    J`MultiplicatorRing:=S;
+                    assert2 MultiplicatorRing(Ideal(E,ZBasis(J))) eq S; // on a fresh copy
+                else
+                    S:=MultiplicatorRing(I); // calls IsKnownOrder
+                    mr_of_key[key]:=S;
+                end if;
                 if not oo_known then
                     Include(~oo_E,S);
                 end if;
@@ -683,6 +741,33 @@ end intrinsic;
         E2:=EquationOrder(K2);
         assert #WKICM(E2) eq #wk;
         assert [ #S`WKICM_bar : S in OverOrders(E2) ] eq [ #S`WKICM_bar : S in oo ];
+    end for;
+
+    // WKICM_bar of an order with Cohen-Macaulay type >= 3 and at least 2 singular primes glues
+    // local classes (see patch_local_parts): we compare it with the classes of WKICM with the same
+    // multiplicator ring, computed in another copy of the algebra (WKICM assigns WKICM_bar): the
+    // same number of classes, and the same classes up to weak equivalence. The orders are the
+    // overorders of Z+6*O in Q(zeta_5), where 2 and 3 are inert.
+    f:=x^4+x^3+x^2+x+1;
+    A1:=EtaleAlgebra(f);
+    R1:=Order([ One(A1) ] cat [ 6*z : z in ZBasis(MaximalOrder(A1)) ]);
+    oo1:=[ T : T in OverOrders(R1) | CohenMacaulayType(T) ge 3 and #SingularPrimes(T) ge 2 ];
+    assert #oo1 eq 3;
+    wk_bar:=[ WKICM_bar(T) : T in oo1 ];
+    A2:=EtaleAlgebra(f);
+    R2:=Order([ One(A2) ] cat [ 6*z : z in ZBasis(MaximalOrder(A2)) ]);
+    wk2:=WKICM(R2);
+    assert #wk2 eq 42;
+    B2:=AbsoluteBasis(A2);
+    to_A2:=func< seq | [ &+[ c[k]*B2[k] : k in [1..#c] ] : c in AbsoluteCoordinates(seq) ] >;
+    for j->T1 in oo1 do
+        T2:=Order(to_A2(ZBasis(T1)) : Check:=0);
+        wk2_T:=[ T2!!I : I in wk2 | MultiplicatorRing(I) eq T2 ];
+        assert #wk2_T eq #wk_bar[j];
+        for I in wk_bar[j] do
+            I2:=Ideal(T2,to_A2(ZBasis(I)));
+            assert #[ J : J in wk2_T | IsWeakEquivalent(I2,J) ] eq 1;
+        end for;
     end for;
 
     SetAssertions(1);

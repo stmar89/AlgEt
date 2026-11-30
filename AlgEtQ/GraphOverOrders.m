@@ -87,19 +87,19 @@ intrinsic GraphOverOrders(R::AlgEtQOrd) -> GrphDir
                 p:=MinimalInteger(P); // the rational prime below P
                 gP:=Generators(P);
                 min_P:=[];
-                for S in oo_P do
-                    // The maximal order, which is in L_k when R has one singular prime, has no
-                    // minimal overorders. When it is known to be maximal (after OverOrders, which
-                    // stores it as the maximal order of the algebra, WKICM or LoadWKICM), its
-                    // primes above p would come from the components (PrimesAboveRationalPrime: the
-                    // orders of the components and the factorization of p in them), only for
-                    // MinimalOverOrdersAtPrime to return the empty set at each of them. Nothing is
-                    // stored in S`MinimalOverOrders: MinimalOverOrdersAtPrime, its only reader,
-                    // returns the empty set at once for a maximal order.
-                    if assigned S`IsMaximal and S`IsMaximal then
-                        Append(~min_P,[]);
-                        continue;
-                    end if;
+                // The last entry of L_k is its top: the P-overorder of R which is equal to the
+                // maximal order locally at P (and to R at the other singular primes). It contains
+                // every order of L_k, so it has the largest index over R, and sort_overorders puts
+                // it last (see local_overorders_fmt). When R has one singular prime, it is the
+                // maximal order. Being maximal at the primes above P, it has no minimal overorders
+                // in L_k, so it is skipped: this saves its primes above p (from S/pS, or from the
+                // components when it is known to be maximal) and the tests of
+                // MinimalOverOrdersAtPrime at them (IsMaximalAtPrime: IsInvertible), only to get
+                // the empty set. Nothing is stored in its attribute MinimalOverOrders: its only
+                // reader, MinimalOverOrdersAtPrime, computes the empty set at a prime above P when
+                // asked, and its callers in the package (MinimalOverOrders, OverOrdersAtPrime of
+                // the top) ask only at the singular primes of the top, which are not above P.
+                for S in oo_P[1..#oo_P-1] do
                     // The primes of S above P are the primes of S above p which contain P (a prime
                     // Q of S contains P if and only if Q meet R = P): no maximal order is needed.
                     // They come from the F_p-algebra S/pS (PrimesAboveRationalPrime), and are
@@ -117,6 +117,13 @@ intrinsic GraphOverOrders(R::AlgEtQOrd) -> GrphDir
                     end for;
                     Append(~min_P,min_S);
                 end for;
+                // The top has no minimal overorders at the primes above P. CheckIsKnownOrder:=false
+                // stores nothing, so that the stored minimal overorders do not depend on the
+                // assertion level.
+                top:=oo_P[#oo_P];
+                assert2 forall{ Q : Q in PrimesAboveRationalPrime(top,p) | not all_in(gP,Q) or
+                                #MinimalOverOrdersAtPrime(top,Q : CheckIsKnownOrder:=false) eq 0 };
+                Append(~min_P,[]);
                 // tests
                 assert2 forall{ i : i in [1..#oo_P] | forall{ j : j in min_P[i] |
                                 oo_P[i] subset oo_P[j] } }; // inclusions

@@ -12,7 +12,7 @@
 freeze;
 
 import "OverOrders.m" : store_overorders;
-import "Ord.m" : zb_from_seq;
+import "Ord.m" : zb_from_seq, order_from_closed_span;
 
 RemoveBlanks:=function(str)
 // given a string str removes the blank spaces
@@ -89,7 +89,11 @@ intrinsic LoadWKICM(str::MonStgElt) -> AlgEtQOrd
     A:=EtaleAlgebra([NumberField(f : DoLinearExtension) : f in ff ]);
     wk:=data[2];
 
-    ooR:=[ Order([ A ! s : s in wk[j][1]]) : j in [1..#wk] ];
+    // The first ideal saved for each overorder S is OneIdeal(S) (PrintWKICM has always saved it
+    // so): its Z-basis is a Z-basis of S, so the order is created without the closure computed by
+    // Order(gens), as the same order (see order_from_closed_span). The closure is verified below,
+    // at every assertion level, where the first ideal is required to be the order.
+    ooR:=[ order_from_closed_span([ A ! s : s in wk[j][1]]) : j in [1..#wk] ];
     require #{@ S : S in ooR @} eq #ooR : "the string contains repeated overorders";
     indices:=[ Index(S,ooR[1]) : S in ooR ];
     require forall{ i : i in indices | Denominator(i) eq 1 } : "the first order must be contained in the others";
@@ -122,7 +126,12 @@ intrinsic LoadWKICM(str::MonStgElt) -> AlgEtQOrd
         for iI->I in dataS do
             zbI:=[A!s : s in I];
             IS:=Ideal(S,zbI);
-            // the first ideal of each overorder is the order itself (the invertible class)
+            // The first ideal of each overorder is the order itself (the invertible class). For iI
+            // eq 1, zbI spans the lattice L from which S was created, as the lattice spanned by 1
+            // and L, assumed to be closed under multiplication (see above). For a Z-basis of an
+            // order, S = L and IS = S*L = L*L contains L: Index computes the Z-basis of IS here,
+            // from the products of zbI with ZBasis(S) (before it is set below), so this verifies
+            // that L*L = L.
             require iI ne 1 or Index(IS) eq Index(S) : "the first ideal of each overorder must be the order";
             IS`MultiplicatorRing:=S;
             IS`ZBasis:=zb_from_seq(A,zbI);
@@ -180,6 +189,37 @@ end intrinsic;
     E1:=LoadWKICM(PrintWKICM(E));
     assert #WKICM(E) eq #WKICM(E1);
     assert #FindOverOrders(E) eq #FindOverOrders(E1);
+    printf ".";
+
+    // LoadWKICM creates the overorders from their saved Z-bases without the closure computed by
+    // Order (see order_from_closed_span): the same orders as Order, with the same Z-bases and
+    // generators. At assertion level 1, a saved Z-basis of an overorder which spans a lattice not
+    // closed under multiplication gives an error.
+    A:=EtaleAlgebra(x^3-2);
+    a:=PrimitiveElement(A);
+    R:=Order([2*a]);
+    str:=PrintWKICM(R);
+    R1:=LoadWKICM(str);
+    A1:=Algebra(R1);
+    data:=eval(str);
+    for wkS in data[2] do
+        S:=Order([ A1!s : s in wkS[1] ] : CheckIsKnownOrder:=false); // a new copy
+        T:=A1`KnownOrders[Index(A1`KnownOrders,S)]; // the one created by LoadWKICM
+        assert not IsIdentical(S,T) and myHash(S) eq myHash(T);
+        assert ZBasis(S) eq ZBasis(T) and Generators(S) eq Generators(T);
+    end for;
+    T:=Order([One(A),2*a,2*a^2]);
+    assert T in FindOverOrders(R) and T ne R;
+    _,s0:=PrintSeqAlgEtQElt(ZBasis(OneIdeal(T)));
+    // a lattice which contains R and is not closed under multiplication
+    _,s1:=PrintSeqAlgEtQElt([One(A),a,4*a^2]);
+    p:=Position(str,s0);
+    assert p gt 0;
+    str1:=Substring(str,1,p-1) cat s1 cat Substring(str,p+#s0,#str-p-#s0+1);
+    SetAssertions(1);
+    failed:=false; try _:=LoadWKICM(str1); catch e failed:="must be the order" in e`Object; end try;
+    SetAssertions(2);
+    assert failed;
     printf ".";
 
     // a string which is not the output of PrintWKICM

@@ -439,6 +439,57 @@ order_from_sum:=function(Xs)
     return create_order(A,[],[],hash,true);
 end function;
 
+closure_step_hnf:=function(A,H,d)
+// A step of the closure loop of Order. Given H and d as in lattice_hnf for a lattice L in A (H is
+// in HNF without zero rows, possibly with fewer rows than the dimension of A), returns H and d for
+// the lattice spanned by L and the products b_i*b_j, for i le j, of the elements b_1, ..., b_r of
+// the Z-basis of L given by the rows of (1/d)*H.
+// The coordinates of the products are computed from integer matrices, as in products_hnf (Idl.m),
+// without the products of elements and their coordinates: for the elements c_i = d*b_i, whose
+// coordinates are the rows of H, the j-th row of H*R(c_i) is d^2 times the coordinates of b_j*b_i,
+// where R(c_i) is the representation matrix of c_i (see RepresentationMatrix). We use the c_i and
+// not the b_i: their coordinates are integers, and R(c_i) is integral when the components of A are
+// given by monic integral polynomials, so that no denominator of a rational matrix is computed.
+// Denominator is slow for rational matrices: it took most of the time of the closure computed with
+// the products of elements, and of a version of this function with the R(b_i) when A has many
+// components (2026-11-30).
+// The HNF is computed from the matrix of the coordinates of b_1, ..., b_r followed by the ones of
+// [ b_i*b_j : j in [i..r] ] for i in [1..r] (the same rows, in the same order, as the matrix of
+// these elements), times their denominator (the integer matrix computed has denominator d^2*l, see
+// below, and the two are divided by their gcd): so H and d are the ones of lattice_hnf, and
+// HermiteForm (which draws random numbers depending on the matrix) gets the same input.
+    r:=Nrows(H);
+    cs:=MatrixQtoA(A,H);
+    // the representation matrices of the c_i, times their denominators
+    Zs:=[]; ls:=[];
+    for z in cs do
+        R:=RepresentationMatrix(z);
+        is_int,Z:=CanChangeRing(R,Integers());
+        if is_int then
+            Append(~ls,1);
+        else
+            lz:=Integers()!Denominator(R);
+            Append(~ls,lz);
+            Z:=crQZ(lz*R);
+        end if;
+        Append(~Zs,Z);
+    end for;
+    l:=LCM(ls);
+    // the rows of (d*l)*H, and of H[i..r]*(l*R(c_i)) for i in [1..r], are D = d^2*l times the
+    // coordinates of the b_i, and of the b_j*b_i = b_i*b_j for j in [i..r]
+    D:=d^2*l;
+    entries:=Eltseq((d*l)*H);
+    for i in [1..r] do
+        entries cat:= Eltseq(RowSubmatrix(H,i,r-i+1)*((l div ls[i])*Zs[i]));
+    end for;
+    e:=GCD(D,GCD(entries));
+    if e ne 1 then
+        D:=D div e;
+        entries:=[ x div e : x in entries ];
+    end if;
+    return hnf(Matrix(Integers(),r+(r*(r+1) div 2),Ncols(H),entries)),D;
+end function;
+
 /// Returns the order generated as an algebra over $\mathbb{Z}$ by a given sequence of elements. The parameter `Check` (default $100$) determines how many times the program tries to obtain a multiplicatively closed lattice by adding the product of the given generators. If `Check` is $0$ then this step is skipped: the $\mathbb{Z}$-span of the given elements is assumed to be closed under multiplication, which is not verified, and it is returned as an order. The parameter `CheckIsKnownOrder` determines whether the program checks if the order is already known, i.e. in the attribute `KnownOrders` of the algebra. The default value is true. The stored $\mathbb{Z}$-basis is LLL reduced.
 intrinsic Order( gens::SeqEnum[AlgEtQElt] : Check:=100 , CheckIsKnownOrder:=true ) -> AlgEtQOrd
 {Returns the order generated as an algebra over ZZ by a given sequence of elements. The parameter Check (default 100) determines how many times the program tries to obtain a multiplicatively closed lattice by adding the product of the given generators. If Check is 0 then this step is skipped: the ZZ-span of the given elements is assumed to be closed under multiplication, which is not verified, and it is returned as an order. The vararg CheckIsKnownOrder determines whether the program checks if the order is already known, i.e. in the attribute KnownOrders of the algebra. The default value is true. The stored ZBasis is LLL-reduced.}
@@ -464,24 +515,24 @@ intrinsic Order( gens::SeqEnum[AlgEtQElt] : Check:=100 , CheckIsKnownOrder:=true
         if not One(A) in gens then
             gens0:=[One(A)] cat gens0;
         end if;
-        M:=MatrixAtoQ(gens0);
-        d:=Denominator(M);
-        P:=crZQ(hnf(crQZ(d*M)))/d;
-        gens0:=MatrixQtoA(A,P);
+        // The lattice spanned by gens0 is replaced by the lattice spanned by it and the products of
+        // the elements of its Z-basis, until it does not change. The lattices are kept as H and d
+        // (see lattice_hnf), which depend only on the lattice: so they do not change if and only if
+        // the lattice does not change. The elements are not needed: the order is created from its
+        // hash.
+        H,d:=lattice_hnf(gens0);
         fail:=0;
         go:=false;
         repeat
-            P_old:=P;
-            // the algebra is commutative: the products g_i*g_j with i le j suffice
-            gens0 cat:= &cat[ [ gens0[i]*gens0[j] : j in [i..#gens0] ] : i in [1..#gens0] ];
-            M:=MatrixAtoQ(gens0);
-            d:=Denominator(M);
-            M:=crQZ(M*d);
-            P:=crZQ(hnf(M))/d;
-            gens0:=MatrixQtoA(A,P);
+            H_old:=H; d_old:=d;
+            // the algebra is commutative: the products b_i*b_j with i le j suffice
+            H,d:=closure_step_hnf(A,H,d);
             fail +:=1;
-            if P cmpeq P_old then
-                if Rank(P_old) eq dim then
+            if d eq d_old and H cmpeq H_old then
+                // The rank of the lattice is Nrows(H), since H has no zero rows. We compute the
+                // Rank of the rational matrix of its Z-basis all the same, as the closure computed
+                // with the products of elements did.
+                if Rank((1/d)*crZQ(H)) eq dim then
                     go:=true;
                 else
                     error "The algebra over ZZ generated by the given set is not a full ZZ-lattice in the étale algebra.";
@@ -491,8 +542,7 @@ intrinsic Order( gens::SeqEnum[AlgEtQElt] : Check:=100 , CheckIsKnownOrder:=true
         if not go then
             error "The program failed to compute the Z-algebra generated by the given set. Try to increase the parameter Check.";
         end if;
-        e:=Integers()!Denominator(P);
-        hash:=hash_from_hnf(crQZ(e*P),e);
+        hash:=hash_from_hnf(H,d);
         zb:=[]; // the LLL-reduced Z-basis is computed from the hash in create_order
     elif #gens gt dim then
     // We assume that gens generates over Z a multiplicatively closed lattice: we only need its
@@ -1339,6 +1389,54 @@ end intrinsic;
             ReplaceZBasis(S,[ zb[1] ] cat [ zb[i]+(i+1)*zb[1] : i in [2..#zb] ] : Force:=true);
             assert [ Eltseq(r) : r in Rows(RepresentationMatrix(a,S)) ] eq AbsoluteCoordinates([ a*z : z in ZBasis(S) ],S);
         end for;
+    end for;
+    printf ".";
+    // Order with Check > 0, whose closure is computed from integer matrices (see
+    // closure_step_hnf), gives the order spanned by the closure computed with the products of
+    // elements: for one or several components, components given by polynomials that are not monic
+    // or not integral (then the representation matrices are not integral), generators with
+    // denominators; and the errors for generators which are not integral, which do not span a
+    // lattice of full rank, or which need more steps than Check.
+    closure_zbasis:=function(gens)
+    // the HNF Z-basis of the ring spanned by 1, gens and their products, which is assumed to be a
+    // lattice of full rank
+        A:=Universe(gens);
+        B:=AbsoluteBasis(A);
+        L:=[ One(A) ] cat gens;
+        repeat
+            L_old:=L;
+            M:=Matrix([ AbsoluteCoordinates(z) : z in L cat [ a*b : a,b in L ] ]);
+            d:=Denominator(M);
+            H:=HermiteForm(ChangeRing(d*M,Integers()));
+            L:=[ (1/d)*DotProduct(ChangeUniverse(Eltseq(H[i]),Rationals()),B) : i in [1..Rank(H)] ];
+        until L eq L_old;
+        assert #L eq #B;
+        return L;
+    end function;
+    _<x>:=PolynomialRing(Integers());
+    _<y>:=PolynomialRing(Rationals());
+    for A in [ EtaleAlgebra((x^2+5)*(x^3-2)*(x-1)), EtaleAlgebra(x^6+3*x^5+99*x^2+2997),
+               EtaleAlgebra(x^4+6*x^2+25), EtaleAlgebra([NumberField(2*y^2+1), NumberField(y^3-y/2+1/3)]),
+               EtaleAlgebra([NumberField(4*y^2+1), NumberField(9*y^4-2), NumberField(y-1/2 : DoLinearExtension)]) ] do
+        O:=MaximalOrder(A);
+        zb:=ZBasis(O);
+        n:=#zb;
+        a:=&+[ i*zb[i] : i in [1..n] ]; // an element of O which generates A
+        gs:=[ [a], [a,zb[n]], [3*a,2*zb[n]-zb[1]], [ 6*z : z in zb ], zb[2..n], [ a^2, 2*a ] ];
+        if IsIntegral(PrimitiveElement(A)) then
+            Append(~gs,[PrimitiveElement(A)]);
+        end if;
+        for gens in gs do
+            S:=Order(gens);
+            assert S eq Order(closure_zbasis(gens) : Check:=0);
+            assert IsIdentical(S,Order(gens : Check:=10)); // the copy in A`KnownOrders
+        end for;
+        assert IsIdentical(Order(zb),O);
+        // the errors: not integral, not a lattice of full rank (the idempotents of the components
+        // span a lattice whose rank is the number of components), more steps than Check
+        failed:=false; try _:=Order([a/2]); catch e failed:="not all integral" in e`Object; end try; assert failed;
+        failed:=false; try _:=Order(OrthogonalIdempotents(A)); catch e failed:="not a full" in e`Object; end try; assert failed;
+        failed:=false; try _:=Order([a] : Check:=1); catch e failed:="increase the parameter Check" in e`Object; end try; assert failed;
     end for;
     printf ".";
     SetAssertions(1);

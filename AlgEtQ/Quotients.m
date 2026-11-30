@@ -215,7 +215,11 @@ intrinsic QuotientVS(I::AlgEtQIdl, J::AlgEtQIdl, P::AlgEtQIdl) -> ModRng, Map
     S := Order(P);
     require Order(I) eq S and Order(J) eq S : "the ideals must be over the same order ";
     require J subset I : "The second argument should be a subset of the first.";
-    require P*I subset J : "I/J is not an R/P vector space";
+    // P*I c J is checked only at assertion level 2: forming P*I costs an ideal product at every
+    // call. Without it an invalid input can give a wrong map silently (see the TESTS block).
+    if GetAssertions() ge 2 then
+        require P*I subset J : "I/J is not an R/P vector space";
+    end if;
     K,k:=ResidueField(P);
     A := Algebra(S);
     d := Ilog(#K,Integers() ! (Index(J)/Index(I))); // d = dim(I/J) over (S/P)
@@ -364,6 +368,13 @@ end intrinsic;
     A:=EtaleAlgebra(x^2+1); O:=MaximalOrder(A); i:=PrimitiveElement(A); R:=Order([3*i]);
     failed:=false; try _:=QuotientVS(O,R,PrimesAbove(3*OneIdeal(O))[1]); catch e failed:=true; end try; assert failed;
     failed:=false; try _:=QuotientVS(OneIdeal(O),6*OneIdeal(O),PrimesAbove(5*OneIdeal(O))[1]); catch e failed:=true; end try; assert failed;
+    // P*I not in J, although [I:J] is a power of #(S/P): S/Q for the other prime Q above 5 in Q(i).
+    // Without the check (at assertion level 1) the map is wrong silently (it is the reduction
+    // modulo P, not zero on Q); at level 2 the require gives the error.
+    Ai:=EtaleAlgebra(x^2+1); Si:=MaximalOrder(Ai);
+    pp:=PrimesAbove(5*OneIdeal(Si));
+    msg:=""; try _:=QuotientVS(OneIdeal(Si),pp[2],pp[1]); catch e msg:=e`Object; end try;
+    assert "not an R/P vector space" in msg;
     printf ".";
 
     // I/I is the zero vector space over the residue field of P, also when the arguments are orders:

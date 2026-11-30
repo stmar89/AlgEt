@@ -101,6 +101,11 @@ intrinsic IsGorensteinAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
     if assigned P`IsInvertible and P`IsInvertible then
         return true;
     end if;
+    // When the non-Gorenstein primes of S are known, S is Gorenstein at P if and only if P is not
+    // one of them (as in CohenMacaulayTypeAtPrime): no trace dual and no P*S^t.
+    if assigned S`NonGorensteinPrimes then
+        return not P in NonGorensteinPrimes(S);
+    end if;
     if assigned S`IsMaximal and S`IsMaximal then // we dont want to trigger the computation of the
                                                  // maximal order
         return true;
@@ -344,6 +349,21 @@ end function;
             assert cm eq CohenMacaulayTypeAtPrime(S,P);
             assert gor eq IsGorensteinAtPrime(S,P);
             assert bass eq IsBassAtPrime(S,P);
+        end for;
+    end for;
+    printf ".";
+    // IsGorensteinAtPrime with the non-Gorenstein primes stored: the same answers as for a copy of
+    // the order which does not know them, at the primes of the copy (fresh, without IsInvertible)
+    E:=EquationOrder(EtaleAlgebra((x^2+5)*(x^2+20)*(x^3-2)));
+    for S in [ E, Order([ 2*z : z in ZBasis(MaximalOrder(Algebra(E))) ]) ] do
+        _:=NonGorensteinPrimes(S);
+        assert assigned S`NonGorensteinPrimes;
+        S2:=Order(ZBasis(S) : Check:=0, CheckIsKnownOrder:=false);
+        for p in [2,3,5] do
+            for P in PrimesAboveRationalPrime(S,p) do
+                P2:=Ideal(S2,ZBasis(P));
+                assert IsGorensteinAtPrime(S,P) eq IsGorensteinAtPrime(S2,P2);
+            end for;
         end for;
     end for;
     printf ".";

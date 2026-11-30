@@ -121,11 +121,20 @@ products_hnf:=function(gens,X : Exact:=false)
     return hnf(M),d;
 end function;
 
+num_gens:=function(I)
+// The number of generators of the ideal I, without creating them: an ideal created from an HNF has
+// no generators stored, they are its working Z-basis, whose elements are created only when they are
+// asked for (see ideal_from_hnf and Generators).
+    return assigned I`Generators select #I`Generators else AbsoluteDimension(Algebra(I));
+end function;
+
 CreateAlgEtQIdl:=function(S,gens : ZSpan:=false)
 // Given S::AlgEtQOrd and some generators, creates the new object.
 // The ZBasis is computed only if there are more generators than the dimension of the algebra, or if
 // ZSpan is true. If ZSpan is true then the elements of gens are assumed to generate the ideal also
 // as a Z-module: the ZBasis is computed from them, without multiplying them by ZBasis(S).
+// When the ZBasis is computed here, the generators are the HNF basis, created only when they are
+// asked for, as in ideal_from_hnf.
     A:=Algebra(S);
     I:=New(AlgEtQIdl);
     I`Algebra:=A;
@@ -151,10 +160,10 @@ CreateAlgEtQIdl:=function(S,gens : ZSpan:=false)
         assert Nrows(H) eq AbsoluteDimension(A);
         I`Hash:=hash_from_hnf(H,d);
         I`ZBasis:=zb_from_dM(A,d,H : hnf:=true);
-        gens:=zb_seq(I);
+    else
+        I`Generators:=gens;
     end if;
-    I`Generators:=gens;
-    if (assigned S`IsMaximal and IsMaximal(S)) or #gens eq 1 then
+    if (assigned S`IsMaximal and IsMaximal(S)) or num_gens(I) eq 1 then
         I`IsInvertible:=true;
         I`MultiplicatorRing:=S;
     end if;
@@ -165,6 +174,16 @@ ideal_from_hnf:=function(S,H,d)
 // The fractional S-ideal whose lattice has HNF H (with d as in lattice_hnf), with its hash and its
 // working Z-basis, the HNF basis, as generators: as CreateAlgEtQIdl(S,gens : ZSpan:=true) for gens
 // spanning that lattice.
+// The generators are not stored: Generators returns the working Z-basis, whose elements are created
+// only then, as for the orders (see Generators in Ord.m). Creating them from (1/d)*H (MatrixQtoA)
+// can cost more than the HNF, and the callers often need only the integer matrix of the Z-basis
+// (sums, products, intersections, inclusions, hashes) or replace the generators
+// (SmallRepresentative, TwoGeneratingSet): measured 2026-11-30, together with the changes of 'eq'
+// and CoprimeRepresentative of the same day, ICM_5.8 -15%, IntermediateIdeals_7.1 -7%,
+// IdealsOfIndex_7.2 and ICM_5.6 -6%. The working Z-basis is replaced only by
+// replace_zbasis_if_smaller, which replaced also the stored generators (at least dim of them):
+// so Generators returns the same elements as when they were stored here. See num_gens for the
+// number of generators.
     A:=Algebra(S);
     assert Nrows(H) eq AbsoluteDimension(A);
     I:=New(AlgEtQIdl);
@@ -172,7 +191,6 @@ ideal_from_hnf:=function(S,H,d)
     I`Order:=S;
     I`Hash:=hash_from_hnf(H,d);
     I`ZBasis:=zb_from_dM(A,d,H : hnf:=true);
-    I`Generators:=zb_seq(I);
     if assigned S`IsMaximal and IsMaximal(S) then
         I`IsInvertible:=true;
         I`MultiplicatorRing:=S;
@@ -196,10 +214,10 @@ intrinsic Ideal(S::AlgEtQOrd, gens::SeqEnum) -> AlgEtQIdl
     // S*gens has full rank if and only if in every component some generator is not zero
     require forall{ i : i in [1..#Components(A)] | exists{ g : g in gensA | not IsZero(Components(g)[i]) } } : "the generators do not span a lattice of full rank";
     id:=CreateAlgEtQIdl(S,gensA); // it removes the repeated generators
-    if #id`Generators eq 1 then
+    if num_gens(id) eq 1 then
         // a fractional ideal has full rank: this fails for a single zero-divisor, which
         // CreateAlgEtQIdl marks invertible
-        require not IsZeroDivisor(id`Generators[1]) : "a single generator must not be a zero-divisor";
+        require not IsZeroDivisor(Generators(id)[1]) : "a single generator must not be a zero-divisor";
         id`MultiplicatorRing:=S;
     end if;
     return id;
@@ -392,6 +410,8 @@ end intrinsic;
 
 intrinsic Generators(I::AlgEtQIdl) -> SeqEnum[AlgEtQElt]
 {Returns a set of generators of the fractional ideal.}
+    // not assigned for an ideal created from an HNF: its generators are its working Z-basis, whose
+    // elements are created only now (see ideal_from_hnf)
     if not assigned I`Generators then
         I`Generators:=ZBasis(I);
     end if;
@@ -445,8 +465,10 @@ intrinsic 'eq'(I::AlgEtQIdl , J::AlgEtQIdl ) -> BoolElt
     end if;
     require Algebra(I) cmpeq Algebra(J) : "The ideals are not in the same algebra.";
     require Order(I) cmpeq Order(J) : "The ideals are not over the same order.";
+    // The generators are compared only if their numbers agree (see num_gens): the generators of an
+    // ideal created from an HNF are then created, as they were at its creation until 2026-11.
     if  (not (assigned I`Hash and assigned J`Hash)) and
-        (assigned I`Generators and assigned J`Generators and Generators(I) eq Generators(J)) then
+        (num_gens(I) eq num_gens(J) and Generators(I) eq Generators(J)) then
         // to compute myHash we need compute an HNF. In this way we might avoid it.
         out:=true;
         //note that the set of generators is not unique for an ideal.
@@ -460,7 +482,23 @@ intrinsic 'eq'(I::AlgEtQIdl , J::AlgEtQIdl ) -> BoolElt
         // working Z-basis is copied only to an ideal which has none. The ideals stored in
         // attributes are over an order equal to Order(I), maybe another object (ColonIdeal checks
         // the one of ColonIdealOfOrder with IsIdentical).
+        // Not copied:
+        // - Generators: they are a choice, not an invariant of the lattice. An ideal created from
+        //   an HNF has none stored until they are asked for (see ideal_from_hnf): it would
+        //   otherwise take those of the other ideal, instead of its Z-basis.
+        // - Inverse and InverseData: the inverse K of I has the back-link K`Inverse = I, and its
+        //   object is changed in place by the callers (SmallRepresentative LLL-reduces it); its
+        //   working Z-basis also depends on how it was obtained (for one generator j of I it is
+        //   (1/j)*ZBasis(O), see ColonIdeal). An ideal equal to I computes its own inverse, with
+        //   the back-link to itself. Measured 2026-11-30: in 13 timing tests of PicardGroup, ICM,
+        //   SmallRepresentative and IsPrincipal no inverse obtained through 'eq' is ever used, and
+        //   the timings do not change. It was used for example by an ideal equal to S, which '*'
+        //   compares with OneIdeal(S): its inverse has now the Z-basis of its own computation.
+        not_copied:={ "Generators", "Inverse", "InverseData" };
         for att in GetAttributes(AlgEtQIdl) do
+            if att in not_copied then
+                continue;
+            end if;
             if assigned I``att and not assigned J``att then
                 J``att:=I``att;
             elif assigned J``att and not assigned I``att then
@@ -553,6 +591,14 @@ intrinsic 'subset'(I1 :: AlgEtQIdl, I2 :: AlgEtQIdl) -> BoolElt
   require Algebra(I1) eq Algebra(I2) : "The ideals must be in the same algebra.";
   if not Index(I2, I1) in Integers() then
     return false;
+  end if;
+  if not assigned I1`Generators then
+    // the generators of I1 are its Z-basis, not created yet (see ideal_from_hnf): the inclusion is
+    // tested on the integer matrix of the Z-basis, without its elements (as all_in does on their
+    // coordinates)
+    d,M:=zb_dM(I1);
+    is_in:=CanChangeRing((1/d)*crZQ(M)*inclusion_matrix(I2),Integers()); // first value
+    return is_in;
   end if;
   // The generators of I1 generate it over S1 = Order(I1): they suffice if S1 is contained in the
   // multiplicator ring of I2, e.g. if the orders are equal or Order(I2) is maximal. Otherwise a
@@ -694,10 +740,9 @@ intrinsic '+'(I::AlgEtQIdl , J::AlgEtQIdl ) -> AlgEtQIdl
         return I;
     end if;
     S:=Order(I);
-    gens:=Generators(I) cat Generators(J);
-    if #gens le AbsoluteDimension(Algebra(S)) then
+    if num_gens(I)+num_gens(J) le AbsoluteDimension(Algebra(S)) then
         // few generators: the ideal is created without computing its ZBasis
-        out:=Ideal(S,gens);
+        out:=Ideal(S,Generators(I) cat Generators(J));
         pass_primes(out,I,J,"+");
         return out;
     end if;
@@ -722,31 +767,33 @@ intrinsic '*'(I::AlgEtQIdl , J::AlgEtQIdl ) -> AlgEtQIdl
     elif J eq OneIdeal(S) then
         return I;
     end if;
-    gI:=Generators(I);
-    gJ:=Generators(J);
-    if #gI eq 1 then //better for passing the attributes
-        return J*gI[1];
-    elif #gJ eq 1 then
-        return I*gJ[1];
+    // the numbers of generators: their elements are created only if they are used (see num_gens)
+    nI:=num_gens(I);
+    nJ:=num_gens(J);
+    if nI eq 1 then //better for passing the attributes
+        return J*Generators(I)[1];
+    elif nJ eq 1 then
+        return I*Generators(J)[1];
     else
         dim:=AbsoluteDimension(Algebra(I));
-        if #gI*#gJ le dim then
+        if nI*nJ le dim then
             // few generators: the Z-basis of the product is computed only when it is needed
-            out:=Ideal(S,[i*j : i in gI, j in gJ ]);
+            out:=Ideal(S,[i*j : i in Generators(I), j in Generators(J) ]);
         else
             // I*J is the Z-span of the products x*z, for x in a set of generators of one of the two
             // ideals and z in a Z-basis of the other. These are much fewer than the products i*j*s,
-            // for s in ZBasis(S), from which Ideal(S,[i*j : i in gI, j in gJ ]) would compute the
-            // Z-basis, and give the same one (it is an HNF). We make the cheaper of the two
-            // choices, counting also the cost of a Z-basis which is not known yet.
+            // for s in ZBasis(S), from which the ideal generated by the products i*j would compute
+            // the Z-basis, and give the same one (it is an HNF). We make the cheaper of the two
+            // choices, counting also the cost of a Z-basis which is not known yet. Only the
+            // generators used are created (see num_gens).
             // generators of I, Z-basis of J
-            costIJ:=#gI*dim + (assigned J`ZBasis select 0 else #gJ*dim);
+            costIJ:=nI*dim + (assigned J`ZBasis select 0 else nJ*dim);
             // generators of J, Z-basis of I
-            costJI:=#gJ*dim + (assigned I`ZBasis select 0 else #gI*dim);
+            costJI:=nJ*dim + (assigned I`ZBasis select 0 else nI*dim);
             if costIJ le costJI then
-                gens:=gI; X:=J;
+                gens:=Generators(I); X:=J;
             else
-                gens:=gJ; X:=I;
+                gens:=Generators(J); X:=I;
             end if;
             if not assigned X`ZBasis then
                 _:=ZBasis(X);
@@ -953,7 +1000,7 @@ intrinsic 'meet'(I::AlgEtQIdl, J::AlgEtQIdl) -> AlgEtQIdl
     id`Order:=Order(I);
     id`ZBasis:=Z;
     id`Hash:=hash; // free: see meet_zbasis
-    id`Generators:=zb_seq(id);
+    // the generators are the Z-basis, created only when they are asked for (see ideal_from_hnf)
     if assigned Order(I)`IsMaximal and IsMaximal(Order(I)) then
         id`IsInvertible:=true;
         id`MultiplicatorRing:=Order(I);
@@ -969,8 +1016,8 @@ intrinsic ColonIdeal(I::AlgEtQIdl,J::AlgEtQIdl)->AlgEtQIdl
     A:=Algebra(I);
     O := Order(I);
     require Order(J) eq O : "the ideals must be of the same order";
-    if assigned J`Generators and #J`Generators eq 1 then
-        j:=J`Generators[1];
+    if num_gens(J) eq 1 then
+        j:=Generators(J)[1];
         out:=(1/j)*I;
         return out;
     end if;
@@ -1033,7 +1080,7 @@ intrinsic ColonIdeal(O::AlgEtQOrd,J::AlgEtQIdl)->AlgEtQIdl
     // Z-basis computed by ColonIdeal depends only on the lattices, and not on the generators of J
     // (for one generator j it is (1/j)*ZBasis(O)), so the copy has the Z-basis of a new
     // computation also when the stored ideal comes from another ideal equal to J, copied by 'eq'.
-    general:=not (assigned J`Generators and #J`Generators eq 1); // as in ColonIdeal(I,J)
+    general:=num_gens(J) ne 1; // as in ColonIdeal(I,J)
     if general and assigned J`ColonIdealOfOrder and IsIdentical(Order(J`ColonIdealOfOrder),O) then
         return copy_of_stored_ideal(J`ColonIdealOfOrder);
     end if;
@@ -1140,7 +1187,7 @@ intrinsic MultiplicatorRing(I::AlgEtQIdl) -> AlgEtQOrd
 {Computes the multiplicator ring of the given fractional ideal.}
     if not assigned I`MultiplicatorRing then
         R:=Order(I);
-        if #Generators(I) eq 1 then
+        if num_gens(I) eq 1 then
             I`MultiplicatorRing:=R;
         elif assigned R`IsMaximal and R`IsMaximal then
             I`MultiplicatorRing:=R;
@@ -1171,10 +1218,9 @@ intrinsic '&+'(seq::SeqEnum[AlgEtQIdl])->AlgEtQIdl
     require #seq gt 0 : "the sequence must not be empty";
     S:=Order(seq[1]);
     require forall{ I : I in seq | Order(I) cmpeq S } : "they must be ideals of the same order";
-    gens:=&cat[ Generators(I) : I in seq ];
-    if #gens le AbsoluteDimension(Algebra(S)) then
+    if &+[ num_gens(I) : I in seq ] le AbsoluteDimension(Algebra(S)) then
         // few generators: the ideal is created without computing its ZBasis
-        return Ideal(S,gens);
+        return Ideal(S,&cat[ Generators(I) : I in seq ]);
     end if;
     // Ideal(S,gens) would compute the HNF of the #gens*dim products of the generators with
     // ZBasis(S). As a Z-module, the sum is spanned by the ZBasis of the summands: we use it when it
@@ -1402,22 +1448,52 @@ intrinsic CoprimeRepresentative(I::AlgEtQIdl,J::AlgEtQIdl : MakeSmall:=false) ->
     // is factored only if no candidate works (then x is built prime by prime, see
     // coprime_rep_from_primes), which can happen when there are many primes with small residue
     // fields.
+    // x*I and J are coprime if MinimalInteger(x*I) and MinimalInteger(J) are: the test without the
+    // primes starts from it, and so does the test of x = 1 with the primes. For x in I^-1, the
+    // integer m is in x*I if and only if m*x^-1 is in I: so MinimalInteger(x*I) is the lcm of the
+    // denominators of the coordinates of x^-1 in the Z-basis of I, read with the inclusion matrix
+    // of I (computed once for all the candidates), without creating x*I, which is created only if
+    // the minimal integers are not coprime. MinimalInteger(x*I) would compute the inclusion matrix
+    // of each new ideal x*I (measured 2026-11-30, dimension 8 to 40: 0.07-0.14 ms per candidate,
+    // against 0.4-1.0 ms). With the profiler, CoprimeRepresentative took 10.4 s instead of 13.7 s
+    // in IsPrincipal_6.3, 23.5 s instead of 26.7 s in PicardGroup_1.11 and 40.9 s instead of 43.3 s
+    // in PicardGroup_1.8; the formula above and the test of x = 1 by the minimal integers with the
+    // primes both gain. Testing also the other candidates first by the minimal integers when the
+    // primes are known was slower (PicardGroup_1.11: 27.5 s).
+    one:=One(A); // created once: One(A) creates a new element at each call
+    min_int_xI:=function(x)
+        if x eq one then
+            return MinimalInteger(I);
+        end if;
+        m:=LCM([ Denominator(c) : c in AbsoluteCoordinates([1/x],I)[1] ]);
+        assert2 m eq MinimalInteger(x*I); // on a new ideal x*I
+        return m;
+    end function;
     known_primes:=assigned J`PrimesAbove or assigned J`Factorization;
     if known_primes then
         pp:=PrimesAbove(J);
-        gI:=Generators(I);
-        is_good:=func< x | forall{ Q : Q in pp | exists{ g : g in gI | not x*g in Q } } >;
+        is_good:=function(x)
+            gI:=Generators(I);
+            return forall{ Q : Q in pp | exists{ g : g in gI | not x*g in Q } };
+        end function;
     else
         // x*I is integral by construction (x is 1 for an integral I, or in I^-1): no IsCoprime,
         // whose requires and the shortcut I eq J would cost an HNF and an inclusion per candidate
         is_good:=function(x)
-            xI:=x eq One(A) select I else x*I;
-            xI`IsIntegral:=true; // so that MinimalInteger does not test it again
+            m:=min_int_xI(x);
+            if GCD(m,MinimalInteger(J)) eq 1 then
+                return true;
+            end if;
+            xI:=x eq one select I else x*I;
+            xI`IsIntegral:=true;
+            xI`MinimalInteger:=m; // so that coprime_integral does not compute it again
             return coprime_integral(xI,J);
         end function;
     end if;
-    if not MakeSmall and IsIntegral(I) and is_good(One(A)) then
-        x:=One(A);
+    // x = 1 is tested first by the minimal integers also when the primes are known
+    if not MakeSmall and IsIntegral(I) and
+       (GCD(MinimalInteger(I),MinimalInteger(J)) eq 1 or is_good(one)) then
+        x:=one;
     else
         Iinv:=Inverse(I); // cached
         // the LLL reduction of the HNF of Iinv, stored in Iinv: it depends only on the lattice
@@ -1439,7 +1515,7 @@ intrinsic CoprimeRepresentative(I::AlgEtQIdl,J::AlgEtQIdl : MakeSmall:=false) ->
             x:=coprime_rep_from_primes(I,Iinv,zb,PrimesAbove(J));
         end if;
     end if;
-    xI:=x eq One(A) select I else x*I;
+    xI:=x eq one select I else x*I;
     assert2 IsIntegral(xI) and IsCoprime(xI,J) and not IsZeroDivisor(x);
     vprintf AlgEtQIdl,2: "CoprimeRepresentative:\n
                             I = %o\n,xI = %o\n",PrintSeqAlgEtQElt(ZBasis(I)),PrintSeqAlgEtQElt(ZBasis(xI));
@@ -2075,6 +2151,124 @@ end intrinsic;
                 end if;
             end if;
         end for;
+        printf ".";
+    end for;
+    // 'eq' does not copy the inverse: an ideal equal to I, with its own generators, computes its
+    // own inverse, with the back-link to itself; also for the inverse of one generator g ((1/g)
+    // times the Z-basis of the order) and for the lazy inverse stored by SmallRepresentative
+    // (InverseData)
+    A:=EtaleAlgebra((x^2+5)*(x^3-2000)); E:=EquationOrder(A); pi:=PrimitiveElement(A);
+    s:=1; ids:=[];
+    while #ids lt 3 do
+        gs:=[];
+        for k in [1..2] do
+            cs:=[];
+            for i in [1..Dimension(A)] do
+                s:=(48271*s) mod (2^31-1);
+                Append(~cs,(s mod 7)-3);
+            end for;
+            Append(~gs,DotProduct(cs,AbsoluteBasis(A)));
+        end for;
+        if not IsZeroDivisor(gs[1]) and IsInvertible(Ideal(E,gs)) then
+            Append(~ids,Ideal(E,gs));
+        end if;
+    end while;
+    g:=pi^2+3;
+    for I in ids cat [ Ideal(E,[ g ]) ] do
+        Iinv:=Inverse(I);
+        assert IsIdentical(Iinv`Inverse,I);
+        J:=Ideal(E,Generators(I) cat [ 2*Generators(I)[1] ]); // equal to I, other generators
+        assert J eq I and not assigned J`Inverse and not assigned J`InverseData;
+        Jinv:=Inverse(J);
+        assert IsIdentical(Jinv`Inverse,J) and not IsIdentical(Jinv,Iinv) and Jinv eq Iinv;
+        assert IsIdentical(Iinv`Inverse,I);
+        // the Z-basis of a new computation, which for J does not depend on its generators
+        assert ZBasis(Jinv) eq ZBasis(ColonIdeal(E,Ideal(E,Generators(J))));
+        aI:=SmallRepresentative(I);
+        assert assigned aI`InverseData;
+        K:=Ideal(E,ZBasis(aI));
+        assert K eq aI and not assigned K`InverseData and not assigned K`Inverse;
+        Kinv:=Inverse(K);
+        assert IsIdentical(Kinv`Inverse,K) and Kinv eq Inverse(aI) and IsIdentical(Inverse(aI)`Inverse,aI);
+    end for;
+    printf ".";
+    // Ideals created from an HNF (products and sums with many generators, intersections, Ideal with
+    // more than dim generators): no generators are stored, Generators returns the working Z-basis
+    // (the HNF basis, also after ZBasisLLL), 'eq' does not give them the generators of an equal
+    // ideal, and the operations that depend on the number of generators work as with a copy with
+    // the Z-basis as generators.
+    hnf_coords:=function(elts)
+        Q:=Matrix([ AbsoluteCoordinates(z) : z in elts ]);
+        d:=Denominator(Q);
+        H:=HermiteForm(ChangeRing(d*Q,Integers()));
+        return [ [ c/d : c in Eltseq(H[i]) ] : i in [1..Ncols(H)] ];
+    end function;
+    for f in [ (x^2+5)*(x^3-2000), x^8+16 ] do
+        A:=EtaleAlgebra(f); dim:=Dimension(A); pi:=PrimitiveElement(A);
+        for S in [ EquationOrder(A), MaximalOrder(A) ] do
+            // proper ideals, contained in 2*S, 3*S and 5*S
+            I:=Ideal(S,[ A!12, 2*pi+2, 2*pi^2-4 ]); J:=Ideal(S,[ A!30, 3*pi^2+9, 3*pi^3-3*pi ]);
+            K:=Ideal(S,[ A!15, 5*pi^3+5*pi+5, 35*pi ]); P:=PrimesAbove(Ideal(S,[ A!7 ]))[1];
+            // the products and the sums have more generators than dim (two of them are created
+            // from an HNF), and the intersection is one if I and J are not contained in each other
+            lazy:=[ I*J, (I*J)+K, I meet J, Ideal(S,ZBasis(J) cat [ pi^3 ]), (I*J)*(I+K), K*(I*J) ];
+            lazy:=[ X : X in lazy | not assigned X`Generators ];
+            assert #lazy ge 5;
+            for X in lazy do
+                assert assigned X`ZBasis and X`ZBasis`hnf;
+                assert [ AbsoluteCoordinates(z) : z in ZBasis(X) ] eq hnf_coords(ZBasis(X));
+                Y:=Ideal(S,Reverse(ZBasis(X))); _:=myHash(Y); // the same lattice, other generators
+                assert Y eq X and not assigned X`Generators;
+                X0:=Ideal(S,ZBasis(X)); // a copy with the Z-basis as generators
+                // the inclusions are tested on the matrix of the Z-basis (X contains 360 or 15)
+                assert (X subset P) eq (X0 subset P) and (X subset S) eq (X0 subset S);
+                assert not X subset 7*OneIdeal(S) and not assigned X`Generators;
+                assert X subset I+J+K+X;
+                assert MultiplicatorRing(X) eq MultiplicatorRing(X0);
+                assert ZBasis(ColonIdeal(I,X)) eq ZBasis(ColonIdeal(I,X0));
+                assert ZBasis(ColonIdeal(S,X)) eq ZBasis(ColonIdeal(S,Ideal(S,ZBasis(X))));
+                for Z in [ I, J, K, X0 ] do
+                    assert myHash(X*Z) eq myHash(X0*Z) and myHash(Z*X) eq myHash(Z*X0);
+                    assert myHash(X+Z) eq myHash(X0+Z) and myHash(&+[ X, Z, J ]) eq myHash(&+[ X0, Z, J ]);
+                end for;
+                assert Generators(X) eq ZBasis(X) and assigned X`Generators;
+                ZBasisLLL(X);
+                assert Generators(X) eq ZBasis(X) and X`ZBasis`lll;
+            end for;
+            // ZBasisLLL replaces the Z-basis of an ideal without generators: Generators returns
+            // the new one
+            Z:=(I*J)*K;
+            assert not assigned Z`Generators;
+            ZBasisLLL(Z);
+            assert not assigned Z`Generators and Z`ZBasis`lll and Generators(Z) eq ZBasis(Z);
+        end for;
+        printf ".";
+    end for;
+    // CoprimeRepresentative: x = 1 for an integral ideal coprime to J, whose minimal integer is or
+    // is not coprime to the one of J (in both algebras some primes above the primes dividing
+    // MinimalInteger(F) are regular), with the primes of J known (memberships) and not
+    // (coprime_integral); other candidates are tested from MinimalInteger(x*I), computed without
+    // x*I (checked at level 2 against a new ideal x*I)
+    for f in [ (x^2+5)*(x^3-2000), (x^2+5)*(x^2+7)*(x^2+11) ] do
+        A:=EtaleAlgebra(f); E:=EquationOrder(A);
+        F:=Conductor(E); _:=SingularPrimes(E);
+        assert assigned F`PrimesAbove;
+        F2:=Ideal(E,ZBasis(F)); // its primes are not known
+        mF:=MinimalInteger(F);
+        // the invertible primes above the primes dividing mF and above 7 and 11, and the
+        // principal ideals generated by these primes
+        ps:=PrimeDivisors(mF) cat [ 7, 11 ];
+        ids:=[ P : P in &cat[ PrimesAbove(Ideal(E,[ A!p ])) : p in ps ] | IsInvertible(P) ];
+        ids cat:=[ Ideal(E,[ A!p ]) : p in ps ];
+        cases:={ };
+        for I in ids do
+            for J in [ F, F2 ] do
+                y,yI:=CoprimeRepresentative(I,J);
+                assert (y eq One(A)) eq IsCoprime(I,F) and IsIntegral(yI) and IsCoprime(yI,F);
+                Include(~cases,<y eq One(A),GCD(MinimalInteger(I),mF) eq 1>);
+            end for;
+        end for;
+        assert cases eq { <true,true>, <true,false>, <false,false> };
         printf ".";
     end for;
     SetAssertions(1);

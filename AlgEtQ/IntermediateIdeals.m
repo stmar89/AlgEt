@@ -9,17 +9,155 @@
 freeze;
 declare verbose IntermediateIdeals, 2;
 
-import "Ord.m" : MatrixAtoQ, MatrixQtoA, representation_matrix, crQZ;
+import "Ord.m" : MatrixAtoQ, MatrixQtoA, representation_matrix, crQZ, crZQ, zb_dM, inclusion_matrix,
+                 hnf, sum_of_lattices_hnf;
 import "Quotients.m" : fp_quotient_data;
-import "Idl.m" : CreateAlgEtQIdl;
+import "Idl.m" : CreateAlgEtQIdl, ideal_from_hnf;
 
-lift_map:=function(A,Q,q)
-// Given the quotient q:I->Q=I/J of fractional ideals in A, returns a function sending a sequence
-// of elements of Q to a sequence of elements of I mapping onto them: the integer combinations of
-// fixed lifts of the generators of Q, computed with one matrix product (instead of a preimage
-// under q for each element).
-    L:=MatrixAtoQ([ Q.j@@q : j in [1..Ngens(Q)] ]);
-    return func< ys | #ys eq 0 select [A|] else MatrixQtoA(A,Matrix(Rationals(),[ Eltseq(y) : y in ys ])*L) >;
+minimal_intermediate_hnfs:=function(I,J,Rs : primes:=[])
+// Given fractional S-ideals J c I and the matrices Rs (in the basis of the algebra, see
+// RepresentationMatrix) of ring generators of S, returns the minimal (with respect to inclusion)
+// S-ideals K with J c K c I, K ne J, as their HNFs: a list Hs of integer matrices and a sequence
+// ds of integers, where Hs[i] is the HNF of ds[i] times the matrix of a Z-basis of the i-th K (as
+// in lattice_hnf). No ideal is created: the recursions below discard the K found twice before
+// creating them. Only the primes p in primes are visited, if it is not empty; otherwise those
+// dividing [I:J]. The K come prime by prime, and for each p in the order of MinimalSubmodules.
+// LEMMA: Let M be a finite non-zero S-module (eg I/J). Let N be a minimal submodule of M
+// (non-zero, possibly N=M). Then there exists a prime number p dividing #M such that pN=0.
+// In particular, N is a submodule of the kernel Mp of the multiplication-by-p map on M.
+// PROOF: pN is a submodule of N. Since N is minimal pN=N or pN=0.
+// The first case occurs if p does not divide the order of N.
+// The second occurs if p divides the order of N.
+// QED
+// The kernel of p on I/J is L/J, with L = I meet (1/p)*J. It is computed without L: with zbJ =
+// ZBasis(J) and C the matrix of the coordinates of zbJ in ZBasis(I), the element (1/p)*y*zbJ, for
+// y in Z^n, is in I if and only if y*C = 0 modulo p, and it is in J if and only if y = 0 modulo
+// p. So L/J is the F_p-vector space W of the y modulo p with y*C = 0, and an element a of S acts
+// on it as the matrix of a on zbJ (integral, since J is an S-ideal) modulo p.
+    MinvJ:=inclusion_matrix(J); // it computes ZBasis(J), if needed
+    dJ,MJ:=zb_dM(J);
+    n:=Ncols(MJ);
+    MJq:=(1/dJ)*crZQ(MJ); // the matrix of zbJ
+    C:=crQZ(MJq*inclusion_matrix(I));
+    if #primes eq 0 then
+        primes:=PrimeDivisors(Abs(Determinant(C))); // [I:J] = |det(C)|
+    end if;
+    RJs:=[ crQZ(MJq*R*MinvJ) : R in Rs ]; // the matrices of the ring generators on zbJ
+    Hs:=[* *]; ds:=[ Integers() | ];
+    for p in primes do
+        Fp:=FiniteField(p);
+        B:=EchelonForm(KernelMatrix(ChangeRing(C,Fp))); // its rows are an F_p-basis of W
+        k:=Nrows(B);
+        if k eq 0 then // p does not divide [I:J]
+            continue;
+        end if;
+        // B is in reduced echelon form: the coordinates in the basis B of a vector of W are its
+        // entries at the pivot columns pc. So the matrix of a on W is B*R modulo p at the columns
+        // pc, for R the matrix of a on zbJ.
+        pc:=[ Depth(B[i]) : i in [1..k] ];
+        matrices:=[ ColumnSubmatrix(B*ChangeRing(R,Fp),pc) : R in RJs ];
+        matrices:=Setseq(Seqset(matrices)); //possibly there are repetiions.
+        W:=RModule(matrices);
+        pId:=p*IdentityMatrix(Integers(),n);
+        for N in MinimalSubmodules(W) do
+            // K/J = N: K = J + (1/p)*Y*zbJ, for the rows of Y spanning N, in reduced echelon form
+            // and lifted to [0..p-1]. Then K = (1/p)*T*zbJ, where T has the rows of Y at the rows
+            // of their pivots and p times the unit vector at the other rows: T is upper triangular
+            // and its rows span p*Z^n+Y*Z^m. No products with ZBasis(S) are needed.
+            Y:=EchelonForm(Matrix(Fp,[ Eltseq(W!b) : b in Basis(N) ])*B);
+            Yz:=ChangeRing(Y,Integers()); // the entries in [0..p-1]
+            T:=pId;
+            for i in [1..Nrows(Y)] do
+                T[Depth(Y[i])]:=Yz[i];
+            end for;
+            Append(~Hs,hnf(T*MJ)); // K = (1/(p*dJ))*T*MJ
+            Append(~ds,p*dJ);
+        end for;
+    end for;
+    return Hs,ds;
+end function;
+
+p_part:=function(I,J,n,p)
+// Given fractional S-ideals J c I with n = [I:J] and a prime p, returns the S-ideal Ip with J c Ip
+// c I such that Ip/J is the p-part of I/J: Ip = J + m*I, for m = n/p^Valuation(n,p), since the
+// multiplication by m is an automorphism of the p-part of I/J and kills the other parts. If p is
+// the only prime dividing n, then Ip = I.
+    m:=n div p^Valuation(n,p);
+    if m eq 1 then
+        return I;
+    end if;
+    _:=inclusion_matrix(I); _:=inclusion_matrix(J); // they compute the Z-bases, if needed
+    dI,MI:=zb_dM(I);
+    dJ,MJ:=zb_dM(J);
+    d:=LCM(dI,dJ);
+    return ideal_from_hnf(Order(I),hnf(VerticalJoin((d div dJ)*MJ,(m*(d div dI))*MI)),d);
+end function;
+
+intermediate_ideals_at_p:=function(Ip,J,p,Rs)
+// Given fractional S-ideals J c Ip with [Ip:J] a power of the prime p, and the matrices Rs of ring
+// generators of S (see minimal_intermediate_hnfs), returns the sequence of all the S-ideals K with
+// J c K c Ip, starting with J. They are found level by level from J: the ideals of length t+1
+// (the length of K/J) are the minimal ones over the ideals of length t (a module of finite length
+// has a maximal submodule of length one less), so no ideal is found at two different levels. An
+// ideal of length t+1 is found once for each of its maximal ideals containing J: the copies are
+// recognized from their HNFs before an ideal is created. The key of a K is the HNF of D*K, for D =
+// p times the denominator of Ip: an integer matrix, since K c Ip, and the denominator d (as in
+// lattice_hnf) of a K found from M, p times the one of M, divides D (as M c Ip), so it is (D/d)*H,
+// for H the HNF of d*K. It costs less than the hash of K (see hash_from_hnf), which normalizes d.
+    S:=Order(J);
+    _:=inclusion_matrix(Ip); // it computes ZBasis(Ip), if needed
+    D:=p*zb_dM(Ip);
+    out:=[ J ];
+    level:=[ J ];
+    while #level gt 0 do
+        seen:=AssociativeArray(PowerSequence(Integers()));
+        next:=[];
+        for M in level do
+            Hs,ds:=minimal_intermediate_hnfs(Ip,M,Rs : primes:=[p]);
+            for i in [1..#ds] do
+                assert D mod ds[i] eq 0;
+                h:=Eltseq(ds[i] eq D select Hs[i] else (D div ds[i])*Hs[i]);
+                if not IsDefined(seen,h) then
+                    seen[h]:=true;
+                    Append(~next,ideal_from_hnf(S,Hs[i],ds[i]));
+                end if;
+            end for;
+        end for;
+        out cat:=next;
+        level:=next;
+    end while;
+    return out;
+end function;
+
+combine_p_parts:=function(J,parts)
+// Given a fractional S-ideal J, and for some primes p a sequence parts[i] of S-ideals K containing
+// J with [K:J] a power of p (a different p for each i), returns the sequence of the sums of one
+// ideal from each parts[i], starting with the sum of their first ideals. An S-ideal K containing
+// J with [K:J] finite is the sum of the ideals K meet Ip, whose quotients by J are the p-parts of
+// K/J (see p_part): so the sums of the intermediate ideals of the Ip are the intermediate ideals
+// of I, each one once. A sum with J (the object) is the other summand, as an object.
+    add:=function(K1,K2)
+        if IsIdentical(K1,J) then
+            return K2;
+        elif IsIdentical(K2,J) then
+            return K1;
+        end if;
+        H,d:=sum_of_lattices_hnf([K1,K2]);
+        return ideal_from_hnf(Order(J),H,d);
+    end function;
+    out:=[ J ];
+    for part in parts do
+        out:=[ add(K1,K2) : K2 in part, K1 in out ];
+    end for;
+    return out;
+end function;
+
+coprime_part:=function(c,ps)
+// the part of the positive integer c coprime to the primes in ps
+    for p in ps do
+        c:=c div p^Valuation(c,p);
+    end for;
+    return c;
 end function;
 
 maximal_intermediate_ideals:=function(I,J,n)
@@ -61,9 +199,9 @@ maximal_intermediate_ideals:=function(I,J,n)
         matrices:=Setseq(Seqset(matrices)); //possibly there are repetiions.
         Qp_Rmod:=RModule(matrices);
         max_Rmod:=MaximalSubmodules(Qp_Rmod);
-        // K/(p*I+J) = max, so K is the Z-span of mp_in_I and lifts of a basis of max: no
-        // products with ZBasis(S) are needed. [I:K] = [Qp:max] = p^(rk-Dimension(max)). The lift
-        // of a vector v of Qp is sum_t v_t*zbI[np[t]] (Lnp: the coordinates in A of the zbI[np[t]]).
+        // K/(p*I+J) = max, so K is the Z-span of mp_in_I and lifts of a basis of max: no products
+        // with ZBasis(S) are needed. [I:K] = [Qp:max] = p^(rk-Dimension(max)). The lift of a vector
+        // v of Qp is sum_t v_t*zbI[np[t]] (Lnp: the coordinates in A of the zbI[np[t]]).
         Lnp:=MatrixAtoQ([ zbI[c] : c in np ]);
         lift:=func< vs | #vs eq 0 select [A|] else
                     MatrixQtoA(A,Matrix(Rationals(),[ [ Integers()!c : c in Eltseq(v) ] : v in vs ])*Lnp) >;
@@ -81,6 +219,111 @@ maximal_intermediate_ideals:=function(I,J,n)
     end for;
     return max_ideals;
 end function;
+
+// The intermediate ideals are computed one prime at a time, and combined with combine_p_parts.
+// The (K:K) = S are recognized one prime at a time too: (K:K) = S if and only if, for every prime
+// l, the l-part of [(K:K):S] is trivial, and that l-part depends only on the localization of K at
+// l. With n = [I:J], the localization of K at a prime p dividing n is the one of K meet Ip (see
+// p_part), and at a prime l not dividing n it is the one of J (and of I). So (K:K) = S if and only
+// if [(J:J):S] is coprime to n and, for every p dividing n, the p-part of [(Kp:Kp):S] is trivial,
+// for Kp = K meet Ip: only the multiplicator rings of the intermediate ideals of the Ip are needed.
+// The output ideals get S as their multiplicator ring.
+
+intermediate_ideals:=function(I,J,mr)
+// Given fractional S-ideals J c I, returns all the S-ideals K with J c K c I (_IntermediateIdeals)
+// if mr is false, and those with (K:K) = S if mr is true
+// (_IntermediateIdealsWithPrescribedMultiplicatorRing).
+    S:=Order(I);
+    n:=Integers()!(Index(J)/Index(I)); // [I:J]
+    ps:=PrimeDivisors(n);
+    if mr and coprime_part(Index(MultiplicatorRing(J),S),ps) ne 1 then
+        return {@ Universe({@ J @}) | @};
+    end if;
+    Rs:=[ RepresentationMatrix(a) : a in Generators(S) ]; // see minimal_intermediate_hnfs
+    parts:=[];
+    for p in ps do
+        part:=intermediate_ideals_at_p(p_part(I,J,n,p),J,p,Rs);
+        if mr then
+            part:=[ K : K in part | Valuation(Index(MultiplicatorRing(K),S),p) eq 0 ];
+            if #part eq 0 then
+                return {@ Universe({@ J @}) | @};
+            end if;
+        end if;
+        Append(~parts,part);
+    end for;
+    out:=combine_p_parts(J,parts);
+    if mr then
+        for i in [1..#out] do
+            K:=out[i];
+            if not assigned K`MultiplicatorRing then
+                K`MultiplicatorRing:=S;
+            end if;
+        end for;
+    end if;
+    return {@ K : K in out @};
+end function;
+
+trivial_extension_at_p:=function(Ip,J,O)
+// Given fractional S-ideals J c Ip with [Ip:J] a power of a prime, and an overorder O of S,
+// returns the sequence of the S-ideals K with J c K c Ip and O*K = O*Ip, starting with Ip. They
+// are found level by level from Ip, as maximal ideals: if O*K ne O*Ip, then the same holds for all
+// the ideals contained in K, which are not visited. An ideal is found only at the level of the
+// length of Ip/K (see intermediate_ideals_at_p).
+    IpO:=O!!Ip;
+    out:={@ Ip @};
+    level:={@ Ip @};
+    while #level gt 0 do
+        level:=&join[ maximal_intermediate_ideals(M,J,0) : M in level ];
+        level:={@ K : K in level | O!!K eq IpO @};
+        out join:=level;
+    end while;
+    return IndexedSetToSequence(out);
+end function;
+
+trivial_extension:=function(I,J,O,mr)
+// Given fractional S-ideals J c I and an order O with S c O c (I:I), returns the S-ideals K with J
+// c K c I and O*K = I (_IntermediateIdealsWithTrivialExtension), and (K:K) = S if mr is true
+// (_IntermediateIdealsWithTrivialExtensionAndPrescribedMultiplicatorRing). As in
+// intermediate_ideals, one prime p dividing [I:J] at a time: O*K and I agree locally at p if and
+// only if O*Kp = O*Ip, for Kp = K meet Ip (they agree at the other primes, where Kp and Ip agree
+// with J), and at the primes not dividing [I:J] O*K = O*J = O*I = I locally.
+    S:=Order(I);
+    n:=Integers()!(Index(J)/Index(I)); // [I:J]
+    ps:=PrimeDivisors(n);
+    if mr and coprime_part(Index(MultiplicatorRing(I),S),ps) ne 1 then
+        return {@ Universe({@ J @}) | @};
+    end if;
+    parts:=[];
+    for p in ps do
+        part:=trivial_extension_at_p(p_part(I,J,n,p),J,O);
+        if mr then
+            part:=[ K : K in part | Valuation(Index(MultiplicatorRing(K),S),p) eq 0 ];
+            if #part eq 0 then
+                return {@ Universe({@ J @}) | @};
+            end if;
+        end if;
+        Append(~parts,part);
+    end for;
+    if #ps eq 0 then // J = I
+        out:=[ I ];
+    else
+        out:=combine_p_parts(J,parts);
+        // out[1] is the sum of the first ideals of the parts: if they are the Ip, it is I, and the
+        // output contains I itself, as when the ideals were found from I down
+        if #out gt 0 and out[1] eq I then
+            out[1]:=I;
+        end if;
+    end if;
+    if mr then
+        for i in [1..#out] do
+            K:=out[i];
+            if not assigned K`MultiplicatorRing then
+                K`MultiplicatorRing:=S;
+            end if;
+        end for;
+    end if;
+    return {@ K : K in out @};
+end function;
 ///# Intermediate fractional ideals
 /// Let $I$ and $J$ be orders or fractional ideals in an étale algebra over $\mathbb{Q}$ satisfying $J \subseteq I$.
 /// Since the quotient $I/J$ is finite, there are finitely many fractional ideals $K$ (over a fixed order) such that $J \subseteq K \subseteq I$.
@@ -96,39 +339,13 @@ intrinsic _MinimalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQI
     if J eq I then
         return {@ @};
     else
-        Q,q:=Quotient(I,J);
-        lift:=lift_map(Algebra(I),Q,q);
-        zbJ:=ZBasis(J);
-        min_ideals:={@ @};
-        // Following code is based on the following Lemma.
-        // LEMMA: Let M be a finite non-zero S-module (eg I/J). Let N be a minimal submodule of M
-        // (non-zero, possibly N=M). Then there exists a prime number p dividing #M such that pN=0.
-        // In particular, N is a submodule of the kernel Mp of the multiplication-by-p map on M.
-        // PROOF: pN is a submodule of N. Since N is minimal pN=N or pN=0.
-        // The first case occurs if p does not divide the order of N.
-        // The second occurs if p divides the order of N.
-        // QED
-        for p in PrimeDivisors(#Q) do
-            mp:=hom<Q->Q | x:->p*x>;
-            Qp:=Kernel(mp);
-            rk:=Ngens(Qp);
-            assert #Qp eq p^rk;
-            Fp:=FiniteField(p);
-            // Note: Qp = Fp^rk as a vector space
-            // So its S-module structure can be realized over Fp.
-            // More precisely, given generators ai of S over Z, to find the (minimal) sub-S-modules,
-            // it is enough to look at Qp as module over Fp[ai]. In matrices we store the matrix
-            // representations of the action of the ZBasis of S on Qp.
-            // ring generators of S suffice
-            matrices:=[Matrix(Fp,[ Eltseq(Qp!(q(zS*(Qp.j@@q)))) : j in [1..Ngens(Qp)]]) : zS in Generators(S) ];
-            matrices:=Setseq(Seqset(matrices)); //possibly there are repetiions.
-            Qp_Rmod:=RModule(matrices);
-            min_Rmod:=MinimalSubmodules(Qp_Rmod);
-            // K/J = min, so K is the Z-span of ZBasis(J) and lifts of a basis of min: no products
-            // with ZBasis(S) are needed
-            min_ideals join:={@ CreateAlgEtQIdl(S, zbJ cat lift([ Q!(Qp!Eltseq(Qp_Rmod!b)) : b in Basis(min) ]) : ZSpan:=true)
-                                    : min in min_Rmod @};
-        end for;
+        // the sub-S-modules of an S-module over F_p are those over F_p[ai], for ring generators ai
+        // of S (see minimal_intermediate_hnfs)
+        Hs,ds:=minimal_intermediate_hnfs(I,J,[ RepresentationMatrix(a) : a in Generators(S) ]);
+        min_ideals:={@ ideal_from_hnf(S,Hs[i],ds[i]) : i in [1..#ds] @};
+        // each K is an S-ideal: the ring generators of S have integral matrices on its Z-basis
+        assert2 forall{ K : K in min_ideals | J subset K and K subset I and
+                        forall{ a : a in Generators(S) | CanChangeRing(representation_matrix(a,K),Integers()) } };
         return min_ideals;
     end if;
 end intrinsic;
@@ -139,16 +356,7 @@ intrinsic _IntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQIdl]
  The output includes I and J.}
     require J subset I : "The ideal J needs to be inside I";
     require Order(I) eq Order(J) : "The ideals must be over the same order";
-    queue:={@ J @};
-    output:={@ J @};
-    done:={@ @};
-    while #queue gt 0 do
-        pot_new:=&join[_MinimalIntermediateIdeals(I,elt) : elt in queue ];
-        output join:=pot_new;
-        done join:=queue;
-        queue := pot_new diff done;
-    end while;
-    return output;
+    return intermediate_ideals(I,J,false);
 end intrinsic;
 /// Given fractional $S$-ideals $I$ and $J$ such that $J \subseteq I$, returns all the fractional $S$-ideals $K$ such that $J \subseteq K \subseteq I$ and $(K:K)=S$. They are produced recursively from the minimal ones. The output includes $I$, if $(I:I)=S$, and $J$, if $(J:J)=S$.
 intrinsic _IntermediateIdealsWithPrescribedMultiplicatorRing(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQIdl]
@@ -158,20 +366,7 @@ The output includes I, if (I:I)=S, and J, if (J:J)=S.}
     require J subset I : "The ideal J needs to be inside I";
     S:=Order(I);
     require S eq Order(J) : "The ideals must be over the same order";
-    queue:={@ J @};
-    if MultiplicatorRing(J) eq S then
-        output:={@ J @};
-    else
-        output:={@  @};
-    end if;
-    done:={@ @};
-    while #queue gt 0 do
-        pot_new:=&join[_MinimalIntermediateIdeals(I,elt) : elt in queue ];
-        output join:={@ K : K in pot_new | not K in done and MultiplicatorRing(K) eq S @};
-        done join:=queue;
-        queue := pot_new diff done;
-    end while;
-    return output;
+    return intermediate_ideals(I,J,true);
 end intrinsic;
 /// Given fractional $S$-ideals $I$ and $J$ such that $J \subseteq I$, returns the maximal (with respect to inclusion) fractional $S$-ideals $K$ such that $J \subseteq K \subsetneq I$. Note that $I$ is never in the output, while $J$ is in the output if and only if the $S$-module $I/J$ is simple, in which case the output consists only of $J$.
 intrinsic _MaximalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQIdl]
@@ -237,19 +432,7 @@ Note that the output always contains I. The output is produced by recursively co
     require S subset O : "O is not an overorder of Order(I)";
     IO:=O!!I;
     require S!!IO eq I : "I is not an O-ideal";
-    queue:={@ I @};
-    output:={@ I @};
-    done:={@ @};
-    while #queue gt 0 do
-        pot_new:=&join[_MaximalIntermediateIdeals(elt,J) : elt in queue ];
-        pot_new:={@ K : K in pot_new | O!!K eq IO @}; //we keep only the ones with trivial extension
-        output join:={@ K : K in pot_new | not K in done @};
-        done join:=queue;
-        // Note: if O!!K is not IO, then all the submodules of K will also not have trivial
-        // extension IO. Hence we don't need to continue the recursion on K.
-        queue := pot_new diff done;
-    end while;
-    return output;
+    return trivial_extension(I,J,O,false);
 end intrinsic;
 /// Given fractional $S$-ideals $I$ and $J$ and an order $O$ such that
 /// - $S \subseteq O$,
@@ -274,25 +457,8 @@ In particular, the output contains I if and only if O = (I:I) = S. The output is
     S:=Order(I);
     require S eq Order(J) : "The ideals must be over the same order";
     require S subset O : "O is not an overorder of Order(I)";
-    IO:=O!!I;
     require O subset MultiplicatorRing(I) : "I is not an O-ideal";
-    queue:={@ I @};
-    if MultiplicatorRing(I) eq S then
-        output:={@ I @};
-    else
-        output:={@ @};
-    end if;
-    done:={@ @};
-    while #queue gt 0 do
-        pot_new:=&join[_MaximalIntermediateIdeals(elt,J) : elt in queue ];
-        pot_new:={@ K : K in pot_new | O!!K eq IO @}; //we keep only the ones with trivial extension
-        output join:={@ K : K in pot_new | not K in done and MultiplicatorRing(K) eq S @};
-        done join:=queue;
-        // Note: if O!!K is not IO, then all the submodules of K will also not have trivial
-        // extension IO. Hence we don't need to continue the recursion on K.
-        queue := pot_new diff done;
-    end while;
-    return output;
+    return trivial_extension(I,J,O,true);
 end intrinsic;
 // This combines the two intrinsics above
 /// Given fractional $S$-ideals $I$ and $J$ and an order $O$ such that
@@ -443,6 +609,9 @@ end intrinsic;
     printf ".";
     nn:=IntermediateIdeals(EO,ff);
     printf ".";
+    // [EO:ff] = 2^6*3^2*5^2: 57, 6 and 8 ideals at 2, 3 and 5, combined (as in the timing test
+    // IntermediateIdeals_7.1)
+    assert #nn eq 2736;
     assert mm subset nn;
     assert EO in nn;
     assert ff in nn;
@@ -457,6 +626,7 @@ end intrinsic;
     end for;
     printf ".";
     nn:=IntermediateIdeals(EO,ff : PrescribedMultiplicatorRing:=true);
+    assert #nn eq 120;
     assert OneIdeal(E) in nn;
     printf ".";
     nn:=IntermediateIdeals(OneIdeal(O),O!!ff : PrescribedMultiplicatorRing:=true);
@@ -473,6 +643,7 @@ end intrinsic;
     assert forall{I:I in mm | {@ I @} eq IntermediateIdeals(EO,I : Maximal:=true)};
     printf ".";
     nn:=IntermediateIdeals(EO,ff,O);
+    assert #nn eq 480;
     assert EO in nn;
     assert OneIdeal(E) in nn;
     printf ".";
@@ -484,6 +655,53 @@ end intrinsic;
     printf ".";
     nn:=IntermediateIdeals(OneIdeal(O),O!!ff,O : PrescribedMultiplicatorRing:=true);
     assert OneIdeal(O) in nn;
+    printf ".";
+    // The variants against their definitions, on fresh copies of the ideals (the outputs of the
+    // variants with PrescribedMultiplicatorRing get S as multiplicator ring). The ideals are found
+    // one prime at a time and combined, except for J = 2*EO and 3*EO: [EO:ff] = 2^2*5^2, [EO:6*EO]
+    // = 2^3*3^3. For J = 2*EO, 3*EO and 6*EO, (J:J) = O is not E at 5 ([O:E] = 2*5), which does not
+    // divide [EO:J]: no K has (K:K) = E.
+    f:=x^3-100*x^2-100*x-100;
+    A:=EtaleAlgebra(f);
+    E:=EquationOrder(A);
+    O:=MaximalOrder(A);
+    EO:=E!!OneIdeal(O);
+    for J in [ Conductor(E), 2*EO, 3*EO, 6*EO ] do
+        nn:=IntermediateIdeals(EO,J);
+        fresh:=[ Ideal(E,ZBasis(K)) : K in nn ];
+        assert #{ myHash(K) : K in fresh } eq #nn;
+        assert forall{ i : i in [1..#nn] | myHash(fresh[i]) eq myHash(nn[i]) }; // E-ideals
+        assert forall{ K : K in fresh | J subset K and K subset EO };
+        // the recursion from the minimal ideals, all the primes at once
+        rec:={@ J @};
+        level:={@ J @};
+        while #level gt 0 do
+            level:=&join[ IntermediateIdeals(EO,M : Minimal:=true) : M in level ];
+            rec join:=level;
+        end while;
+        assert #rec eq #nn and forall{ K : K in rec | K in nn };
+        hs:=func< X | { myHash(K) : K in X } >;
+        mins:=[ K : K in fresh | K ne J and not exists{ L : L in fresh | L ne J and L ne K and L subset K } ];
+        assert hs(IntermediateIdeals(EO,J : Minimal:=true)) eq hs(mins);
+        maxs:=[ K : K in fresh | K ne EO and not exists{ L : L in fresh | L ne EO and L ne K and K subset L } ];
+        assert hs(IntermediateIdeals(EO,J : Maximal:=true)) eq hs(maxs);
+        mr:=IntermediateIdeals(EO,J : PrescribedMultiplicatorRing:=true);
+        assert hs(mr) eq hs([ K : K in fresh | MultiplicatorRing(K) eq E ]);
+        assert (#mr eq 0) eq (J ne Conductor(E));
+        te:=[ K : K in fresh | O!!K eq O!!EO ];
+        assert hs(IntermediateIdeals(EO,J,O)) eq hs(te);
+        assert hs(IntermediateIdeals(EO,J,O : PrescribedMultiplicatorRing:=true)) eq hs([ K : K in te | MultiplicatorRing(K) eq E ]);
+    end for;
+    // For E = Z[4i] in Q(i), (J:J) = O for J = 2*EO, and [O:E] = 4: the condition at the primes not
+    // dividing [EO:J] holds, but every E-ideal K between 2*EO and EO has 2*O*K c K, so (K:K)
+    // contains Z+2*O = Z[2i]: the part at 2 has no ideal.
+    A:=EtaleAlgebra(x^2+16);
+    E:=EquationOrder(A);
+    O:=MaximalOrder(A);
+    EO:=E!!OneIdeal(O);
+    assert #IntermediateIdeals(EO,2*EO) eq 5;
+    assert #IntermediateIdeals(EO,2*EO : PrescribedMultiplicatorRing:=true) eq 0;
+    assert #IntermediateIdeals(EO,2*EO,O : PrescribedMultiplicatorRing:=true) eq 0;
     printf ".";
     // the order O must be contained in (I:I) (the check was the other way round)
     _<x>:=PolynomialRing(Integers());

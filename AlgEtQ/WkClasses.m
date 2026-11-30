@@ -150,10 +150,24 @@ wkicm_bar_with_P_P:=function(I,P,gensU)
     // mat(t) is the matrix in MS representing the multiplication by t on Q, 
     // acting on the right: q(v*t) = q(v)*mat(t).
     // Its rows are the images of the standard basis vectors of Q.
-    mat:=func< t | MS!Matrix([ q((Q.i@@q)*t) : i in [1..dimQ] ]) >;
+    // The forward map q costs about 1 ms per element, and the matrices below would need dimQ
+    // evaluations for each element of zbT. Since q is Z-linear, we evaluate it only on the Z-basis
+    // zbI of I (matrix qzbI) and take q(x) = (coordinates of x in zbI, reduced in k)*qzbI. The
+    // coordinates are integral since every Qpre[i]*t is in I (I is a T-ideal). The preimages Qpre
+    // of the basis of Q do not depend on t: computed once.
+    Qpre:=[ Q.i@@q : i in [1..dimQ] ];
+    zbI:=ZBasis(I);
+    qzbI:=Matrix(k,[ Eltseq(q(b)) : b in zbI ]);
+    zbT:=ZBasis(T);
+    coords:=AbsoluteCoordinates(&cat[ [ Qpre[i]*t : t in zbT ] : i in [1..dimQ] ],I);
+    red:=Matrix(k,[ [ k!Integers()!c : c in cc ] : cc in coords ])*qzbI;
+    // the row i of mat(zbT[j]) is q(Qpre[i]*zbT[j]), the row (i-1)*#zbT+j of red
     // The k-span of the images of a Z-basis of T is the image of A=T/P in End_k(Q):
     // it contains the identity and it is closed under multiplication.
-    A_space:=sub<MS | [ mat(t) : t in ZBasis(T) ]>;
+    mats_zbT:=[ MS!Matrix([ red[(i-1)*#zbT+j] : i in [1..dimQ] ]) : j in [1..#zbT] ];
+    assert2 forall{ j : j in [1..#zbT] | mats_zbT[j] eq
+                                    MS!Matrix([ q(Qpre[i]*zbT[j]) : i in [1..dimQ] ]) };
+    A_space:=sub<MS | mats_zbT >;
     A_basis:=Basis(A_space);
     // If A->End_k(Q) is not injective, then its kernel is (PI:I)/P, which is not zero, so (PI:I) is
     // not contained in S. For every x in (PI:I) and every J as above, we have xJ c xI c PI c J, so
@@ -168,7 +182,11 @@ wkicm_bar_with_P_P:=function(I,P,gensU)
     end if;
     // Matrices representing the action of generators of A^* on Q. Scalar matrices act trivially on
     // subspaces.
-    U_gens:=[ g : g in Seqset([ mat(g) : g in gensU ]) | not IsScalar(g) ];
+    // t:->mat(t) is Z-linear and the elements of gensU are in T, so mat(g) is the combination of
+    // mats_zbT with the coordinates of g in zbT (reduced in k): no evaluation of q.
+    coords_gensU:=AbsoluteCoordinates(gensU,T); // w.r.t. zbT, integral
+    U_gens:=[ g : g in Seqset([ &+[ (k!Integers()!c[j])*mats_zbT[j] : j in [1..#zbT] ]
+                                                            : c in coords_gensU ]) | not IsScalar(g) ];
 
     // Magma's sets of subspaces of a KModule (type ModFld, as Q) are slow: a membership compares
     // the subspaces one by one (about 1.5 ms each for subspaces of GF(11)^4). We keep sets of keys

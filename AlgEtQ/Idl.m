@@ -70,6 +70,57 @@ intrinsic Print(I::AlgEtQIdl)
   printf"Ideal of %o", Order(I);
 end intrinsic;
 
+products_hnf:=function(gens,X : Exact:=false)
+// Given elements gens of an étale algebra A and a lattice X in A, returns H and d as in lattice_hnf
+// for the lattice spanned by the products g*z, for g in gens and z in ZBasis(X). They are computed
+// from the integer matrix of ZBasis(X) (see zb_dM) and the representation matrices of the elements
+// of gens, without products of elements and their coordinates. Here d is a common denominator of
+// the products, not necessarily the smallest one: H is then the HNF of d times their matrix.
+// With Exact:=true, the HNF is computed from the matrix that lattice_hnf builds from the products
+// [ g*z : g in gens, z in ZBasis(X) ]: the same rows, in the same order (g changes fastest), and d
+// is their denominator (the matrix and d are divided by their gcd). So H and d are the ones of
+// lattice_hnf, and HermiteForm (which draws random numbers depending on the matrix) gets the same
+// input; this was also measured a little faster (2026-11-30, dimension 4: about 5%) than the HNF of
+// the matrix with the common denominator.
+    dX,MX:=zb_dM(X);
+    // the representation matrices of the elements of gens, times their denominators: these are
+    // often integral (e.g. for elements of the equation order), which CanChangeRing sees faster
+    // than Denominator
+    Zs:=[]; dRs:=[];
+    for g in gens do
+        R:=RepresentationMatrix(g);
+        is_int,Z:=CanChangeRing(R,Integers());
+        if is_int then
+            Append(~dRs,1);
+        else
+            dR:=Integers()!Denominator(R);
+            Append(~dRs,dR);
+            Z:=crQZ(dR*R);
+        end if;
+        Append(~Zs,Z);
+    end for;
+    l:=LCM(dRs);
+    if l ne 1 then
+        Zs:=[ (l div dRs[k])*Zs[k] : k in [1..#Zs] ];
+    end if;
+    d:=dX*l;
+    if not Exact then
+        M:=VerticalJoin([ MX*Z : Z in Zs ]);
+    else
+        // the j-th row of MX*HorizontalJoin(Zs) is d times the coordinates of z_j*g_1, ...,
+        // z_j*g_m, for z_j the j-th element of ZBasis(X): cut into rows of length dim, these are
+        // the rows in the order above
+        n:=Ncols(MX);
+        M:=Matrix(Integers(),#Zs*Nrows(MX),n,Eltseq(MX*HorizontalJoin(Zs)));
+        e:=GCD(d,GCD(Eltseq(M)));
+        if e ne 1 then
+            d:=d div e;
+            M:=Matrix(Integers(),Nrows(M),n,[ c div e : c in Eltseq(M) ]);
+        end if;
+    end if;
+    return hnf(M),d;
+end function;
+
 CreateAlgEtQIdl:=function(S,gens : ZSpan:=false)
 // Given S::AlgEtQOrd and some generators, creates the new object.
 // The ZBasis is computed only if there are more generators than the dimension of the algebra, or if
@@ -85,15 +136,18 @@ CreateAlgEtQIdl:=function(S,gens : ZSpan:=false)
         // computed later slower.
         // Not with ZSpan: the generators are then replaced by the HNF basis below, which repeated
         // elements do not change (the same H and d), and hashing them costs more than the
-        // repeated rows cost in the HNF (e.g. the products of generators and a Z-basis in '*').
+        // repeated rows cost in the HNF.
         gens:=IndexedSetToSequence({@ g : g in gens @});
     end if;
     if ZSpan or #gens gt AbsoluteDimension(A) then
-        if not ZSpan then
+        if ZSpan then
+            H,d:=lattice_hnf(gens);
+        else
             vprint AlgEtQIdl,3: "CreateAlgEtQIdl: too many gens";
-            gens:=[g*s : g in gens, s in ZBasis(S) ];
+            // the HNF of the products of gens with ZBasis(S), from integer matrices (see
+            // products_hnf)
+            H,d:=products_hnf(gens,S : Exact:=true);
         end if;
-        H,d:=lattice_hnf(gens);
         assert Nrows(H) eq AbsoluteDimension(A);
         I`Hash:=hash_from_hnf(H,d);
         I`ZBasis:=zb_from_dM(A,d,H : hnf:=true);
@@ -321,11 +375,13 @@ intrinsic ZBasis(I::AlgEtQIdl)->SeqEnum[AlgEtQElt]
         assert not assigned I`Hash; //if Hash is assigned then a ZBasis has been computed
         A:=Algebra(I);
         S:=Order(I);
-        gens:=[g*s : g in Generators(I) , s in ZBasis(S) ];
         if #Generators(I) eq 1 then
-            I`ZBasis:=zb_from_seq(A,gens); //gens is a ZBasis of I
+            g:=Generators(I)[1];
+            I`ZBasis:=zb_from_seq(A,[ g*s : s in ZBasis(S) ]); // a ZBasis of I
         else
-            H,d:=lattice_hnf(gens);
+            // the HNF of the products of the generators with ZBasis(S), from integer matrices
+            // (see products_hnf)
+            H,d:=products_hnf(Generators(I),S : Exact:=true);
             assert Nrows(H) eq AbsoluteDimension(A);
             I`Hash:=hash_from_hnf(H,d);
             I`ZBasis:=zb_from_dM(A,d,H : hnf:=true);
@@ -688,11 +744,22 @@ intrinsic '*'(I::AlgEtQIdl , J::AlgEtQIdl ) -> AlgEtQIdl
             // generators of J, Z-basis of I
             costJI:=#gJ*dim + (assigned I`ZBasis select 0 else #gI*dim);
             if costIJ le costJI then
-                zgens:=[ i*z : i in gI, z in ZBasis(J) ];
+                gens:=gI; X:=J;
             else
-                zgens:=[ j*z : j in gJ, z in ZBasis(I) ];
+                gens:=gJ; X:=I;
             end if;
-            out:=CreateAlgEtQIdl(S,zgens : ZSpan:=true);
+            if not assigned X`ZBasis then
+                _:=ZBasis(X);
+            end if;
+            // The HNF of the products is computed from the integer matrix of ZBasis(X) and the
+            // representation matrices of the generators (see products_hnf), without creating the
+            // products and their coordinates: the same matrix as the one of their coordinates,
+            // hence the same HNF, hash and Z-basis, and the same generators (the HNF basis) as
+            // CreateAlgEtQIdl(S,products : ZSpan:=true). The two set the same attributes except
+            // for an output with one generator, in dimension 1, where the ideals have only one
+            // generator and do not get here.
+            H,d:=products_hnf(gens,X : Exact:=true);
+            out:=ideal_from_hnf(S,H,d);
         end if;
         if assigned I`IsInvertible and assigned J`IsInvertible then
             out`IsInvertible:=IsInvertible(I) and IsInvertible(J);
@@ -985,20 +1052,6 @@ intrinsic ColonIdeal(I::AlgEtQIdl,O::AlgEtQOrd)->AlgEtQIdl
     require Order(I) eq O : "The ideal is not defined of the same order";
     return I; //since we require O=Order(I)
 end intrinsic;
-
-products_hnf:=function(gens,X)
-// Given elements gens of an étale algebra A and a lattice X in A, returns H and d as in lattice_hnf
-// for the lattice spanned by the products g*z, for g in gens and z in ZBasis(X). They are computed
-// from the integer matrix of ZBasis(X) (see zb_dM) and the representation matrices of the elements
-// of gens, without products of elements and their coordinates. Here d is a common denominator of
-// the products, not necessarily the smallest one: H is then the HNF of d times their matrix.
-    dX,MX:=zb_dM(X);
-    Rs:=[ RepresentationMatrix(g) : g in gens ];
-    dRs:=[ Integers()!Denominator(R) : R in Rs ];
-    l:=LCM(dRs);
-    M:=VerticalJoin([ MX*((l div dRs[k])*crQZ(dRs[k]*Rs[k])) : k in [1..#Rs] ]);
-    return hnf(M),dX*l;
-end function;
 
 ///## Invertibility and multiplicator ring
 /// Let $I$ be a fractional $R$-ideal.
@@ -1580,6 +1633,70 @@ end intrinsic;
                 assert IpJ eq K and myHash(IpJ) eq myHash(K) and #ZBasis(IpJ) eq dim;
                 assert forall{ I : I in ids[1..k] | I subset IpJ };
             end for;
+        end for;
+        printf ".";
+    end for;
+
+    // The Z-bases computed from the products of generators with a Z-basis (by '*' when the
+    // products of the generators are more than the dimension, by ZBasis for an ideal with several
+    // generators, by Ideal with more generators than the dimension) are computed from integer
+    // matrices, without the products: they are the HNF basis of the products, as computed here
+    // from their coordinates, and the generators of the ideals created with them. Also for
+    // fractional ideals, orders with a Z-basis with denominators, ideals with and without a known
+    // Z-basis.
+    hnf_coords:=function(elts)
+        Q:=Matrix([ AbsoluteCoordinates(z) : z in elts ]);
+        d:=Denominator(Q);
+        H:=HermiteForm(ChangeRing(d*Q,Integers()));
+        return [ [ c/d : c in Eltseq(H[i]) ] : i in [1..Ncols(H)] ];
+    end function;
+    for f in [ x^4+16, (x^2+5)*(x^3-2), (x^2+23)*(x^2+92) ] do
+        A:=EtaleAlgebra(f);
+        dim:=Dimension(A);
+        O:=MaximalOrder(A);
+        for S in [ EquationOrder(A), O, Order([ One(A) ] cat [ 2*z : z in ZBasis(O) ]) ] do
+            // random elements of the product of the primes above 30, so that the ideals are proper
+            // (random elements of S often generate S)
+            P30:=&*PrimesAbove(Ideal(S,[ A!30 ]));
+            gss:=[ [ Random(P30,20) : i in [1..k] ] : k in [2,3,dim,dim+2] ];
+            gss cat:=[ [ g/3 : g in gs ] : gs in gss[1..2] ]; // fractional ideals
+            for gs in gss do
+                I:=Ideal(S,gs);
+                if #Generators(I) gt 1 and not assigned I`ZBasis then
+                    assert [ AbsoluteCoordinates(z) : z in ZBasis(I) ] eq hnf_coords([ g*s : g in gs, s in ZBasis(S) ]);
+                end if;
+                if #gs gt dim then
+                    assert assigned I`ZBasis and Generators(I) eq ZBasis(I);
+                    assert [ AbsoluteCoordinates(z) : z in ZBasis(I) ] eq hnf_coords([ g*s : g in gs, s in ZBasis(S) ]);
+                end if;
+            end for;
+            // fresh ideals for each product, with a Z-basis (HNF, LLL-reduced, or x times the
+            // one of another ideal) or without
+            mk:=function(gs,k)
+                I:=Ideal(S,gs);
+                if k eq 2 then
+                    _:=ZBasis(I);
+                elif k eq 3 then
+                    ZBasisLLL(I);
+                elif k eq 4 then
+                    ZBasisLLL(I); I:=(gs[1]+1)*I;
+                end if;
+                return I;
+            end function;
+            count:=0; // the products computed from the integer matrices
+            for gsI,gsJ in gss, k in [1..4] do
+                I:=mk(gsI,k); J:=mk(gsJ,5-k);
+                gI:=Generators(I); gJ:=Generators(J);
+                IJ:=I*J;
+                // '*' returns the other ideal if one of them is S
+                if #gI gt 1 and #gJ gt 1 and #gI*#gJ gt dim and I ne OneIdeal(S) and J ne OneIdeal(S) then
+                    assert assigned IJ`ZBasis and IJ`ZBasis`hnf and Generators(IJ) eq ZBasis(IJ);
+                    assert [ AbsoluteCoordinates(z) : z in ZBasis(IJ) ] eq hnf_coords([ g*z : g in gI, z in ZBasis(J) ]);
+                    assert myHash(IJ) eq myHash(Ideal(S,[ i*j : i in gI, j in gJ ]));
+                    count+:=1;
+                end if;
+            end for;
+            assert count gt 50;
         end for;
         printf ".";
     end for;

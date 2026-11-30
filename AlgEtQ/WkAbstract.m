@@ -238,18 +238,49 @@ intrinsic WeakEquivalenceClassMonoidAbstract(R::AlgEtQOrd) -> AlgEtQWECM,Map
         W`Order:=R;
 
         arr:=AssociativeArray();
+        // unit[T] is the position in arr[T] of the class of T itself, i.e. of the class whose
+        // representative is an invertible T-ideal; recorded only when arr[T] has at least two
+        // classes, for the cheap test in preimg below
+        unit:=AssociativeArray();
         for T in oo do
-            arr[T]:=[CreateAlgEtQWECMElt(W,R!!I) : I in WKICM_bar(T)];
+            wk:=WKICM_bar(T);
+            arr[T]:=[CreateAlgEtQWECMElt(W,R!!I) : I in wk];
+            if #wk ge 2 then
+                found:=exists(k){ k : k in [1..#wk] | IsInvertible(T!!wk[k]) };
+                assert found;
+                unit[T]:=k;
+            end if;
         end for;
         W`Array:=arr;
         // we now defined the map
         preimg:=function(y)
             assert Order(y) eq R ;
             T:=MultiplicatorRing(y);
-            // not an assert: the exists assigns I, which would be skipped with SetAssertions(0)
-            found:=exists(I){w:w in arr[T]|IsWeaklyEquivalent(Ideal(w),y)};
-            assert found;
-            return I;
+            // arr[T] contains exactly one representative of each weak equivalence class with
+            // multiplicator ring T, and y is one such fractional ideal: y is weakly equivalent to
+            // exactly one candidate. Hence once all the others have been excluded, the last
+            // candidate matches without a test (checked at level 2).
+            cands:=arr[T];
+            if #cands eq 1 then
+                assert2 IsWeaklyEquivalent(Ideal(cands[1]),y);
+                return cands[1];
+            end if;
+            // The class of T first. Since T is the multiplicator ring of y, y is weakly equivalent
+            // to T if and only if (T:y)(y:T)=(T:y)y equals T, that is, iff T!!y is an invertible
+            // T-ideal. IsInvertible needs one colon, IsWeaklyEquivalent two colons and a product.
+            k:=unit[T];
+            if IsInvertible(T!!y) then
+                assert2 IsWeaklyEquivalent(Ideal(cands[k]),y);
+                return cands[k];
+            end if;
+            others:=[ i : i in [1..#cands] | i ne k ];
+            for i in others[1..#others-1] do
+                if IsWeaklyEquivalent(Ideal(cands[i]),y) then
+                    return cands[i];
+                end if;
+            end for;
+            assert2 IsWeaklyEquivalent(Ideal(cands[others[#others]]),y);
+            return cands[others[#others]];
         end function;
 
         w:=map<W->PowerStructure(AlgEtQIdl)|x:->Ideal(x),
@@ -397,7 +428,7 @@ end intrinsic;
 
     printf "### Testing WkAbstract:";
     //AttachSpec("../spec");
-    SetAssertions(1); //no assert2 in this package
+    SetAssertions(1);
     SetClassGroupBounds("GRH");
     _<x>:=PolynomialRing(Integers());
     f:=x^4-1000*x^3-1000*x^2-1000*x-1000;
@@ -578,6 +609,25 @@ end intrinsic;
     W,w:=WeakEquivalenceClassMonoidAbstract(E);
     pos:=[ Index(oo,MultiplicatorRing(w(c))) : c in Classes(W) ];
     assert pos eq Sort(pos);
+    printf ".";
+
+    // the lookup of a class (preimage of the representative map) in an order with overorders
+    // having 1, 2 and more weak classes: the class of T (tested with IsInvertible), the last
+    // candidate (returned without a test) and the others, checked at level 2 and against a scan
+    SetAssertions(2);
+    _<x>:=PolynomialRing(Integers());
+    // the sizes of the arrays: {* 1^^5, 2^^3 *} and {* 1^^21, 2^^10, 4, 5^^4, 6^^2, 8 *}
+    for data in [ <x^3-2,9,2>, <x^4+x^2+4,4,8> ] do
+        A:=EtaleAlgebra(data[1]);
+        R:=Order([data[2]*b : b in ZBasis(MaximalOrder(A))]);
+        W,w:=WeakEquivalenceClassMonoidAbstract(R);
+        assert Max([ #Array(W)[T] : T in OverOrders(R) ]) eq data[3];
+        for c in Classes(W) do
+            I:=RandomUnit(A)*w(c);
+            assert I@@w eq c;
+            assert #[ d : d in Classes(W) | IsWeaklyEquivalent(w(d),I) ] eq 1;
+        end for;
+    end for;
     printf ".";
     SetAssertions(1);
     printf " all good!";

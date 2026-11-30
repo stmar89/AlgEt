@@ -12,7 +12,7 @@ freeze;
 
 declare verbose OverOrders, 1;
 
-import "Ord.m" : op_over_product, order_from_sum, all_in;
+import "Ord.m" : op_over_product, order_from_sum, all_in, create_order, hnf, hash_from_hnf, crQZ, MatrixAtoQ;
 import "FactPrimes.m" : store_as_maximal;
 
 // Attributes of an order R, with the only functions that write them.
@@ -347,12 +347,37 @@ intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrde
             Vq:=RModule([ MatrixAlgebra(F,dV)!Matrix(qpow) ]);
             subs:=[ sub<V|[ V!Eltseq(Vq!b) : b in Basis(W) ]> : W in Submodules(Vq) ];
             // Each minimal overorder S below is the preimage in T of a subalgebra F+W of T/P: since
-            // F=R/P lifts to R and P is in R, S = R + sum R*w_i for lifts w_i of a basis of W. As a
-            // Z-module it is spanned by ZBasis(R) and the products w_i*z, z in ZBasis(R) (w_i
-            // itself is among their Z-combinations): one HNF with Check:=0, without the integrality
-            // tests and the closure loop of Order (the closure is verified there at assertion level
-            // 2).
-            // Any lifts can be taken, since two lifts differ by an element of R.
+            // F=R/P lifts to R and P is in R, S = R + sum R*w_i for lifts w_i to T of a basis of W.
+            // As a Z-module it is spanned by ZBasis(R) and the products w_i*z, z in ZBasis(R) (w_i
+            // itself is among their Z-combinations). Any lifts can be taken, since two lifts differ
+            // by an element of R. The lifts and the products are not computed for each candidate:
+            // with F = F_p[r] (r and the matrix Rinv as in ResidueField), a vector w = sum_i c_i*V.i
+            // of V, with c_i = sum_m e_im*r^m and e_im in [0..p-1], has the lift sum_{i,m}
+            // e_im*l_im, where l_im is a fixed lift of r^m*V.i. So the coordinates of the products of
+            // that lift with ZBasis(R) are sum_{i,m} e_im*BRs[(i,m)], where BRs[(i,m)] is the matrix
+            // of ZBasis(R) times the representation matrix of l_im, and S is created from the HNF of
+            // these rows and of ZBasis(R), as Order(gens : Check:=0) does for more than dim elements
+            // (the same HNF, hash and order, without the elements; the closure is verified at
+            // assertion level 2 below).
+            pows,Rinv:=Explode(P`ResidueField[3]); // set by ResidueField (called by QuotientVS)
+            Fp:=BaseRing(Rinv);
+            f:=Nrows(Rinv); // [F:F_p]
+            _,kP:=ResidueField(P);
+            r:=f eq 1 select One(F) else kP(pows[2]);
+            l_im:=&cat[ [ ((r^m)*V.i)@@mVTtoV@@mTtoVT : m in [0..f-1] ] : i in [1..dV] ];
+            mRB:=MatrixAtoQ(zbR);
+            BRs:=[ mRB*AbsoluteRepresentationMatrix(l) : l in l_im ];
+            prod_rows:=function(w)
+                // the coordinates of the products of a lift of w in V with the elements of ZBasis(R)
+                e:=&cat[ [ Integers()!c : c in Eltseq(Vector(Fp,Eltseq(c0))*Rinv) ] : c0 in Eltseq(V!w) ];
+                return &+[ e[t]*BRs[t] : t in [1..#e] | e[t] ne 0 ];
+            end function;
+            order_from_rows:=function(blocks)
+                // the order spanned over Z by ZBasis(R) and the rows of the matrices in blocks
+                M:=VerticalJoin([ mRB ] cat blocks);
+                d:=Integers()!Denominator(M);
+                return create_order(Algebra(R),[],[],hash_from_hnf(hnf(crQZ(d*M)),d),CheckIsKnownOrder);
+            end function;
             // Type 1: the minimal overorders S with dim_F(S/R)=1, i.e. the invariant lines Fw (the
             // eigenvectors of qpow) such that F+Fw is closed under multiplication.
             type1_ws:=[V|]; // the generators w of the lines of type 1
@@ -361,14 +386,16 @@ intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrde
                 if q eq 2 then
                     // for q eq 2 being an invariant line, hence in the eigenspace of 1, guarantees
                     // that it is mult closed
-                    S:=Order(zbR cat [ (w@@mTV)*z : z in zbR ] : Check:=0, CheckIsKnownOrder:=CheckIsKnownOrder);
+                    S:=order_from_rows([ prod_rows(w) ]);
+                    assert2 S eq Order(zbR cat [ (w@@mTV)*z : z in zbR ] : Check:=0, CheckIsKnownOrder:=false);
                     Include(~output,S);// necessarily minimal, because it has dim 1
                     Append(~type1_ws,w);
                 else
                     wVT:=w@@mVTtoV;
                     w_square:=pow(wVT,2)@mVTtoV;
                     if Rank(Matrix([w,w_square])) eq 1 then
-                        S:=Order(zbR cat [ (wVT@@mTtoVT)*z : z in zbR ] : Check:=0, CheckIsKnownOrder:=CheckIsKnownOrder);
+                        S:=order_from_rows([ prod_rows(w) ]);
+                        assert2 S eq Order(zbR cat [ (wVT@@mTtoVT)*z : z in zbR ] : Check:=0, CheckIsKnownOrder:=false);
                         Include(~output,S); // necessarily minimal, because it has dim 1
                         Append(~type1_ws,w);
                     end if;
@@ -391,7 +418,8 @@ intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrde
                         not exists{ w : w in type1_ws | w in W } and
                         is_ord_inV(W) then
                     assert Dimension(W) ge 2;
-                    S:=Order(zbR cat [ (v@@mTV)*z : v in Basis(W), z in zbR ] : Check:=0, CheckIsKnownOrder:=CheckIsKnownOrder);
+                    S:=order_from_rows([ prod_rows(v) : v in Basis(W) ]);
+                    assert2 S eq Order(zbR cat [ (v@@mTV)*z : v in Basis(W), z in zbR ] : Check:=0, CheckIsKnownOrder:=false);
                     Include(~output,S);
                 end if;
             end for;

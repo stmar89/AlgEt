@@ -13,7 +13,7 @@ freeze;
 
 declare attributes AlgEtQOrd:NonGorensteinPrimes, CohenMacaulayType;
 
-import "Ord.m" : all_but_one;
+import "Idl.m" : all_but_one;
 
 ///# Gorenstein, Bass and Cohen-Macaulay
 /// Let $R$ be an order in an étale algebra $A$ over $\mathbb{Q}$.

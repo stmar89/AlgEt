@@ -12,8 +12,9 @@ freeze;
 
 declare verbose OverOrders, 1;
 
-import "Ord.m" : op_over_product, order_from_sum, all_in, create_order, hnf, hash_from_hnf, crQZ, MatrixAtoQ,
-                 representation_matrix;
+import "Lattices.m" : all_in, hnf, hash_from_hnf, crQZ, MatrixAtoQ, representation_matrix,
+                      int_matrix;
+import "Ord.m" : order_from_sum, create_order;
 import "Quotients.m" : quotient_vs_data;
 import "FactPrimes.m" : store_as_maximal;
 
@@ -192,6 +193,42 @@ sum_of_two_overorders:=function(R,S,T)
     return order_from_sum([S,T]); // as Order(ZBasis(S) cat ZBasis(T) : Check:=0)
 end function;
 
+op_over_product:=function(lists, op)
+// Given non-empty sequences lists[1..n] and a function op of two arguments, returns the sequence of
+// op(...op(op(x_1,x_2),x_3)...,x_n) for all the tuples (x_1,...,x_n) in CartesianProduct(lists), in
+// the same order (the last entry changes fastest). The result for a prefix (x_1,...,x_k) is
+// computed once, and used by all the tuples starting with it: m_1*m_2 + m_1*m_2*m_3 + ... +
+// m_1*...*m_n operations, for lists of sizes m_i, instead of (n-1)*m_1*...*m_n.
+    n:=#lists;
+    if n eq 1 then
+        return lists[1];
+    end if;
+    out:=[];
+    idx:=[ 1 : k in [1..n] ]; // the current tuple
+    pre:=[ lists[1][1] ]; // pre[k] is the result for the first k entries, for k in [1..n-1]
+    for k in [2..n-1] do
+        Append(~pre,op(pre[k-1],lists[k][1]));
+    end for;
+    repeat
+        Append(~out,op(pre[n-1],lists[n][idx[n]]));
+        // the next tuple: the last index changes fastest
+        k:=n;
+        while k ge 1 and idx[k] eq #lists[k] do
+            idx[k]:=1;
+            k-:=1;
+        end while;
+        if k eq 0 then
+            break;
+        end if;
+        idx[k]+:=1;
+        // the results for the prefixes of length k, ..., n-1 change
+        for j in [k..n-1] do
+            pre[j]:=j eq 1 select lists[1][idx[1]] else op(pre[j-1],lists[j][idx[j]]);
+        end for;
+    until false;
+    return out;
+end function;
+
 all_sums_of_local_overorders:=function(R,oo_at_Ps)
 // Returns the sequence cs of all the sequences of positions c=[c_1,...,c_n] with c_k in
 // [1..#oo_at_Ps[k]], and the sequence sums, where sums[i] is the sum of the orders
@@ -356,14 +393,14 @@ intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrde
             // As a Z-module it is spanned by ZBasis(R) and the products w_i*z, z in ZBasis(R) (w_i
             // itself is among their Z-combinations). Any lifts can be taken, since two lifts differ
             // by an element of R. The lifts and the products are not computed for each candidate:
-            // with F = F_p[r] (r and the matrix Rinv as in ResidueField), a vector w = sum_i c_i*V.i
-            // of V, with c_i = sum_m e_im*r^m and e_im in [0..p-1], has the lift sum_{i,m}
-            // e_im*l_im, where l_im is a fixed lift of r^m*V.i. So the coordinates of the products of
-            // that lift with ZBasis(R) are sum_{i,m} e_im*BRs[(i,m)], where BRs[(i,m)] is the matrix
-            // of ZBasis(R) times the representation matrix of l_im, and S is created from the HNF of
-            // these rows and of ZBasis(R), as Order(gens : Check:=0) does for more than dim elements
-            // (the same HNF, hash and order, without the elements; the closure is verified at
-            // assertion level 2 below).
+            // with F = F_p[r] (r and the matrix Rinv as in ResidueField), a vector w = sum_i
+            // c_i*V.i of V, with c_i = sum_m e_im*r^m and e_im in [0..p-1], has the lift sum_{i,m}
+            // e_im*l_im, where l_im is a fixed lift of r^m*V.i. So the coordinates of the products
+            // of that lift with ZBasis(R) are sum_{i,m} e_im*BRs[(i,m)], where BRs[(i,m)] is the
+            // matrix of ZBasis(R) times the representation matrix of l_im, and S is created from
+            // the HNF of these rows and of ZBasis(R), as Order(gens : Check:=0) does for more than
+            // dim elements (the same HNF, hash and order, without the elements; the closure is
+            // verified at assertion level 2 below).
             pows,Rinv:=Explode(P`ResidueField[3]); // set by ResidueField (called by QuotientVS)
             Fp:=BaseRing(Rinv);
             f:=Nrows(Rinv); // [F:F_p]
@@ -373,15 +410,15 @@ intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrde
             mRB:=MatrixAtoQ(zbR);
             BRs:=[ mRB*AbsoluteRepresentationMatrix(l) : l in l_im ];
             prod_rows:=function(w)
-                // the coordinates of the products of a lift of w in V with the elements of ZBasis(R)
+                // the coordinates of the products of a lift of w in V with the elements of
+                // ZBasis(R)
                 e:=&cat[ [ Integers()!c : c in Eltseq(Vector(Fp,Eltseq(c0))*Rinv) ] : c0 in Eltseq(V!w) ];
                 return &+[ e[t]*BRs[t] : t in [1..#e] | e[t] ne 0 ];
             end function;
             order_from_rows:=function(blocks)
                 // the order spanned over Z by ZBasis(R) and the rows of the matrices in blocks
-                M:=VerticalJoin([ mRB ] cat blocks);
-                d:=Integers()!Denominator(M);
-                return create_order(Algebra(R),[],[],hash_from_hnf(hnf(crQZ(d*M)),d),CheckIsKnownOrder);
+                d,M:=int_matrix(VerticalJoin([ mRB ] cat blocks));
+                return create_order(Algebra(R),[],[],hash_from_hnf(hnf(M),d),CheckIsKnownOrder);
             end function;
             // Type 1: the minimal overorders S with dim_F(S/R)=1, i.e. the invariant lines Fw (the
             // eigenvectors of qpow) such that F+Fw is closed under multiplication.

@@ -21,7 +21,8 @@ declare attributes AlgEtQIdl : Index, //stores the index
                               Algebra,
                               MultiplicatorRing,
                               Generators,
-                              ZBasis, // the working Z-basis, a record of format zbasis_fmt (Ord.m)
+                              ZBasis, // the working Z-basis, a record of format zbasis_fmt
+                                      // (Lattices.m)
                               CanonicalZBasis, // the LLL reduction of the HNF, a record of format
                                                // zbasis_fmt: see ZBasisLLLFromHNF
                               KnownPowers, // an associative array storing the known powers of an
@@ -48,10 +49,10 @@ declare attributes AlgEtQIdl : Index, //stores the index
                               ExtensionToMultiplicatorRing; // the ideal S!!I, where S is
                                                             // MultiplicatorRing(I): see '!!'
 
-import "Ord.m" : crQZ , crZQ , hnf , MatrixAtoQ , MatrixQtoA , meet_zbasis , inclusion_matrix ,
-                 lattice_hnf , hash_from_hnf , hnf_from_hash , all_in , zb_from_seq , zb_from_dM ,
-                 zb_seq , zb_dM , replace_zbasis_if_smaller , sum_of_lattices_hnf ,
-                 representation_matrix;
+import "Lattices.m" : crQZ, crZQ, hnf, MatrixAtoQ, MatrixQtoA, meet_zbasis, inclusion_matrix,
+                      lattice_hnf, hash_from_hnf, hnf_from_hash, all_in, zb_from_seq, zb_from_dM,
+                      zb_seq, zb_dM, replace_zbasis_if_smaller, sum_of_lattices_hnf,
+                      representation_matrix, products_hnf, int_matrix, hnf_of;
 import "ShortEltSmallRep.m" : next_short_non_zero_divisor;
 
 ///# Ideals of orders in étale algebras over $\mathbb{Q}$
@@ -69,57 +70,6 @@ intrinsic Print(I::AlgEtQIdl)
 {Prints the ideal.}
   printf"Ideal of %o", Order(I);
 end intrinsic;
-
-products_hnf:=function(gens,X : Exact:=false)
-// Given elements gens of an étale algebra A and a lattice X in A, returns H and d as in lattice_hnf
-// for the lattice spanned by the products g*z, for g in gens and z in ZBasis(X). They are computed
-// from the integer matrix of ZBasis(X) (see zb_dM) and the representation matrices of the elements
-// of gens, without products of elements and their coordinates. Here d is a common denominator of
-// the products, not necessarily the smallest one: H is then the HNF of d times their matrix.
-// With Exact:=true, the HNF is computed from the matrix that lattice_hnf builds from the products
-// [ g*z : g in gens, z in ZBasis(X) ]: the same rows, in the same order (g changes fastest), and d
-// is their denominator (the matrix and d are divided by their gcd). So H and d are the ones of
-// lattice_hnf, and HermiteForm (which draws random numbers depending on the matrix) gets the same
-// input; this was also measured a little faster (2026-11-30, dimension 4: about 5%) than the HNF of
-// the matrix with the common denominator.
-    dX,MX:=zb_dM(X);
-    // the representation matrices of the elements of gens, times their denominators: these are
-    // often integral (e.g. for elements of the equation order), which CanChangeRing sees faster
-    // than Denominator
-    Zs:=[]; dRs:=[];
-    for g in gens do
-        R:=RepresentationMatrix(g);
-        is_int,Z:=CanChangeRing(R,Integers());
-        if is_int then
-            Append(~dRs,1);
-        else
-            dR:=Integers()!Denominator(R);
-            Append(~dRs,dR);
-            Z:=crQZ(dR*R);
-        end if;
-        Append(~Zs,Z);
-    end for;
-    l:=LCM(dRs);
-    if l ne 1 then
-        Zs:=[ (l div dRs[k])*Zs[k] : k in [1..#Zs] ];
-    end if;
-    d:=dX*l;
-    if not Exact then
-        M:=VerticalJoin([ MX*Z : Z in Zs ]);
-    else
-        // the j-th row of MX*HorizontalJoin(Zs) is d times the coordinates of z_j*g_1, ...,
-        // z_j*g_m, for z_j the j-th element of ZBasis(X): cut into rows of length dim, these are
-        // the rows in the order above
-        n:=Ncols(MX);
-        M:=Matrix(Integers(),#Zs*Nrows(MX),n,Eltseq(MX*HorizontalJoin(Zs)));
-        e:=GCD(d,GCD(Eltseq(M)));
-        if e ne 1 then
-            d:=d div e;
-            M:=Matrix(Integers(),Nrows(M),n,[ c div e : c in Eltseq(M) ]);
-        end if;
-    end if;
-    return hnf(M),d;
-end function;
 
 num_gens:=function(I)
 // The number of generators of the ideal I, without creating them: an ideal created from an HNF has
@@ -294,13 +244,13 @@ intrinsic '!!'(T::AlgEtQOrd,I::AlgEtQIdl) -> AlgEtQIdl
     if Order(I) eq T then
         return I;
     elif T subset Order(I) then
-        // I is also a T-ideal, with the same lattice (the generators of I might not generate it over
-        // T, but its Z-basis does). It is created directly with the Z-basis record of I: its
+        // I is also a T-ideal, with the same lattice (the generators of I might not generate it
+        // over T, but its Z-basis does). It is created directly with the Z-basis record of I: its
         // generators are its working Z-basis, created only when they are asked for, as for the
         // ideals created from an HNF (see ideal_from_hnf and Generators). Ideal(T,ZBasis(I)) would
-        // coerce, check and hash the elements of the Z-basis, and then its Z-basis would be replaced
-        // by the one of I: about 0.4 ms per call, two thirds of the time of '!!' in WKICM_4.14
-        // (2026-11-30).
+        // coerce, check and hash the elements of the Z-basis, and then its Z-basis would be
+        // replaced by the one of I: about 0.4 ms per call, two thirds of the time of '!!' in
+        // WKICM_4.14 (2026-11-30).
         _:=ZBasis(I); // computed now if it is not known
         id:=New(AlgEtQIdl);
         id`Algebra:=Algebra(I);
@@ -356,8 +306,8 @@ intrinsic '!!'(T::AlgEtQOrd,I::AlgEtQIdl) -> AlgEtQIdl
             // outputs. The data which depend only on the lattice are copied, as above, and T is
             // the multiplicator ring of out.
             if assigned I`Hash and #Generators(I) gt 1 then
-                d:=I`Hash[1];
-                out`ZBasis:=zb_from_dM(Algebra(I),d,hnf_from_hash(I`Hash,d) : hnf:=true);
+                H,d:=hnf_of(I); // read from the hash
+                out`ZBasis:=zb_from_dM(Algebra(I),d,H : hnf:=true);
                 out`Hash:=I`Hash;
                 if assigned I`HashValue then
                     out`HashValue:=I`HashValue;
@@ -627,10 +577,8 @@ end intrinsic;
 intrinsic Index(I::AlgEtQIdl) -> FldRatElt
 {Given a fractional ideal I returns the determinant of the change of basis from a Z-basis of I to the basis of the parent algebra.}
   if not assigned I`Index then
-    // the determinant of (1/d)*M, see zbasis_fmt in Ord.m
-    if not assigned I`ZBasis then
-      _:=ZBasis(I);
-    end if;
+    // the determinant of (1/d)*M, see zbasis_fmt in Lattices.m (zb_dM computes the Z-basis, if
+    // needed)
     d,M:=zb_dM(I);
     I`Index := Abs(Determinant(M))/d^Nrows(M);
   end if;
@@ -805,9 +753,6 @@ intrinsic '*'(I::AlgEtQIdl , J::AlgEtQIdl ) -> AlgEtQIdl
                 gens:=Generators(I); X:=J;
             else
                 gens:=Generators(J); X:=I;
-            end if;
-            if not assigned X`ZBasis then
-                _:=ZBasis(X);
             end if;
             // The HNF of the products is computed from the integer matrix of ZBasis(X) and the
             // representation matrices of the generators (see products_hnf), without creating the
@@ -993,6 +938,29 @@ intrinsic 'meet'(S::AlgEtQOrd,I::AlgEtQIdl) -> AlgEtQIdl
     return output;
 end intrinsic;
 
+all_but_one:=function(seq, op, one)
+// Given a sequence seq of n elements, an associative and commutative operation op (a function of
+// two arguments, e.g. func< I,J | I meet J >) and its neutral element one, returns rests and suf,
+// where rests[i] is op of all the seq[j] with j ne i, and suf[i] is op of seq[i..n] for i >= 2
+// (suf[1] is not computed and is one, as suf[n+1]). They come from the prefixes and the suffixes:
+// 3n-6 operations for n >= 2, instead of n(n-2) when each rests[i] is computed from scratch, and
+// never more.
+    n:=#seq;
+    suf:=[ one : i in [1..n+1] ];
+    for i in [n..2 by -1] do
+        suf[i]:=i eq n select seq[n] else op(seq[i],suf[i+1]);
+    end for;
+    if n eq 1 then
+        return [ one ],suf;
+    end if;
+    pre:=[ seq[1] ]; // pre[i] is op of seq[1..i], needed up to n-1
+    for i in [2..n-1] do
+        Append(~pre,op(pre[i-1],seq[i]));
+    end for;
+    rests:=[ i eq 1 select suf[2] else i eq n select pre[n-1] else op(pre[i-1],suf[i+1]) : i in [1..n] ];
+    return rests,suf;
+end function;
+
 intrinsic 'meet'(I::AlgEtQIdl, J::AlgEtQIdl) -> AlgEtQIdl
 {Given two fractional ideals over the same order, returns their intersection.}
 // this code is inspired by H.Cohen "Advanced Topics in ...", page 36.
@@ -1043,8 +1011,7 @@ intrinsic ColonIdeal(I::AlgEtQIdl,J::AlgEtQIdl)->AlgEtQIdl
     // computing the denominator of the rational matrix M.
     N:=AbsoluteDimension(A);
     mIinv:=inclusion_matrix(I);
-    dI:=Integers()!Denominator(mIinv);
-    ZIinv:=crQZ(dI*mIinv);
+    dI,ZIinv:=int_matrix(mIinv);
     Rs:=[ RepresentationMatrix(g) : g in Generators(J) ];
     dRs:=[ Integers()!Denominator(R) : R in Rs ];
     d:=dI*LCM(dRs);

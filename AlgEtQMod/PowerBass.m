@@ -28,8 +28,8 @@ freeze;
 
 declare verbose PowerBass, 1;
 
-import "../AlgEtQ/Ord.m" : crQZ , crZQ , Columns , hnf , MatrixAtoQ , MatrixQtoA , zb_from_dM ,
-                            hnf_from_hash;
+import "../AlgEtQ/Lattices.m" : crQZ, crZQ, Columns, hnf, MatrixAtoQ, MatrixQtoA, zb_from_dM,
+                                hnf_from_hash;
 
 /* 
     Let M be an S-module in the K-algebra V.

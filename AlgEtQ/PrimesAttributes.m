@@ -16,7 +16,7 @@ declare attributes AlgEtQIdl : InertiaDegree,
 
 declare verbose Uniformizers, 3;
 
-import "Ord.m" : all_in;
+import "Lattices.m" : all_in;
 
 // we continue the doc of FactPrimes.m
 

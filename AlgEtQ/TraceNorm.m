@@ -20,7 +20,7 @@ declare attributes AlgEtQ : InverseTraceForm; // the inverse of the matrix (Tr(b
                                               // b_1,...,b_n. Written by inverse_trace_form, for
                                               // TraceDualIdeal.
 
-import "Ord.m" : zb_from_seq, inclusion_matrix, MatrixQtoA;
+import "Lattices.m" : zb_from_seq, inclusion_matrix, MatrixQtoA;
 
 ///# Trace and norm
 /// Let $A$ be an étale algebra over $\mathbb{Q}$, with components $K_1\times\cdots\times K_n$.

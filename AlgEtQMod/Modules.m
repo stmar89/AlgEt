@@ -38,17 +38,18 @@ declare attributes AlgEtQMod : Index, //stores the index
                               UniverseAlgebra, // A pair <V,m> where V is the algebra where M lives
                                                // in, and m is the action Algebra(R)->V
                               Generators,
-                              ZBasis, // the working Z-basis, a record of format zbasis_fmt (Ord.m)
+                              ZBasis, // the working Z-basis, a record of format zbasis_fmt
+                                      // (Lattices.m)
                               CanonicalZBasis, // the LLL reduction of the HNF, a record of format
                                                // zbasis_fmt: see ZBasisLLLFromHNF
                               IsDirectSumOfIdeals,
                               Hash, // the sequence returned by myHash
                               HashValue; // the integer returned by Hash
 
-import "../AlgEtQ/Ord.m" : crZQ , MatrixAtoQ , MatrixQtoA , inclusion_matrix , lattice_hnf , hash_from_hnf , all_in ,
-                           hnf , zb_from_seq , zb_from_dM , zb_seq , zb_dM , replace_zbasis_if_smaller ,
-                           representation_matrix;
-import "../AlgEtQ/ZBasisLLL.m" : lll_zbasis , canonical_zbasis;
+import "../AlgEtQ/Lattices.m" : crZQ, MatrixAtoQ, MatrixQtoA, inclusion_matrix, lattice_hnf,
+                                hash_from_hnf, all_in, hnf, zb_from_seq, zb_from_dM, zb_seq, zb_dM,
+                                replace_zbasis_if_smaller, representation_matrix, lll_zbasis,
+                                canonical_zbasis;
 import "PowerBass.m" : is_pure_power_internal;
 import "../AlgEtQ/Quotients.m" : quotient_from_zbases;
 
@@ -339,10 +340,8 @@ end intrinsic;
 intrinsic Index(T::AlgEtQMod) -> FldRatElt
 {Given an ideal T computes its index with respect to the basis of the algebra of T as a free Z-module.}
   if not assigned T`Index then
-    // the determinant of (1/d)*M, see zbasis_fmt in Ord.m
-    if not assigned T`ZBasis then
-      _:=ZBasis(T);
-    end if;
+    // the determinant of (1/d)*M, see zbasis_fmt in Lattices.m (zb_dM computes the Z-basis, if
+    // needed)
     d,M:=zb_dM(T);
     T`Index := Abs(Determinant(M))/d^Nrows(M);
   end if;

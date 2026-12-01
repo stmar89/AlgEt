@@ -15,7 +15,7 @@ declare verbose AlgEtQHoms, 1;
 
 declare attributes AlgEtQ : HomsToC;
 
-import "Ord.m" : MatrixAtoQ , MatrixQtoA;
+import "Lattices.m" : MatrixAtoQ, MatrixQtoA;
 ///# Homomorphisms of étale algebras over $\mathbb{Q}$
 /// Let $A$ be an étale algebra over $\mathbb{Q}$. By a `homomorphism` from $A$ to some $\mathbb{Q}$-algbra, we mean a unital $\mathbb{Q}$-algbra homomorphisms.
 

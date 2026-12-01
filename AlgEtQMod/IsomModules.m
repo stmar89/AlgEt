@@ -28,7 +28,7 @@ freeze;
 
 declare verbose IsomModules, 2;
 
-import "../AlgEtQ/Ord.m" : crQZ,crZQ,Columns;
+import "../AlgEtQ/Lattices.m" : crQZ, crZQ, Columns;
 import "PowerBass.m" : is_pure_power_internal;
 
 /* TODO

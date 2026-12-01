@@ -11,10 +11,8 @@
 
 freeze;
 
-declare verbose ZBasisLLL, 2;
-
-import "Ord.m" : MatrixAtoQ , MatrixQtoA, crQZ, crZQ, hash_from_hnf, hnf_from_hash, lattice_hnf,
-                 zb_from_seq, zb_from_dM, zb_seq, zb_dM, zb_inv, replace_zbasis_if_smaller;
+import "Lattices.m" : MatrixAtoQ, hash_from_hnf, lattice_hnf, zb_from_seq, zb_seq, inclusion_matrix,
+                      replace_zbasis_if_smaller, lll_zbasis, canonical_zbasis;
 
 ///# LLL-reduction of $\mathbb{Z}$-bases
 /// Whenever we call the intrinsic `ZBasis` for an order or a fractional ideal, we are computing a $\mathbb{Z}$-basis. This is produced directly from the known generators. This elements might have large coefficients making certain operation considerable slower. One can then reduce the given basis using the LLL algorithm to get better coefficients. While this procedure might cost some time, it is often convenient to perform this reduction if the ideal or the order are supposed to be used further.
@@ -26,52 +24,6 @@ import "Ord.m" : MatrixAtoQ , MatrixQtoA, crQZ, crZQ, hash_from_hnf, hnf_from_ha
 //------------
 // LLL - Reduce ZBasis. This should be called whenever we are storing some orders or ideals.
 //------------
-
-max_abs:=function(X)
-// the maximum of the absolute values of the entries of the integer matrix X
-    E:=Eltseq(X);
-    return Max(Max(E),-Min(E));
-end function;
-
-lll_zbasis:=function(X)
-// Given a lattice X (an order, a fractional ideal or a module) with a working Z-basis (see
-// zbasis_fmt in Ord.m), returns the record of an LLL reduction of it. The hash of X is stored if it
-// was not known: the HNF is computed anyway.
-// Let d and M be as in zbasis_fmt (M = d times the matrix of the coordinates of the basis).
-// The entries of the HNF H of M are bounded by its pivots, while the entries of M are not:
-// if H has smaller entries, we LLL-reduce it instead, which is much faster.
-// Otherwise, for example if the basis is already (almost) reduced, we LLL-reduce M itself,
-// since starting from the HNF would undo the reduction already present in the basis.
-// Working with the integer matrix M is also faster than calling LLL on a rational matrix.
-// H can be read from the hash, if known: otherwise we compute it, and the hash comes for free.
-    Z:=X`ZBasis;
-    d,M:=zb_dM(X);
-    if assigned X`Hash then
-        H:=hnf_from_hash(X`Hash,d);
-        assert2 H eq HermiteForm(M);
-    elif Z`hnf then
-        H:=M;
-        X`Hash:=hash_from_hnf(H,d);
-    else
-        H:=HermiteForm(M); // M is square of full rank, so H has no zero rows
-        assert2 Rank(H) eq Nrows(H);
-        X`Hash:=hash_from_hnf(H,d);
-    end if;
-    use_hnf:=max_abs(H) lt max_abs(M);
-    vprintf ZBasisLLL, 2 : "lll_zbasis: max entry of the basis has %o bits, of the HNF %o bits. Using the %o.\n",
-                            Ilog2(max_abs(M)+1), Ilog2(max_abs(H)+1), use_hnf select "HNF" else "basis";
-    L:=LLL(use_hnf select H else M);
-    assert2 HermiteForm(L) eq H; // same lattice
-    return zb_from_dM(Z`A,d,L : lll:=true);
-end function;
-
-canonical_zbasis:=function(X)
-// Given a lattice X (an order, a fractional ideal or a module), returns the record (see zbasis_fmt
-// in Ord.m) of the LLL reduction of its HNF, read from the hash: it depends only on the lattice.
-    h:=myHash(X); // also makes sure that X has a working Z-basis
-    d:=h[1];
-    return zb_from_dM(X`ZBasis`A,d,LLL(hnf_from_hash(h,d)) : lll:=true);
-end function;
 
 /// A procedure that replaces the stored $\mathbb{Z}$-basis with an LLL-reduced one, if this has not been done before.
 intrinsic ZBasisLLL(S::AlgEtQOrd)
@@ -149,11 +101,11 @@ intrinsic ShortElementModulo(x::AlgEtQElt, J::AlgEtQIdl : Canonical:=false) -> A
     require Algebra(x) cmpeq Algebra(J) : "the element and the ideal must be in the same algebra";
     if Canonical then
         zb:=ZBasisLLLFromHNF(J);
-        Minv:=zb_inv(J : att:="CanonicalZBasis");
+        Minv:=inclusion_matrix(J : att:="CanonicalZBasis");
     else
         ZBasisLLL(J);
         zb:=ZBasis(J);
-        Minv:=zb_inv(J);
+        Minv:=inclusion_matrix(J);
     end if;
     c:=Eltseq(MatrixAtoQ([x])*Minv); // the coordinates of x with respect to zb
     // We round with Floor(e+1/2), since it commutes with adding integers: hence the output depends

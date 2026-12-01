@@ -11,7 +11,7 @@
 
 freeze;
 
-import "Ord.m" : MatrixAtoQ , MatrixQtoA , inclusion_matrix ;
+import "Lattices.m" : MatrixAtoQ, MatrixQtoA, inclusion_matrix;
 
 declare verbose Quotients, 1;
 

@@ -9,8 +9,8 @@
 freeze;
 declare verbose IntermediateIdeals, 2;
 
-import "Ord.m" : MatrixAtoQ, MatrixQtoA, representation_matrix, crQZ, crZQ, zb_dM, inclusion_matrix,
-                 hnf, sum_of_lattices_hnf;
+import "Lattices.m" : MatrixAtoQ, MatrixQtoA, representation_matrix, crQZ, crZQ, zb_dM,
+                      inclusion_matrix, hnf, sum_of_lattices_hnf;
 import "Quotients.m" : fp_quotient_data;
 import "Idl.m" : CreateAlgEtQIdl, ideal_from_hnf;
 

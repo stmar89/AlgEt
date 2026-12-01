@@ -12,7 +12,8 @@
 freeze;
 
 import "OverOrders.m" : store_overorders;
-import "Ord.m" : zb_from_seq, order_from_closed_span;
+import "Lattices.m" : zb_from_seq;
+import "Ord.m" : order_from_closed_span;
 
 RemoveBlanks:=function(str)
 // given a string str removes the blank spaces

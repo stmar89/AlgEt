@@ -19,9 +19,10 @@ declare attributes AlgEtQOrd:   WKICM,
                                 WKICM_bar;
 import "LowCohenMacaulayType.m" : wkicm_bar_CM_type2;
 import "OverOrders.m" : store_overorders;
-import "Ord.m" : all_but_one, order_from_sum, representation_matrix, crQZ, sum_of_lattices_hnf;
+import "Lattices.m" : representation_matrix, crQZ, sum_of_lattices_hnf;
+import "Ord.m" : order_from_sum;
 import "Quotients.m" : quotient_vs_data;
-import "Idl.m" : CreateAlgEtQIdl, ideal_from_hnf;
+import "Idl.m" : CreateAlgEtQIdl, ideal_from_hnf, all_but_one;
 
 
 ///# Weak equivalence class monoid

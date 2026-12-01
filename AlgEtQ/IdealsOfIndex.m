@@ -13,7 +13,7 @@ freeze;
 
 declare verbose IdealsOfIndex, 2;
 
-import "Ord.m" : hnf, zb_dM;
+import "Lattices.m" : hnf, zb_dM;
 import "Idl.m" : ideal_from_hnf;
 
 ///# Ideals with prescribed index
@@ -164,10 +164,7 @@ meets_coprime_indices:=function(S,Jss,Ns)
     // the <d,M> of the Z-bases of the J in Js (see zb_dM)
         out:=[];
         for J in Js do
-            if not assigned J`ZBasis then
-                _:=ZBasis(J);
-            end if;
-            d,M:=zb_dM(J);
+            d,M:=zb_dM(J); // it computes ZBasis(J), if needed
             Append(~out,<d,M>);
         end for;
         return out;

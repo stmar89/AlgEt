@@ -6,6 +6,7 @@ NF.m
 AlgEtAttributes.m
 Elt.m
 Homs.m
+Lattices.m
 Ord.m
 Idl.m
 ZBasisLLL.m

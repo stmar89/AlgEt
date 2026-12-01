@@ -13,7 +13,7 @@ freeze;
 
 declare verbose FactPrimes, 3;
 
-import "Ord.m" : all_in, zb_dM, zb_inv, hnf, MatrixAtoQ;
+import "Lattices.m" : all_in, zb_dM, inclusion_matrix, hnf, MatrixAtoQ;
 import "Idl.m" : ideal_from_hnf;
 
 declare attributes AlgEtQOrd :
@@ -60,7 +60,7 @@ fp_multiplication:=function(S,p)
     n:=#zb;
     F:=GF(p);
     V:=VectorSpace(F,n);
-    BQinv:=zb_inv(S); // the inclusion matrix of S
+    BQinv:=inclusion_matrix(S);
     if not assigned S`MultiplicationMatrices or not IsIdentical(S`MultiplicationMatrices[2],zb) then
         S`MultiplicationMatrices:=<[ ChangeRing(RepresentationMatrix(z,S),Integers()) : z in zb ],zb>;
     end if;

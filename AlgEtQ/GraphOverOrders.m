@@ -16,7 +16,7 @@ declare verbose GraphOverOrders, 1;
 declare attributes AlgEtQOrd : GraphOverOrders;
 
 import "OverOrders.m" : positions_of_overorders;
-import "Ord.m" : all_in;
+import "Lattices.m" : all_in;
 
 ///## Lattice of inclusions of the overorders
 

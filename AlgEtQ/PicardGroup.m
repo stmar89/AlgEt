@@ -22,7 +22,8 @@ declare verbose ResidueRingUnits, 3;
 //    used by the Picard groups of the non-maximal orders; the other readers use the first three
 //    entries.
 //  - conductor_sequence: the function conductor_sequence (see conductor_sequence_fmt).
-import "Ord.m" : all_but_one, all_in;
+import "Lattices.m" : all_in;
+import "Idl.m" : all_but_one;
 
 declare attributes AlgEtQOrd: PicardGroup,
                               UnitGroup,

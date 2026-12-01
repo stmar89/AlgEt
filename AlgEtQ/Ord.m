@@ -13,13 +13,12 @@ freeze;
 
 declare verbose AlgEtQOrd, 3;
 
-// the replacements of the working Z-basis of orders, ideals and modules, see
-// replace_zbasis_if_smaller
-declare verbose ZBasis, 2;
-
 declare type AlgEtQOrd;
 
-import "Elt.m" : CreateAlgEtQElt;
+import "Lattices.m" : crZQ, hnf, MatrixAtoQ, MatrixQtoA, lattice_hnf, hash_from_hnf, zb_from_seq,
+                      zb_from_dM, zb_seq, zb_dM, replace_zbasis_if_smaller, inclusion_matrix,
+                      all_in, representation_matrix, sum_of_lattices_hnf, meet_zbasis,
+                      closure_step_hnf, hnf_of, is_closed;
 
 declare attributes AlgEtQ : MaximalOrder,
                            ProductOfEquationOrders,
@@ -68,311 +67,6 @@ intrinsic IsCoercible(S::AlgEtQOrd, x::.) -> BoolElt, Any
     end if;
 end intrinsic;
 
-//----------
-// Auxiliary functions
-//----------
-
-crZQ:=function(M)
-//given a matrix M over the Integers() changes the base ring to Rationals()
-    return ChangeRing(M,Rationals());
-end function;
-
-crQZ:=function(M)
-//given a matrix M over the Rationals() changes the base ring to Integers()
-    return ChangeRing(M,Integers());
-end function;
-
-Columns:=function(M)
-    return Rows(Transpose(M));
-end function;
-
-hnf:=function(M)
-//input: a matrix over the Integers()
-//output: the matrix in HNF, without the zero rows
-// HermiteForm puts the zero rows at the bottom: we count them, instead of computing the rank (a
-// second echelon form).
-    H:=HermiteForm(M);
-    r:=Nrows(H);
-    while r gt 0 and IsZero(H[r]) do
-        r-:=1;
-    end while;
-    if r lt Nrows(H) then
-        H:=RowSubmatrix(H,r);
-    end if;
-    return H;
-end function;
-
-MatrixAtoQ:=function(gens)
-//input:  a sequence of elements of an AlgEtQ A
-//output: a matrix over Rationals() whose coordinates are the AbsoluteCoordinates of gens
-    return Matrix([AbsoluteCoordinates(g) : g in gens]);
-end function;
-
-MatrixAtoZ:=function(gens)
-//return a matrix with integers entries which rows the elements of gens
-    return crQZ(MatrixAtoQ(gens));
-end function;
-
-MatrixQtoA:=function(A,P)
-//given a matrix with Integer or Rational entries, returns a sequence of elements of A,
-//corresponding to the rows.
-// The absolute basis of A is the concatenation of the bases of the components of A (see
-// AbsoluteBasis). So the j-th component of the element with absolute coordinates s is the element
-// of the j-th number field whose coordinates are the j-th block of s: no arithmetic is needed.
-    nf:=Components(A);
-    assert Ncols(P) eq AbsoluteDimension(A);
-    P:=ChangeRing(P,Rationals());
-    degs:=[ Degree(K) : K in nf ];
-    starts:=[ 1 + &+[ Integers() | degs[k] : k in [1..j-1] ] : j in [1..#nf] ];
-    out:=[];
-    for r in Rows(P) do
-        s:=Eltseq(r);
-        x:=CreateAlgEtQElt(A,< nf[j]!s[starts[j]..starts[j]+degs[j]-1] : j in [1..#nf] >);
-        x`AbsoluteCoordinates:=s;
-        Append(~out,x);
-    end for;
-    return out;
-end function;
-
-// The Hermite normal form of a full Z-lattice L in an étale algebra, and its hash.
-// Let M be the matrix of the coordinates of a Z-basis of L, d a positive integer such that d*M is
-// integral, and H the (upper triangular) Hermite normal form of d*M. The rational matrix (1/d)*H
-// depends only on L: not on the Z-basis, nor on d, since the HNF of c*X is c times the HNF of X for
-// c>0. Orders, fractional ideals and modules are hashed with hash_from_hnf(H,d), see myHash: so the
-// hash can be stored for free wherever H is computed anyway, and conversely H can be read from the
-// hash with hnf_from_hash. Both use only integer operations done by Magma's built-in functions.
-
-lattice_hnf:=function(gens)
-// Given elements of an étale algebra spanning a full Z-lattice L (possibly more than a Z-basis),
-// returns H and d as above, where M is the matrix of the coordinates of gens and d its denominator.
-    M:=MatrixAtoQ(gens);
-    d:=Integers()!Denominator(M);
-    return hnf(crQZ(d*M)),d;
-end function;
-
-hash_from_hnf:=function(H,d)
-// Given H and d as above, returns the hash of L: the denominator e of (1/d)*H followed by the
-// entries of the upper triangular part of (e/d)*H, row by row. With g the gcd of d and of the
-// entries of H, e = d/g and (e/d)*H = H/g.
-    dim:=Nrows(H);
-    assert Ncols(H) eq dim; // a lattice of full rank: a degenerate one would get a truncated hash
-    g:=GCD(d,GCD(Eltseq(H)));
-    entries:=&cat[ Eltseq(H[i])[i..dim] : i in [1..dim] ];
-    if g ne 1 then
-        entries:=[ x div g : x in entries ];
-    end if;
-    return [d div g] cat entries;
-end function;
-
-hnf_from_hash:=function(hash,d)
-// The inverse of hash_from_hnf: given the hash of L and an integer d>0 such that d*M is integral
-// for the matrix M of a Z-basis of L, returns the HNF H of d*M. Since d*M is integral, d is a
-// multiple of the denominator e=hash[1].
-    e:=hash[1];
-    assert d mod e eq 0;
-    T:=UpperTriangularMatrix(hash[2..#hash]); // the entries are filled row by row, as in
-                                              // hash_from_hnf
-    return (d div e)*Matrix(Integers(),Nrows(T),Ncols(T),Eltseq(T));
-end function;
-
-// Z-bases of lattices: orders, fractional ideals and modules.
-// A Z-basis of a lattice X is stored in a record of format zbasis_fmt: the working Z-basis in
-// X`ZBasis (what ZBasis returns and ZBasisLLL reduces, as in v1.0.2), and the canonical one, the
-// LLL reduction of the HNF of the lattice, in X`CanonicalZBasis (see ZBasisLLLFromHNF). The fields
-// hold the same basis in different forms, and each one is computed only when it is needed:
-// - A: the algebra where the elements live (the universe algebra for a module);
-// - seq: the elements;
-// - d, M: the integer matrix M = d*MatrixAtoQ(seq), where d is the denominator of MatrixAtoQ(seq).
-//   It depends only on the lattice (it is the smallest d with d*X in ZZ^n): it is the same for all
-//   the Z-bases of X, and it is X`Hash[1] when the hash is known;
-// - Minv: the inclusion matrix MatrixAtoQ(seq)^-1 = d*M^-1, see inclusion_matrix;
-// - lll: whether the basis is LLL-reduced;
-// - hnf: whether M is the HNF of d*X.
-// The records are written only by the functions below and by ZBasisLLL and ZBasisLLLFromHNF:
-// the forms of a basis cannot get out of step (as the inclusion matrix of an old ZBasis could, when
-// it was a separate attribute).
-zbasis_fmt:=recformat< A, seq : SeqEnum, d : RngIntElt, M : Mtrx, Minv : Mtrx, lll : BoolElt,
-                       hnf : BoolElt >;
-
-zb_from_seq:=function(A,seq : lll:=false, hnf:=false)
-// the record of the Z-basis seq of a lattice in A
-    return rec< zbasis_fmt | A:=A, seq:=seq, lll:=lll, hnf:=hnf >;
-end function;
-
-zb_from_dM:=function(A,d,M : lll:=false, hnf:=false)
-// the record of the Z-basis given by the rows of (1/d)*M, for an integer d>0 and an integer matrix
-// M. Any such d is allowed: d and M are divided by their gcd, so that d is the denominator of
-// (1/d)*M, as in zbasis_fmt.
-    g:=GCD(d,GCD(Eltseq(M)));
-    if g ne 1 then
-        d:=d div g;
-        M:=Matrix(Integers(),Nrows(M),Ncols(M),[ c div g : c in Eltseq(M) ]);
-    end if;
-    return rec< zbasis_fmt | A:=A, d:=d, M:=M, lll:=lll, hnf:=hnf >;
-end function;
-
-zb_seq:=function(X : att:="ZBasis")
-// the elements of the Z-basis of X in the attribute att (which must be assigned), computed from d
-// and M if needed
-    Z:=X``att;
-    if not assigned Z`seq then
-        Z`seq:=MatrixQtoA(Z`A,(1/Z`d)*crZQ(Z`M));
-        X``att:=Z;
-    end if;
-    return Z`seq;
-end function;
-
-zb_dM:=function(X : att:="ZBasis")
-// d and M of the Z-basis of X in the attribute att (which must be assigned), see zbasis_fmt,
-// computed from the elements if needed; d is read from the hash when it is known
-    Z:=X``att;
-    if not assigned Z`d then
-        Q:=MatrixAtoQ(Z`seq);
-        Z`d:=assigned X`Hash select X`Hash[1] else Integers()!Denominator(Q);
-        Z`M:=crQZ(Z`d*Q);
-        X``att:=Z;
-    end if;
-    return Z`d,Z`M;
-end function;
-
-zb_inv:=function(X : att:="ZBasis")
-// the inclusion matrix of the Z-basis of X in the attribute att (which must be assigned)
-    Z:=X``att;
-    if not assigned Z`Minv then
-        d,M:=zb_dM(X : att:=att);
-        Z:=X``att; // zb_dM may have filled d and M
-        Z`Minv:=d*crZQ(M)^-1;
-        X``att:=Z;
-    end if;
-    return Z`Minv;
-end function;
-
-total_bits:=function(M)
-// the number of bits of the entries of the integer matrix M: the measure used to compare two
-// Z-bases of the same lattice (see replace_zbasis_if_smaller). A zero entry counts as one bit: the
-// zeros of an HNF are cheap in the integer arithmetic.
-    return &+[ Ilog2(Abs(c)+1)+1 : c in Eltseq(M) ];
-end function;
-
-replace_zbasis_if_smaller:=function(X,Z : Force:=false)
-// Given a lattice X (an order, a fractional ideal or a module) and a record Z of format zbasis_fmt
-// with another Z-basis of the same lattice, makes Z the working Z-basis of X if X has none, if
-// Force is true, or if Z is smaller: its matrix has at most 3/4 of the bits of the matrix of the
-// working Z-basis (see total_bits). The margin avoids replacing a basis, and with it the
-// coordinates returned by AbsoluteCoordinates, for no measurable gain: in our measurements
-// (2026-11-26) the operations on lattices take the same time with Z-bases whose sizes differ by
-// less, and are slower only with much larger ones (e.g. a*Z-basis, or a skewed basis). Returns
-// whether the working Z-basis was replaced. Every replacement of the working Z-basis goes through
-// this function.
-// The Generators of an ideal or a module with at least dim generators (e.g. the old Z-basis) are
-// replaced with the new Z-basis, as ZBasisLLL does.
-    if assigned X`ZBasis and not Force then
-        d,M:=zb_dM(X);
-        if not assigned Z`d then
-            Z`d:=d;
-            Z`M:=crQZ(d*MatrixAtoQ(Z`seq));
-        end if;
-        assert Z`d eq d; // the denominator depends only on the lattice
-        bX:=total_bits(M);
-        bZ:=total_bits(Z`M);
-        if 4*bZ gt 3*bX then
-            return false;
-        end if;
-        vprintf ZBasis, 1 : "replace_zbasis_if_smaller: the working Z-basis (%o bits) is replaced by a basis with %o bits\n", bX, bZ;
-    end if;
-    X`ZBasis:=Z;
-    if Type(X) ne AlgEtQOrd and assigned X`Generators and #X`Generators ge AbsoluteDimension(Z`A) then
-        X`Generators:=zb_seq(X);
-    end if;
-    return true;
-end function;
-
-sum_of_lattices_hnf:=function(Xs : extra:=[])
-// Given orders or fractional ideals in the same algebra, returns H and d as in lattice_hnf for the
-// lattice spanned by all of them (and by the elements in extra), from the integer matrices of their
-// working Z-bases (see zb_dM): when they are known, the Z-bases are not converted to matrices
-// again, and their elements are not needed.
-    ds:=[]; Ms:=[* *]; // a list: the matrices of the records are square, the one of extra not
-    if #extra gt 0 then
-        Q:=MatrixAtoQ(extra);
-        Append(~ds,Integers()!Denominator(Q));
-        Append(~Ms,crQZ(ds[1]*Q));
-    end if;
-    for X in Xs do
-        if not assigned X`ZBasis then
-            _:=ZBasis(X);
-        end if;
-        dX,MX:=zb_dM(X);
-        Append(~ds,dX);
-        Append(~Ms,MX);
-    end for;
-    d:=LCM(ds);
-    M:=(d div ds[1])*Ms[1];
-    for k in [2..#Ms] do
-        M:=VerticalJoin(M,(d div ds[k])*Ms[k]);
-    end for;
-    return hnf(M),d;
-end function;
-
-all_but_one:=function(seq, op, one)
-// Given a sequence seq of n elements, an associative and commutative operation op (a function of
-// two arguments, e.g. func< I,J | I meet J >) and its neutral element one, returns rests and suf,
-// where rests[i] is op of all the seq[j] with j ne i, and suf[i] is op of seq[i..n] for i >= 2
-// (suf[1] is not computed and is one, as suf[n+1]). They come from the prefixes and the suffixes:
-// 3n-6 operations for n >= 2, instead of n(n-2) when each rests[i] is computed from scratch, and
-// never more.
-    n:=#seq;
-    suf:=[ one : i in [1..n+1] ];
-    for i in [n..2 by -1] do
-        suf[i]:=i eq n select seq[n] else op(seq[i],suf[i+1]);
-    end for;
-    if n eq 1 then
-        return [ one ],suf;
-    end if;
-    pre:=[ seq[1] ]; // pre[i] is op of seq[1..i], needed up to n-1
-    for i in [2..n-1] do
-        Append(~pre,op(pre[i-1],seq[i]));
-    end for;
-    rests:=[ i eq 1 select suf[2] else i eq n select pre[n-1] else op(pre[i-1],suf[i+1]) : i in [1..n] ];
-    return rests,suf;
-end function;
-
-op_over_product:=function(lists, op)
-// Given non-empty sequences lists[1..n] and a function op of two arguments, returns the sequence of
-// op(...op(op(x_1,x_2),x_3)...,x_n) for all the tuples (x_1,...,x_n) in CartesianProduct(lists), in
-// the same order (the last entry changes fastest). The result for a prefix (x_1,...,x_k) is
-// computed once, and used by all the tuples starting with it: m_1*m_2 + m_1*m_2*m_3 + ... +
-// m_1*...*m_n operations, for lists of sizes m_i, instead of (n-1)*m_1*...*m_n.
-    n:=#lists;
-    if n eq 1 then
-        return lists[1];
-    end if;
-    out:=[];
-    idx:=[ 1 : k in [1..n] ]; // the current tuple
-    pre:=[ lists[1][1] ]; // pre[k] is the result for the first k entries, for k in [1..n-1]
-    for k in [2..n-1] do
-        Append(~pre,op(pre[k-1],lists[k][1]));
-    end for;
-    repeat
-        Append(~out,op(pre[n-1],lists[n][idx[n]]));
-        // the next tuple: the last index changes fastest
-        k:=n;
-        while k ge 1 and idx[k] eq #lists[k] do
-            idx[k]:=1;
-            k-:=1;
-        end while;
-        if k eq 0 then
-            break;
-        end if;
-        idx[k]+:=1;
-        // the results for the prefixes of length k, ..., n-1 change
-        for j in [k..n-1] do
-            pre[j]:=j eq 1 select lists[1][idx[1]] else op(pre[j-1],lists[j][idx[j]]);
-        end for;
-    until false;
-    return out;
-end function;
-
 ///hide-none
 
 ///# Orders in étale algebras over $\mathbb{Q}$
@@ -402,7 +96,8 @@ create_order:=function(A,gens,zb,hash,CheckIsKnownOrder)
     end if;
     if #zb eq 0 then
         assert #hash gt 0;
-        R`ZBasis:=zb_from_dM(A,hash[1],hnf_from_hash(hash,hash[1]) : hnf:=true);
+        H,d:=hnf_of(R); // read from the hash
+        R`ZBasis:=zb_from_dM(A,d,H : hnf:=true);
     else
         assert #zb eq dim;
         R`ZBasis:=zb_from_seq(A,zb);
@@ -431,63 +126,9 @@ order_from_sum:=function(Xs)
     H,d:=sum_of_lattices_hnf(Xs);
     assert Nrows(H) eq AbsoluteDimension(A);
     hash:=hash_from_hnf(H,d);
-    if GetAssertions() ge 2 then // the lattice is closed under multiplication
-        zbH:=MatrixQtoA(A,(1/d)*crZQ(H));
-        H2,d2:=lattice_hnf(zbH cat [ z1*z2 : z1,z2 in zbH ]);
-        assert hash_from_hnf(H2,d2) eq hash;
-    end if;
+    // the lattice is closed under multiplication
+    assert2 is_closed(MatrixQtoA(A,(1/d)*crZQ(H)),H,d);
     return create_order(A,[],[],hash,true);
-end function;
-
-closure_step_hnf:=function(A,H,d)
-// A step of the closure loop of Order. Given H and d as in lattice_hnf for a lattice L in A (H is
-// in HNF without zero rows, possibly with fewer rows than the dimension of A), returns H and d for
-// the lattice spanned by L and the products b_i*b_j, for i le j, of the elements b_1, ..., b_r of
-// the Z-basis of L given by the rows of (1/d)*H.
-// The coordinates of the products are computed from integer matrices, as in products_hnf (Idl.m),
-// without the products of elements and their coordinates: for the elements c_i = d*b_i, whose
-// coordinates are the rows of H, the j-th row of H*R(c_i) is d^2 times the coordinates of b_j*b_i,
-// where R(c_i) is the representation matrix of c_i (see RepresentationMatrix). We use the c_i and
-// not the b_i: their coordinates are integers, and R(c_i) is integral when the components of A are
-// given by monic integral polynomials, so that no denominator of a rational matrix is computed.
-// Denominator is slow for rational matrices: it took most of the time of the closure computed with
-// the products of elements, and of a version of this function with the R(b_i) when A has many
-// components (2026-11-30).
-// The HNF is computed from the matrix of the coordinates of b_1, ..., b_r followed by the ones of
-// [ b_i*b_j : j in [i..r] ] for i in [1..r] (the same rows, in the same order, as the matrix of
-// these elements), times their denominator (the integer matrix computed has denominator d^2*l, see
-// below, and the two are divided by their gcd): so H and d are the ones of lattice_hnf, and
-// HermiteForm (which draws random numbers depending on the matrix) gets the same input.
-    r:=Nrows(H);
-    cs:=MatrixQtoA(A,H);
-    // the representation matrices of the c_i, times their denominators
-    Zs:=[]; ls:=[];
-    for z in cs do
-        R:=RepresentationMatrix(z);
-        is_int,Z:=CanChangeRing(R,Integers());
-        if is_int then
-            Append(~ls,1);
-        else
-            lz:=Integers()!Denominator(R);
-            Append(~ls,lz);
-            Z:=crQZ(lz*R);
-        end if;
-        Append(~Zs,Z);
-    end for;
-    l:=LCM(ls);
-    // the rows of (d*l)*H, and of H[i..r]*(l*R(c_i)) for i in [1..r], are D = d^2*l times the
-    // coordinates of the b_i, and of the b_j*b_i = b_i*b_j for j in [i..r]
-    D:=d^2*l;
-    entries:=Eltseq((d*l)*H);
-    for i in [1..r] do
-        entries cat:= Eltseq(RowSubmatrix(H,i,r-i+1)*((l div ls[i])*Zs[i]));
-    end for;
-    e:=GCD(D,GCD(entries));
-    if e ne 1 then
-        D:=D div e;
-        entries:=[ x div e : x in entries ];
-    end if;
-    return hnf(Matrix(Integers(),r+(r*(r+1) div 2),Ncols(H),entries)),D;
 end function;
 
 /// Returns the order generated as an algebra over $\mathbb{Z}$ by a given sequence of elements. The parameter `Check` (default $100$) determines how many times the program tries to obtain a multiplicatively closed lattice by adding the product of the given generators. If `Check` is $0$ then this step is skipped: the $\mathbb{Z}$-span of the given elements is assumed to be closed under multiplication, which is not verified, and it is returned as an order. The parameter `CheckIsKnownOrder` determines whether the program checks if the order is already known, i.e. in the attribute `KnownOrders` of the algebra. The default value is true. The stored $\mathbb{Z}$-basis is LLL reduced.
@@ -566,11 +207,7 @@ intrinsic Order( gens::SeqEnum[AlgEtQElt] : Check:=100 , CheckIsKnownOrder:=true
         zb:=[]; // the LLL-reduced Z-basis is computed from the hash in create_order
         // the lattice is closed under multiplication: it has the same hash as the lattice spanned
         // with the products
-        if GetAssertions() ge 2 then
-            zbH:=MatrixQtoA(A,(1/d)*crZQ(H));
-            H2,d2:=lattice_hnf(zbH cat [ z1*z2 : z1,z2 in zbH ]);
-            assert hash_from_hnf(H2,d2) eq hash;
-        end if;
+        assert2 is_closed(MatrixQtoA(A,(1/d)*crZQ(H)),H,d);
     else
     //we assume that gens is a ZBasis of a multiplicativly closed lattice
         require #gens eq AbsoluteDimension(A) : "with Check:=0 at least as many elements as the dimension are needed";
@@ -578,8 +215,7 @@ intrinsic Order( gens::SeqEnum[AlgEtQElt] : Check:=100 , CheckIsKnownOrder:=true
         // as in the branch above: a lattice of full rank, closed under multiplication
         if GetAssertions() ge 2 then
             H,d:=lattice_hnf(zb);
-            H2,d2:=lattice_hnf(zb cat [ z1*z2 : z1,z2 in zb ]);
-            assert hash_from_hnf(H2,d2) eq hash_from_hnf(H,d);
+            assert is_closed(zb,H,d);
         end if;
     end if;
 
@@ -778,42 +414,6 @@ end intrinsic;
 /// Inclusion testing of elements, orders and ideals in a fixed order is performed by multiplying by the `inclusion matrix`. This matrix, which is stored in an attribute, is the inverse of the matrix with coefficients the $\mathbb{Z}$-basis of the order. If the output of the multiplication has integer coefficients then we have an inclusion.
 /// The same matrix can be used to obtain the coordinates of a sequence of elements with respect to the $\mathbb{Z}$-basis.
 
-inclusion_matrix:=function(O)
-// The inclusion matrix of the working Z-basis of O (an order, a fractional ideal or a module): the
-// inverse of the matrix MatrixAtoQ(ZBasis(O)), stored in the record of the Z-basis (see
-// zbasis_fmt), so that it always belongs to the current Z-basis.
-// This allows to check if an element is in O by simply making one matrix multiplication, rather
-// then solving a system (as in AbsoluteCoordinates). It is much faster.
-    if not assigned O`ZBasis then
-        _:=ZBasis(O); // an ideal or a module whose Z-basis is not computed yet
-    end if;
-    return zb_inv(O);
-end function;
-
-all_in:=function(seq,X)
-// Given a sequence of elements of the algebra of X, an order, a fractional ideal or a module
-// (anything with a ZBasis), returns whether all of them are in X: one matrix for all the elements,
-// one product with the inclusion matrix, and one test that the product is integral (CanChangeRing
-// is about 8 times faster than testing the entries one by one with IsCoercible).
-    if #seq eq 0 then
-        return true;
-    end if;
-    Minv:=inclusion_matrix(X);
-    is_in:=CanChangeRing(MatrixAtoQ(seq)*Minv,Integers()); // only the first of its two values
-    return is_in;
-end function;
-
-representation_matrix:=function(x,X)
-// The matrix of the multiplication by x in the coordinates of the working Z-basis zb of X (an
-// order, a fractional ideal or a module, with x in its algebra): row j contains the coordinates of
-// x*zb[j]. With B the matrix of the absolute coordinates of zb (one row for each element) and R the
-// matrix of x in the absolute basis (RepresentationMatrix), it is B*R*B^-1, where B^-1 is the
-// inclusion matrix: no products of elements are needed.
-    Minv:=inclusion_matrix(X); // also computes the Z-basis of an ideal or a module, if needed
-    d,M:=zb_dM(X); // M = d*B, an integer matrix
-    return (1/d)*crZQ(M)*RepresentationMatrix(x)*Minv;
-end function;
-
 intrinsic 'in'(x::AlgEtQElt,O::AlgEtQOrd) -> BoolElt
 {Inclusion of an element in the order.}
     require Algebra(x) cmpeq Algebra(O) : "the algebra is not the same";
@@ -992,43 +592,6 @@ intrinsic '*'(O1::AlgEtQOrd,O2::AlgEtQOrd)->AlgEtQOrd
     gens:=Setseq( Seqset(Generators(O1) cat Generators(O2)) );
     return Order(gens);
 end intrinsic;
-
-meet_zbasis:=function(X1,X2)
-// Given two orders or fractional ideals (or one of each) in the same algebra, returns the record
-// (see zbasis_fmt) of the HNF Z-basis of the intersection of their lattices, without its elements,
-// and its hash.
-// The intersection depends only on the lattices: when the hash of X is known, d times the HNF of
-// its lattice is read from the hash (hnf_from_hash, for any multiple d of hash[1]); otherwise the
-// integer matrix of its working Z-basis is used (see zb_dM).
-    A:=Algebra(X1);
-    N:=AbsoluteDimension(A);
-    Ms:=[* *]; ds:=[];
-    for X in [* X1, X2 *] do
-        if assigned X`Hash then
-            Append(~Ms,X`Hash);
-            Append(~ds,X`Hash[1]);
-        else
-            if not assigned X`ZBasis then
-                _:=ZBasis(X);
-            end if;
-            dX,MX:=zb_dM(X);
-            Append(~Ms,MX);
-            Append(~ds,dX);
-        end if;
-    end for;
-    d:=LCM(ds);
-    scaled:=func< M,dX | Type(M) eq SeqEnum select hnf_from_hash(M,d) else (d div dX)*M >;
-    MI:=scaled(Ms[1],ds[1]);
-    MJ:=scaled(Ms[2],ds[2]);
-    MZ:=ZeroMatrix(Integers(),N,N);
-    M:=Matrix(HorizontalJoin(VerticalJoin(MI,MJ),VerticalJoin(MI,MZ)));
-    M:=hnf(M);
-    //the hnf of zb1 meet zb2 is the lower-right quadrant of M
-    P:=Matrix(N,N,[M[i,j] : i,j in [N+1..2*N]]);
-    // A block of a matrix in HNF is in HNF: P is the HNF of d times the matrix of a Z-basis of the
-    // intersection, so its hash is free (see lattice_hnf).
-    return zb_from_dM(A,d,P : hnf:=true),hash_from_hnf(P,d);
-end function;
 
 intrinsic 'meet'(O1::AlgEtQOrd,O2::AlgEtQOrd)->AlgEtQOrd
 {Returns the order given by the intersection of two given orders.}

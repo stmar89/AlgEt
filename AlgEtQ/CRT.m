@@ -16,7 +16,7 @@ declare verbose CRT, 2;
 declare attributes AlgEtQOrd : CRT_data;
 declare attributes AlgEtQIdl : CRT_data;
 
-import "Ord.m" : crQZ , crZQ , MatrixAtoQ , all_in , zb_dM;
+import "Lattices.m" : crQZ, crZQ, MatrixAtoQ, all_in, zb_dM;
 
 ///## Chinese remainder theorem
 /// Let $I$ and $J$ be integral fractional ideals over the same order $S$ in an étale algebra.
@@ -46,7 +46,8 @@ import "Ord.m" : crQZ , crZQ , MatrixAtoQ , all_in , zb_dM;
 CRT_data_order:=function(S)
     if not assigned S`CRT_data then
         zS:=ZBasis(S);
-        d,MS:=zb_dM(S); // MS = d*MatrixAtoQ(zS), with d its denominator (see zbasis_fmt in Ord.m)
+        d,MS:=zb_dM(S); // MS = d*MatrixAtoQ(zS), with d its denominator (see zbasis_fmt in
+                        // Lattices.m)
         M:=VerticalJoin(MS,ZeroMatrix(Integers(),#zS));
         H,V:=HermiteForm(M); // V*M eq H
         cc:=AbsoluteCoordinates([One(Algebra(S))],S)[1];

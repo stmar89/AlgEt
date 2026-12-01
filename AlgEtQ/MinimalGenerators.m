@@ -15,7 +15,7 @@ freeze;
 // TwoGeneratingSet
 //------------
 import "ShortEltSmallRep.m" : next_short_non_zero_divisor;
-import "Ord.m" : zb_from_seq;
+import "Lattices.m" : zb_from_seq;
 
 ///## Two-generating set
 

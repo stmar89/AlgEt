@@ -15,9 +15,8 @@ declare verbose ShortEltSmallRep, 2;
 
 declare attributes AlgEtQIdl : ShortElement, SmallRepresentative;
 
-declare attributes AlgEtQ : AbsoluteBasisRepresentationMatrices; // see abs_basis_rep_matrices
-
-import "Ord.m" : crQZ, crZQ, hnf, inclusion_matrix, zb_dM, zb_from_dM;
+import "Lattices.m" : crQZ, crZQ, hnf, inclusion_matrix, zb_dM, zb_from_dM, abs_basis_rep_matrices,
+                      int_matrix;
 import "Idl.m" : num_gens, copy_of_stored_ideal;
 
 ///# Short Elements
@@ -112,20 +111,6 @@ end intrinsic;
 // SmallRepresentative
 //------------
 
-abs_basis_rep_matrices:=function(A)
-// Returns dT and the integer matrix T whose j-th row contains the entries, row by row, of dT times
-// RepresentationMatrix(A.j), for the j-th element A.j of the absolute basis of A, where dT is a
-// common denominator. RepresentationMatrix is linear: for x with absolute coordinates c, it is the
-// sum of the c[j]*RepresentationMatrix(A.j). So the representation matrices of the elements given
-// by the rows of an integer matrix M are, row by row, the rows of M*T divided by dT. Stored in A.
-    if not assigned A`AbsoluteBasisRepresentationMatrices then
-        Q:=Matrix(Rationals(),[ Eltseq(RepresentationMatrix(b)) : b in AbsoluteBasis(A) ]);
-        dT:=Integers()!Denominator(Q);
-        A`AbsoluteBasisRepresentationMatrices:=<dT,crQZ(dT*Q)>;
-    end if;
-    return Explode(A`AbsoluteBasisRepresentationMatrices);
-end function;
-
 colon_of_order:=function(J)
 // ColonIdeal(O,J) for the order O of J: the same output, and the same ideal (O:J) stored in J (see
 // ColonIdeal(O,J) in Idl.m), computed from integer matrices when J has more than one generator and
@@ -148,9 +133,7 @@ colon_of_order:=function(J)
     // the generators of J, the rows of (1/dG)*MG: its working Z-basis if they are not stored (see
     // num_gens in Idl.m)
     if assigned J`Generators then
-        Q:=Matrix(Rationals(),[ AbsoluteCoordinates(g) : g in J`Generators ]);
-        dG:=Integers()!Denominator(Q);
-        MG:=crQZ(dG*Q);
+        dG,MG:=int_matrix(Matrix(Rationals(),[ AbsoluteCoordinates(g) : g in J`Generators ]));
     else
         dG,MG:=zb_dM(J);
     end if;
@@ -165,8 +148,7 @@ colon_of_order:=function(J)
     l:=LCM([ D div GCD([ D ] cat Eltseq(G[k])) : k in [1..ng] ]);
     e:=D div l;
     mIinv:=inclusion_matrix(OneIdeal(O));
-    dI:=Integers()!Denominator(mIinv);
-    ZIinv:=crQZ(dI*mIinv);
+    dI,ZIinv:=int_matrix(mIinv);
     // the products l*RepresentationMatrix(g_k)*ZIinv, one below the other
     X:=Matrix(Integers(),ng*N,N,Eltseq(G))*ZIinv;
     if e ne 1 then
@@ -215,7 +197,7 @@ lll_multiple:=function(I,a)
     aI`Algebra:=A;
     aI`Order:=S;
     // a*I has the generators a*g of I. With dim of them, ZBasisLLL replaces them with the reduced
-    // Z-basis (see replace_zbasis_if_smaller in Ord.m): they are not stored, and Generators
+    // Z-basis (see replace_zbasis_if_smaller in Lattices.m): they are not stored, and Generators
     // returns the working Z-basis (see num_gens in Idl.m), the reduced one.
     if num_gens(I) lt N then
         aI`Generators:=IndexedSetToSequence({@ g*a : g in Generators(I) @});

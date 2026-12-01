@@ -17,7 +17,8 @@ declare attributes AlgEtQ : HasComplexConjugate;
 declare attributes AlgEtQOrd : IsConjugateStable;
 declare attributes AlgEtQIdl : IsConjugateStable;
 
-import "Ord.m" : lattice_hnf, hash_from_hnf, MatrixQtoA, crZQ, zb_from_dM, create_order;
+import "Lattices.m" : lattice_hnf, hash_from_hnf, MatrixQtoA, crZQ, zb_from_dM, is_closed;
+import "Ord.m" : create_order;
 
 ///# Complex Conjugation and CM-étale algebras
 /// Let $A$ be an étale algebra over $\mathbb{Q}$ with components $K_1\times\cdots\times K_n$.
@@ -54,10 +55,7 @@ intrinsic IsConjugateStable(O::AlgEtQOrd) -> BoolElt,AlgEtQOrd
         conj:=[ ComplexConjugate(x) : x in ZBasis(O) ];
         H,d:=lattice_hnf(conj);
         hash:=hash_from_hnf(H,d);
-        if GetAssertions() ge 2 then // the lattice is closed under multiplication
-            H2,d2:=lattice_hnf(conj cat [ z1*z2 : z1,z2 in conj ]);
-            assert hash_from_hnf(H2,d2) eq hash;
-        end if;
+        assert2 is_closed(conj,H,d); // the lattice is closed under multiplication
         if hash eq myHash(O) then
             // Ob is not created: O itself is returned, with its attributes
             O`IsConjugateStable:=<true,O>;

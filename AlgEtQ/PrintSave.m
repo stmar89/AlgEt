@@ -12,8 +12,8 @@
 freeze;
 
 import "OverOrders.m" : store_overorders;
-import "Lattices.m" : zb_from_seq;
-import "Ord.m" : order_from_closed_span;
+import "Lattices.m" : zb_from_seq, lattice_hnf;
+import "Ord.m" : create_order;
 
 RemoveBlanks:=function(str)
 // given a string str removes the blank spaces
@@ -91,10 +91,21 @@ intrinsic LoadWKICM(str::MonStgElt) -> AlgEtQOrd
     wk:=data[2];
 
     // The first ideal saved for each overorder S is OneIdeal(S) (PrintWKICM has always saved it
-    // so): its Z-basis is a Z-basis of S, so the order is created without the closure computed by
-    // Order(gens), as the same order (see order_from_closed_span). The closure is verified below,
-    // at every assertion level, where the first ideal is required to be the order.
-    ooR:=[ order_from_closed_span([ A ! s : s in wk[j][1]]) : j in [1..#wk] ];
+    // so): its saved Z-basis is a Z-basis of S. So S is created from it, without the closure under
+    // multiplication computed by Order(gens): one HNF gives the hash, and the saved Z-basis is kept
+    // as the working Z-basis of S, as it is (it is not LLL-reduced again), so that PrintWKICM
+    // of the loaded order prints the same Z-bases. That the saved lattice is an order is verified
+    // at assertion level 2 by create_order, and at every assertion level below, where the first
+    // ideal is required to be the order.
+    dim:=AbsoluteDimension(A);
+    ooR:=[];
+    for j in [1..#wk] do
+        zbS:=[ A!s : s in wk[j][1] ];
+        require #zbS eq dim : "the first ideal of each overorder must be given by a Z-basis";
+        H,d:=lattice_hnf(zbS);
+        require Nrows(H) eq dim : "the first ideal of each overorder must be given by a Z-basis";
+        Append(~ooR,create_order(A : H:=H, d:=d, zb:=zbS, Reduce:=false));
+    end for;
     require #{@ S : S in ooR @} eq #ooR : "the string contains repeated overorders";
     indices:=[ Index(S,ooR[1]) : S in ooR ];
     require forall{ i : i in indices | Denominator(i) eq 1 } : "the first order must be contained in the others";
@@ -128,12 +139,13 @@ intrinsic LoadWKICM(str::MonStgElt) -> AlgEtQOrd
             zbI:=[A!s : s in I];
             IS:=Ideal(S,zbI);
             // The first ideal of each overorder is the order itself (the invertible class). For iI
-            // eq 1, zbI spans the lattice L from which S was created, as the lattice spanned by 1
-            // and L, assumed to be closed under multiplication (see above). For a Z-basis of an
-            // order, S = L and IS = S*L = L*L contains L: Index computes the Z-basis of IS here,
-            // from the products of zbI with ZBasis(S) (before it is set below), so this verifies
-            // that L*L = L.
-            require iI ne 1 or Index(IS) eq Index(S) : "the first ideal of each overorder must be the order";
+            // eq 1, zbI is the Z-basis of the lattice L from which S was created, assumed to be an
+            // order (see above), and IS = S*L = L*L: its hash is computed here from the products of
+            // zbI with ZBasis(S) (before its Z-basis is set below), so this verifies that L*L = L,
+            // that is, that L is an order. Indeed a full lattice L with L*L = L contains 1: it is a
+            // finitely generated module over the ring T = (L:L) and an ideal of T, so (1-e)*L = 0
+            // for some e in L, and L contains a non-zero-divisor, hence e = 1.
+            require iI ne 1 or myHash(IS) eq myHash(S) : "the first ideal of each overorder must be the order";
             IS`MultiplicatorRing:=S;
             IS`ZBasis:=zb_from_seq(A,zbI);
             IS`IsInvertible:=iI eq 1; //only the first is invertible
@@ -193,9 +205,10 @@ end intrinsic;
     printf ".";
 
     // LoadWKICM creates the overorders from their saved Z-bases without the closure computed by
-    // Order (see order_from_closed_span): the same orders as Order, with the same Z-bases and
-    // generators. At assertion level 1, a saved Z-basis of an overorder which spans a lattice not
-    // closed under multiplication gives an error.
+    // Order: the same orders as Order, with the saved Z-bases as working Z-bases (and generators).
+    // So PrintWKICM of the loaded order gives the same string, and the weak equivalence classes
+    // and the overorders are the saved ones. At assertion level 1, a saved Z-basis of an overorder
+    // which spans a lattice which is not an order gives an error.
     A:=EtaleAlgebra(x^3-2);
     a:=PrimitiveElement(A);
     R:=Order([2*a]);
@@ -207,27 +220,47 @@ end intrinsic;
         S:=Order([ A1!s : s in wkS[1] ] : CheckIsKnownOrder:=false); // a new copy
         T:=A1`KnownOrders[Index(A1`KnownOrders,S)]; // the one created by LoadWKICM
         assert not IsIdentical(S,T) and myHash(S) eq myHash(T);
-        assert ZBasis(S) eq ZBasis(T) and Generators(S) eq Generators(T);
+        assert ZBasis(T) eq [ A1!s : s in wkS[1] ] and Generators(T) eq ZBasis(T);
+        assert T in FindOverOrders(R1) and ZBasis(OneIdeal(T)) eq ZBasis(T);
+    end for;
+    assert PrintWKICM(R1) eq str;
+    assert #FindOverOrders(R1) eq #data[2] and #WKICM(R1) eq &+[ #wkS : wkS in data[2] ];
+    assert forall{ I : I in WKICM(R1) | Order(I) eq R1 and I in [ R1!!J : J in WKICM_bar(MultiplicatorRing(I)) ] };
+    for f in [ x^8+16, (x-1)*(x^2+5), x^4+6*x^2+25 ] do
+        E:=EquationOrder(EtaleAlgebra(f));
+        str2:=PrintWKICM(E);
+        assert PrintWKICM(LoadWKICM(str2)) eq str2;
     end for;
     T:=Order([One(A),2*a,2*a^2]);
     assert T in FindOverOrders(R) and T ne R;
     _,s0:=PrintSeqAlgEtQElt(ZBasis(OneIdeal(T)));
     // a lattice which contains R and is not closed under multiplication
     _,s1:=PrintSeqAlgEtQElt([One(A),a,4*a^2]);
+    // a lattice L which is closed under multiplication and does not contain 1, with L*L of the
+    // same index: u*T for a unit u of the maximal order which is not in T
+    u:=a-1;
+    assert IsUnit(u) and not u in T and not One(A) in Ideal(T,u);
+    _,s2:=PrintSeqAlgEtQElt([ u*z : z in ZBasis(OneIdeal(T)) ]);
+    // fewer elements than the dimension, and elements which are not linearly independent
+    _,s3:=PrintSeqAlgEtQElt([One(A),2*a]);
+    _,s4:=PrintSeqAlgEtQElt([One(A),2*a,2*a+1]);
     p:=Position(str,s0);
     assert p gt 0;
-    str1:=Substring(str,1,p-1) cat s1 cat Substring(str,p+#s0,#str-p-#s0+1);
     SetAssertions(1);
     // Magma breaks long error messages into lines at its line width, which differs between
     // machines: the words of the message are compared without the line breaks.
-    failed:=false;
-    try
-        _:=LoadWKICM(str1);
-    catch e
-        failed:="must be the order" in Join(Split(e`Object," \n")," ");
-    end try;
+    for t in [ <s1,"must be the order">, <s2,"must be the order">, <s3,"must be given by a Z-basis">,
+               <s4,"must be given by a Z-basis"> ] do
+        str1:=Substring(str,1,p-1) cat t[1] cat Substring(str,p+#s0,#str-p-#s0+1);
+        failed:=false;
+        try
+            _:=LoadWKICM(str1);
+        catch e
+            failed:=t[2] in Join(Split(e`Object," \n")," ");
+        end try;
+        assert failed;
+    end for;
     SetAssertions(2);
-    assert failed;
     printf ".";
 
     // a string which is not the output of PrintWKICM

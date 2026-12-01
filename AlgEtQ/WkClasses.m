@@ -304,10 +304,12 @@ no_weakly_equivalent_pairs:=function(wk, N)
 end function;
 
 local_orders:=function(S, pp)
-// Given an order S and singular primes pp of S, returns the orders S+P^k*O, for P in pp, where O is
-// the maximal order and k = v_p([O:S]), with p the rational prime below P; and the rational primes.
+// Given an order S and primes pp of S, returns the orders S+P^k*O, for P in pp, where O is the
+// maximal order and k = v_p([O:S]), with p the rational prime below P; and the rational primes.
 // S+P^k*O is locally equal to S at P and to O at every other prime, so its weak equivalence classes
-// are the P-local ones of S, and it has a unique singular prime, the extension of P.
+// are the P-local ones of S, and, if P is singular, it has a unique singular prime, the extension
+// of P (if P is regular, it is O). WKICM calls it with the singular primes of S, and Localization
+// (WkAbstract.m) with any prime.
 // Design note (2026-11-27). The maximal order could be avoided: for each singular prime Q, the
 // overorder M_Q maximal at Q and equal to S elsewhere is obtained by replacing S with the
 // multiplicator ring (Q':Q') of a non-invertible prime Q' above Q until there is none; then S+P^k*O

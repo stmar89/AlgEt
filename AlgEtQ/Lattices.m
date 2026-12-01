@@ -296,7 +296,7 @@ hnf_of:=function(X : Compute:=true)
 // working Z-basis (see zb_dM), or is M itself if it is known to be in HNF, and the hash is stored:
 // the working Z-basis is not replaced (myHash would replace it with H if H is smaller). With
 // Compute:=false nothing is computed: M is returned, which spans the same lattice but is in general
-// not in HNF (enough for a computation which takes an HNF afterwards, e.g. meet_zbasis).
+// not in HNF (enough for a computation which takes an HNF afterwards, e.g. meet_hnf).
     if assigned X`Hash then
         d:=X`Hash[1];
         return hnf_from_hash(X`Hash,d),d;
@@ -465,15 +465,13 @@ sum_of_lattices_hnf:=function(Xs : extra:=[])
     return hnf(M),d;
 end function;
 
-meet_zbasis:=function(X1,X2)
-// Given two orders or fractional ideals (or one of each) in the same algebra, returns the record
-// (see zbasis_fmt) of the HNF Z-basis of the intersection of their lattices, without its elements,
-// and its hash.
+meet_hnf:=function(X1,X2)
+// Given two orders or fractional ideals (or one of each) in the same algebra, returns H and d as in
+// lattice_hnf for the intersection of their lattices.
 // The intersection depends only on the lattices: when the hash of X is known, the HNF of its
 // lattice is read from the hash; otherwise the integer matrix of its working Z-basis is used (see
 // hnf_of with Compute:=false).
-    A:=Algebra(X1);
-    N:=AbsoluteDimension(A);
+    N:=AbsoluteDimension(Algebra(X1));
     M1,d1:=hnf_of(X1 : Compute:=false);
     M2,d2:=hnf_of(X2 : Compute:=false);
     d:=LCM(d1,d2);
@@ -482,11 +480,9 @@ meet_zbasis:=function(X1,X2)
     MZ:=ZeroMatrix(Integers(),N,N);
     M:=Matrix(HorizontalJoin(VerticalJoin(MI,MJ),VerticalJoin(MI,MZ)));
     M:=hnf(M);
-    //the hnf of zb1 meet zb2 is the lower-right quadrant of M
-    P:=Matrix(N,N,[M[i,j] : i,j in [N+1..2*N]]);
-    // A block of a matrix in HNF is in HNF: P is the HNF of d times the matrix of a Z-basis of the
-    // intersection, so its hash is free (see lattice_hnf).
-    return zb_from_hnf(A,P,d);
+    // The HNF of the intersection is the lower-right quadrant of M: a block of a matrix in HNF is
+    // in HNF.
+    return Matrix(N,N,[M[i,j] : i,j in [N+1..2*N]]),d;
 end function;
 
 products_hnf:=function(gens,X : Exact:=false)
@@ -591,15 +587,12 @@ closure_step_hnf:=function(A,H,d)
     return hnf(Matrix(Integers(),r+(r*(r+1) div 2),Ncols(H),entries)),D;
 end function;
 
-is_closed:=function(gens,H,d)
-// Given elements gens spanning a full Z-lattice L, and H and d as in lattice_hnf for L (d need not
-// be the denominator), returns whether L is closed under multiplication: whether L has the same
-// hash as the lattice spanned by gens and the products z1*z2 for z1, z2 in gens. The HNF is
-// computed from the products of elements: this is the check at assertion level 2 of the creation of
-// orders, with the rows it has always had (gens, then the products in the order written below), so
-// that HermiteForm draws the same random numbers. closure_step_hnf checks the same from integer
-// matrices, with other rows.
-    H2,d2:=lattice_hnf(gens cat [ z1*z2 : z1,z2 in gens ]);
+is_closed:=function(A,H,d)
+// Given H and d as in lattice_hnf for a full Z-lattice L in A (d need not be the denominator),
+// returns whether L is closed under multiplication: whether a step of the closure loop of Order
+// gives L again (see closure_step_hnf: from integer matrices, without products of elements). This
+// is the check at assertion level 2 of the creation of orders, see create_order in Ord.m.
+    H2,d2:=closure_step_hnf(A,H,d);
     return hash_from_hnf(H2,d2) eq hash_from_hnf(H,d);
 end function;
 

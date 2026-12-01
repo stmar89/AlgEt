@@ -11,7 +11,7 @@
 
 freeze;
 
-import "Ord.m" : order_from_sum;
+import "WkClasses.m" : local_orders;
 
 declare verbose WkAbstract, 3;
 
@@ -384,11 +384,8 @@ intrinsic Localization(W::AlgEtQWECM,P::AlgEtQIdl)->AlgEtQWECM
 {Given the weak equivalence class monoid of an order R in the etale algebra K and a prime P of R, returns the weak equivalence class monoid of the unique overorder of R which is locally equal to R at P and locally maximal at every other prime. This order is R+P^kO, where O is the maximal order of K and k is a non-negative big-enough integer.}
     R:=Order(W);
     require Order(P) eq R and IsPrime(P) : "P needs to be a maximal ideal of the underlying order of W";
-    O:=MaximalOrder(Algebra(R));
-    p:=MinimalInteger(P); // P meet Z = pZ
-    k:=Valuation(Index(O,R),p);
-    RP:=order_from_sum([* R,O!!P^k *]); // R+P^kO is closed under multiplication
-    return WeakEquivalenceClassMonoidAbstract(RP);
+    RPs:=local_orders(R,[ P ]); // the order R+P^kO
+    return WeakEquivalenceClassMonoidAbstract(RPs[1]);
 end intrinsic;
 
 //////////////////////////////////
@@ -454,6 +451,15 @@ end intrinsic;
     assert #W eq &*[#Localization(W,P) : P in SingularPrimes(E)];
     // 11 is regular
     assert WeakEquivalenceClassMonoidAbstract(MaximalOrder(K)) eq Localization(W,PrimesAbove(11*E)[1]);
+    // the order of the localization at P is E+P^kO, for the maximal order O and k the valuation of
+    // [O:E] at the rational prime below P: an order with at most one singular prime, above P
+    O:=MaximalOrder(K);
+    for P in SingularPrimes(E) cat [ PrimesAbove(11*E)[1] ] do
+        k:=Valuation(Index(O,E),MinimalInteger(P));
+        EP:=Order(Localization(W,P));
+        assert EP eq Order(ZBasis(E) cat ZBasis(O!!P^k) : CheckIsKnownOrder:=false);
+        assert [ OneIdeal(E) meet E!!Q : Q in SingularPrimes(EP) ] eq [ Q : Q in [ P ] | not IsInvertible(Q) ];
+    end for;
     _:=Random(W)*Random(W);
     assert assigned W`MultiplicationTable;
     assert not IsGeneratingSet(W,Idempotents(W));

@@ -12,8 +12,7 @@ freeze;
 
 declare verbose OverOrders, 1;
 
-import "Lattices.m" : all_in, hnf, hash_from_hnf, crQZ, MatrixAtoQ, representation_matrix,
-                      int_matrix;
+import "Lattices.m" : all_in, hnf, crQZ, MatrixAtoQ, representation_matrix, int_matrix;
 import "Ord.m" : order_from_sum, create_order;
 import "Quotients.m" : quotient_vs_data;
 import "FactPrimes.m" : store_as_maximal;
@@ -400,7 +399,7 @@ intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrde
             // matrix of ZBasis(R) times the representation matrix of l_im, and S is created from
             // the HNF of these rows and of ZBasis(R), as Order(gens : Check:=0) does for more than
             // dim elements (the same HNF, hash and order, without the elements; the closure is
-            // verified at assertion level 2 below).
+            // verified at assertion level 2 by create_order, and the rows below).
             pows,Rinv:=Explode(P`ResidueField[3]); // set by ResidueField (called by QuotientVS)
             Fp:=BaseRing(Rinv);
             f:=Nrows(Rinv); // [F:F_p]
@@ -418,7 +417,7 @@ intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrde
             order_from_rows:=function(blocks)
                 // the order spanned over Z by ZBasis(R) and the rows of the matrices in blocks
                 d,M:=int_matrix(VerticalJoin([ mRB ] cat blocks));
-                return create_order(Algebra(R),[],[],hash_from_hnf(hnf(M),d),CheckIsKnownOrder);
+                return create_order(Algebra(R) : H:=hnf(M), d:=d, CheckIsKnownOrder:=CheckIsKnownOrder);
             end function;
             // Type 1: the minimal overorders S with dim_F(S/R)=1, i.e. the invariant lines Fw (the
             // eigenvectors of qpow) such that F+Fw is closed under multiplication.

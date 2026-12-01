@@ -49,12 +49,13 @@ declare attributes AlgEtQIdl : Index, //stores the index
                               ExtensionToMultiplicatorRing; // the ideal S!!I, where S is
                                                             // MultiplicatorRing(I): see '!!'
 
-import "Lattices.m" : crQZ, crZQ, hnf, MatrixAtoQ, MatrixQtoA, meet_zbasis, inclusion_matrix,
+import "Lattices.m" : crQZ, crZQ, hnf, MatrixAtoQ, MatrixQtoA, meet_hnf, inclusion_matrix,
                       lattice_hnf, hash_from_hnf, hnf_from_hash, all_in, zb_from_seq, zb_from_dM,
                       zb_from_hnf, zb_seq, zb_dM, replace_zbasis_if_smaller, sum_of_lattices_hnf,
                       representation_matrix, products_hnf, int_matrix, hnf_of, copy_attributes,
                       lattice_invariants, ideal_lattice_invariants;
 import "ShortEltSmallRep.m" : next_short_non_zero_divisor;
+import "ComplexConj.m" : conjugates;
 
 ///# Ideals of orders in étale algebras over $\mathbb{Q}$
 /// Let $R$ be an order in an étale algebra $A$ over $\mathbb{Q}$.
@@ -203,6 +204,28 @@ ideal_multiple:=function(I,gens : Z:=false)
     aI:=create_ideal(Order(I) : gens:=gens, Z:=Z);
     copy_attributes(aI,I,[ "MultiplicatorRing", "IsInvertible" ]);
     return aI;
+end function;
+
+conjugate_ideal:=function(I,Ob)
+// The complex conjugate of the fractional ideal I, in an étale algebra with complex conjugation
+// (see HasComplexConjugate), as a fractional ideal over Ob, the complex conjugate of the order of
+// I (see conjugate_order in Ord.m). See the intrinsics IsConjugateStable and ComplexConjugate in
+// ComplexConj.m, which call this function.
+// Complex conjugation is a ring automorphism of the algebra: the conjugates of generators of I
+// generate the conjugate ideal over Ob, and the conjugates of a Z-basis of I are a Z-basis of it.
+// So the conjugate ideal gets the conjugates of what I has: of its stored generators, if any, and
+// of its working Z-basis, if it is known. With the Z-basis, its HNF is computed, for the hash:
+// the ideal is compared with I when the order is conjugate stable, and with the hash known the
+// working Z-basis stays the conjugate one (myHash would replace it by the HNF, if this is
+// smaller). The Z-basis is not marked as LLL-reduced when the one of I is: complex conjugation is
+// not an isometry of the absolute coordinates.
+    gens:=assigned I`Generators select conjugates(I`Generators) else [];
+    if not assigned I`ZBasis then
+        return create_ideal(Ob : gens:=gens);
+    end if;
+    zb:=conjugates(ZBasis(I));
+    H,d:=lattice_hnf(zb);
+    return create_ideal(Ob : gens:=gens, Z:=zb_from_seq(Algebra(I),zb), hash:=hash_from_hnf(H,d));
 end function;
 ///hide-none
 
@@ -987,10 +1010,9 @@ intrinsic 'meet'(I::AlgEtQIdl, J::AlgEtQIdl) -> AlgEtQIdl
     if J subset I then
         return J;
     end if;
-    // the HNF basis of the intersection and its hash, which is free (see meet_zbasis): the ideal
-    // is created as by ideal_from_hnf
-    Z,hash:=meet_zbasis(I,J);
-    id:=create_ideal(Order(I) : Z:=Z, hash:=hash);
+    // the ideal is created from the HNF of the intersection of the lattices (see meet_hnf)
+    H,d:=meet_hnf(I,J);
+    id:=ideal_from_hnf(Order(I),H,d);
     pass_primes(id,I,J,"meet");
     return id;
 end intrinsic;
@@ -1083,8 +1105,8 @@ intrinsic IsInvertible(I::AlgEtQIdl) ->BoolElt
             // P*P^-1 = P, so P^-1, which is strictly bigger than O, is contained in (P:P). One
             // colon ideal, compared by the index ((P:P) contains O), instead of the colon (O:P) and
             // the product P*(O:P): measured 15-46% faster. The order (P:P) is created only when it
-            // is not O, as MultiplicatorRing does: creating it, with the lookup among the known
-            // orders, would cost more than the colon.
+            // is not O: creating it, with the lookup among the known orders, would cost more than
+            // the colon.
             if assigned I`MultiplicatorRing then
                 test:=I`MultiplicatorRing eq O;
             else
@@ -1158,9 +1180,8 @@ intrinsic MultiplicatorRing(I::AlgEtQIdl) -> AlgEtQOrd
         elif assigned I`IsInvertible and I`IsInvertible then
             I`MultiplicatorRing:=R;
         else
-            zbS:=ZBasis(ColonIdeal(I,I));
-            S:=Order(zbS : Check:=0 );
-            I`MultiplicatorRing:=S;
+            // the lattice of (I:I) is closed under multiplication and contains 1: no closure needed
+            I`MultiplicatorRing:=Order(ZBasis(ColonIdeal(I,I)) : Check:=0);
         end if;
     end if;
     return I`MultiplicatorRing;
@@ -2010,6 +2031,33 @@ end intrinsic;
                 P2:=Ideal(S,ZBasis(P));
                 assert IsInvertible(P1) eq IsInvertible(P2);
                 assert P1`MultiplicatorRing eq MultiplicatorRing(Ideal(S,ZBasis(P)));
+            end for;
+        end for;
+    end for;
+    printf ".";
+    // The multiplicator ring computed from the colon ideal (I:I), by MultiplicatorRing and by
+    // IsInvertible of a prime: the order with the lattice of (I:I), the largest one over which I is
+    // an ideal. IsInvertible of a prime stores the order of the prime itself (the same object, also
+    // for an order which is not among the known ones) when the prime is invertible.
+    for f in [ (x^2+5)*(x^2+7), x^6+3*x^5+99*x^2+2997 ] do
+        A:=EtaleAlgebra(f); E:=EquationOrder(A);
+        oo:=OverOrders(E);
+        E2:=Order(ZBasis(E) : Check:=0, CheckIsKnownOrder:=false); // equal to E, not a known order
+        for S in [ E, E2 ] do
+            ids:=[ Ideal(S,ZBasis(S!!OneIdeal(T))) : T in oo ] cat [ Ideal(S,ZBasis(P)) : P in PrimesAbove(6*OneIdeal(E)) ];
+            primes:=[ Ideal(S,ZBasis(P)) : P in PrimesAbove(6*OneIdeal(E)) ];
+            for i in [1..#primes] do
+                P:=primes[i]; // an attribute cannot be assigned to a loop variable
+                P`IsPrime:=true;
+                inv:=IsInvertible(P); // it stores the multiplicator ring
+                assert assigned P`MultiplicatorRing and inv eq IsIdentical(P`MultiplicatorRing,S);
+            end for;
+            for I in ids cat primes do
+                M:=MultiplicatorRing(I);
+                C:=ColonIdeal(I,I);
+                assert myHash(M) eq myHash(C) and (M eq S) eq (Index(C) eq Index(S));
+                assert M eq MultiplicatorRing(Ideal(S,ZBasis(I)));
+                assert #[ T : T in oo | forall{ z : z in ZBasis(T) | forall{ g : g in ZBasis(I) | z*g in I } } and M subset T ] eq 1;
             end for;
         end for;
     end for;

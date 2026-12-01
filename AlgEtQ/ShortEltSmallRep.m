@@ -17,7 +17,7 @@ declare attributes AlgEtQIdl : ShortElement, SmallRepresentative;
 
 import "Lattices.m" : crQZ, crZQ, hnf, inclusion_matrix, zb_dM, zb_from_dM, abs_basis_rep_matrices,
                       int_matrix;
-import "Idl.m" : num_gens, distinct, create_ideal, ideal_multiple, copy_of_stored_ideal;
+import "Idl.m" : num_gens, distinct, create_ideal, ideal_multiple;
 
 ///# Short Elements
 /// Let $I$ be a fractional ideal in an étale algebra $A$ over $\mathbb{Q}$.
@@ -166,7 +166,7 @@ colon_of_order:=function(J)
     C:=create_ideal(O : Z:=zb_from_dM(A,det,d*Transpose(Adjoint(H))));
     assert2 C*J subset OneIdeal(O);
     J`ColonIdealOfOrder:=C;
-    return copy_of_stored_ideal(C);
+    return C;
 end function;
 
 lll_multiple:=function(I,a)
@@ -382,15 +382,12 @@ end intrinsic;
                 _:=IsInvertible(I1); _:=IsInvertible(I2); _:=IsInvertible(I3);
             end if;
             aI,a:=SmallRepresentative(I1);
-            C:=ColonIdeal(R,I2);
-            assert ZBasis(ColonIdeal(R,I1)) eq ZBasis(C); // a copy of (R:I1), stored in I1
-            if assigned I1`Inverse then
-                assert ZBasis(I1`Inverse) eq ZBasis(I2`Inverse);
-                C:=I2`Inverse;
-            end if;
-            assert ShortElement(C) eq a;
+            // (R:I2) as SmallRepresentative(I2) would take it: the inverse of I2, if it is known
+            C:=assigned I2`Inverse select I2`Inverse else ColonIdeal(R,I2);
+            assert ShortElement(C) eq a; // first: 'eq' would give C the short element of (R:I1)
+            assert ColonIdeal(R,I1) eq C; // (R:I1), stored in I1
             if assigned aI`InverseData then
-                assert aI`InverseData[1] eq a and ZBasis(aI`InverseData[2]) eq ZBasis(C);
+                assert aI`InverseData[1] eq a and aI`InverseData[2] eq C;
             end if;
             bI:=a*I3;
             ZBasisLLL(bI);

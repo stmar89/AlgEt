@@ -12,8 +12,9 @@
 freeze;
 
 // Z-lattices in étale algebras over Q: the matrices and the lattices below the orders, the
-// fractional ideals and the modules. This file has no intrinsics: its functions are imported by
-// the other files of the packages AlgEtQ and AlgEtQMod.
+// fractional ideals and the modules. This file has no intrinsics: its functions, and the lists of
+// attribute names used with copy_attributes, are imported by the other files of the packages AlgEtQ
+// and AlgEtQMod.
 //
 // Coordinates. An element of an étale algebra A is given by its coordinates in the absolute basis
 // of A (see AbsoluteCoordinates), and a sequence of elements by the rational matrix whose rows are
@@ -313,6 +314,33 @@ hnf_of:=function(X : Compute:=true)
     X`Hash:=hash_from_hnf(H,d);
     return H,d;
 end function;
+
+//----------
+// Attributes shared by objects with the same lattice
+//----------
+
+// The names of the attributes of an order, a fractional ideal or a module which depend only on its
+// lattice: objects with the same lattice may share them (see copy_attributes). The hash (Hash and
+// HashValue) may be given only to an object which has a working Z-basis, since an ideal or a module
+// with a hash has one (see ZBasis): the callers make sure of it. Not among them: the working
+// Z-basis, which is a choice (ZBasisLLL and myHash replace it), and the attributes which depend
+// also on the order, such as Generators and IsInvertible.
+lattice_invariants:=[ "Index", "CanonicalZBasis", "Hash", "HashValue" ];
+// The same for two fractional ideals with the same lattice, over any orders: also the multiplicator
+// ring (I:I) depends only on the lattice. Orders and modules have no such attribute.
+ideal_lattice_invariants:=lattice_invariants cat [ "MultiplicatorRing" ];
+
+copy_attributes:=procedure(X,Y,atts)
+// Copies to X the attributes of Y whose names are in the sequence atts and which are assigned in Y,
+// for X and Y of the same type, or of types which both have these attributes (e.g. an order and a
+// fractional ideal with the same lattice). The caller decides which attributes hold for X, e.g.
+// lattice_invariants for an object with the same lattice as Y.
+    for att in atts do
+        if assigned Y``att then
+            X``att:=Y``att;
+        end if;
+    end for;
+end procedure;
 
 //----------
 // Inclusion and coordinates

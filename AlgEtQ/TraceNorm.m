@@ -20,7 +20,7 @@ declare attributes AlgEtQ : InverseTraceForm; // the inverse of the matrix (Tr(b
                                               // b_1,...,b_n. Written by inverse_trace_form, for
                                               // TraceDualIdeal.
 
-import "Lattices.m" : inclusion_matrix, MatrixQtoA;
+import "Lattices.m" : inclusion_matrix, MatrixQtoA, copy_attributes;
 import "Idl.m" : ideal_with_zbasis;
 
 ///# Trace and norm
@@ -113,10 +113,8 @@ intrinsic TraceDualIdeal(I::AlgEtQIdl) -> AlgEtQIdl
         assert2 Matrix(Rationals(),[ [ AbsoluteTrace(b*c) : c in BB ] : b in ZBasis(I) ]) eq
                 IdentityMatrix(Rationals(),#BB);
         It:=ideal_with_zbasis(S,BB); //we know that BB is a ZBasis
-        if assigned I`MultiplicatorRing then
-        // the multiplicator ring of I is the same of its trace dual.
-            It`MultiplicatorRing:=I`MultiplicatorRing;
-        end if;
+        // the multiplicator ring of I is the same of its trace dual
+        copy_attributes(It,I,[ "MultiplicatorRing" ]);
         ZBasisLLL(It);
         I`TraceDualIdeal:=It;
         It`TraceDualIdeal:=I; // (I^t)^t = I

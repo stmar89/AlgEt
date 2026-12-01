@@ -218,7 +218,14 @@ end intrinsic;
     assert p gt 0;
     str1:=Substring(str,1,p-1) cat s1 cat Substring(str,p+#s0,#str-p-#s0+1);
     SetAssertions(1);
-    failed:=false; try _:=LoadWKICM(str1); catch e failed:="must be the order" in e`Object; end try;
+    // Magma breaks long error messages into lines at its line width, which differs between
+    // machines: the words of the message are compared without the line breaks.
+    failed:=false;
+    try
+        _:=LoadWKICM(str1);
+    catch e
+        failed:="must be the order" in Join(Split(e`Object," \n")," ");
+    end try;
     SetAssertions(2);
     assert failed;
     printf ".";

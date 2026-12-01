@@ -17,7 +17,7 @@ declare attributes AlgEtQIdl : ShortElement, SmallRepresentative;
 
 import "Lattices.m" : crQZ, crZQ, hnf, inclusion_matrix, zb_dM, zb_from_dM, abs_basis_rep_matrices,
                       int_matrix;
-import "Idl.m" : num_gens, copy_of_stored_ideal;
+import "Idl.m" : num_gens, distinct, create_ideal, ideal_multiple, copy_of_stored_ideal;
 
 ///# Short Elements
 /// Let $I$ be a fractional ideal in an étale algebra $A$ over $\mathbb{Q}$.
@@ -161,16 +161,9 @@ colon_of_order:=function(J)
     // as in ColonIdeal: the rows of (d/det)*Transpose(Adjoint(H)) are a Z-basis of (O:J), for det
     // the product of the diagonal entries of H (zb_from_dM divides by the gcd)
     det:=&*[ H[i,i] : i in [1..N] ];
-    C:=New(AlgEtQIdl);
-    C`Algebra:=A;
-    C`Order:=O;
-    C`ZBasis:=zb_from_dM(A,det,d*Transpose(Adjoint(H)));
-    // the attributes set by CreateAlgEtQIdl in ColonIdeal
-    if assigned O`IsMaximal and IsMaximal(O) then
-        C`IsInvertible:=true;
-        C`MultiplicatorRing:=O;
-    end if;
-    C`KnownPowers:=AssociativeArray();
+    // created from its Z-basis, with no generators stored (in ColonIdeal they are the elements of
+    // the Z-basis): see create_ideal in Idl.m
+    C:=create_ideal(O : Z:=zb_from_dM(A,det,d*Transpose(Adjoint(H))));
     assert2 C*J subset OneIdeal(O);
     J`ColonIdealOfOrder:=C;
     return copy_of_stored_ideal(C);
@@ -192,28 +185,10 @@ lll_multiple:=function(I,a)
     end if;
     A:=Algebra(I);
     N:=AbsoluteDimension(A);
-    S:=Order(I);
-    aI:=New(AlgEtQIdl);
-    aI`Algebra:=A;
-    aI`Order:=S;
     // a*I has the generators a*g of I. With dim of them, ZBasisLLL replaces them with the reduced
     // Z-basis (see replace_zbasis_if_smaller in Lattices.m): they are not stored, and Generators
     // returns the working Z-basis (see num_gens in Idl.m), the reduced one.
-    if num_gens(I) lt N then
-        aI`Generators:=IndexedSetToSequence({@ g*a : g in Generators(I) @});
-    end if;
-    // the attributes set by CreateAlgEtQIdl and '*'
-    if (assigned S`IsMaximal and IsMaximal(S)) or num_gens(aI) eq 1 then
-        aI`IsInvertible:=true;
-        aI`MultiplicatorRing:=S;
-    end if;
-    if assigned I`MultiplicatorRing then
-        aI`MultiplicatorRing:=I`MultiplicatorRing;
-    end if;
-    if assigned I`IsInvertible then
-        aI`IsInvertible:=I`IsInvertible;
-    end if;
-    aI`KnownPowers:=AssociativeArray();
+    gens:=num_gens(I) lt N select distinct([ g*a : g in Generators(I) ]) else [];
     dI,MI:=zb_dM(I);
     // Za = dT*da*RepresentationMatrix(a), from the coordinates of a (see abs_basis_rep_matrices),
     // with da their denominator: for a with huge coordinates (e.g. in the timing test
@@ -222,8 +197,9 @@ lll_multiple:=function(I,a)
     da:=LCM([ Denominator(q) : q in ca ]);
     dT,T:=abs_basis_rep_matrices(A);
     Za:=Matrix(Integers(),N,N,Eltseq(Matrix(Integers(),1,N,[ Integers()!(da*q) : q in ca ])*T));
-    // the k-th row of MI*Za is dI*da*dT times the coordinates of a*ZBasis(I)[k]
-    aI`ZBasis:=zb_from_dM(A,dI*da*dT,MI*Za);
+    // the k-th row of MI*Za is dI*da*dT times the coordinates of a*ZBasis(I)[k]; the attributes
+    // are those set by '*' (see ideal_multiple in Idl.m)
+    aI:=ideal_multiple(I,gens : Z:=zb_from_dM(A,dI*da*dT,MI*Za));
     ZBasisLLL(aI);
     return aI;
 end function;

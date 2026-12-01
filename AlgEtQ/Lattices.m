@@ -191,16 +191,32 @@ zb_from_seq:=function(A,seq : lll:=false, hnf:=false)
     return rec< zbasis_fmt | A:=A, seq:=seq, lll:=lll, hnf:=hnf >;
 end function;
 
-zb_from_dM:=function(A,d,M : lll:=false, hnf:=false)
+zb_from_dM:=function(A,d,M : lll:=false, hnf:=false, g:=0)
 // the record of the Z-basis given by the rows of (1/d)*M, for an integer d>0 and an integer matrix
 // M. Any such d is allowed: d and M are divided by their gcd, so that d is the denominator of
-// (1/d)*M, as in zbasis_fmt.
-    g:=GCD(d,GCD(Eltseq(M)));
+// (1/d)*M, as in zbasis_fmt. The gcd of d and of the entries of M can be given as g, when it is
+// known.
+    if g eq 0 then
+        g:=GCD(d,GCD(Eltseq(M)));
+    end if;
     if g ne 1 then
         d:=d div g;
         M:=Matrix(Integers(),Nrows(M),Ncols(M),[ c div g : c in Eltseq(M) ]);
     end if;
     return rec< zbasis_fmt | A:=A, d:=d, M:=M, lll:=lll, hnf:=hnf >;
+end function;
+
+zb_from_hnf:=function(A,H,d)
+// Given H and d as in lattice_hnf for a full lattice L in A, returns what an order, a fractional
+// ideal or a module with lattice L stores when it is created from an HNF: the record of the HNF
+// Z-basis of L, the rows of (1/d)*H, without its elements (for the attribute ZBasis), and the hash
+// of L (for the attribute Hash), which is free. H must be square, that is, L of full rank:
+// hash_from_hnf checks it.
+    hash:=hash_from_hnf(H,d);
+    // hash[1] is d divided by the gcd of d and of the entries of H (see hash_from_hnf): the gcd is
+    // not computed again for the record (measured 2026-12-01: 4.5 of 39 microseconds per ideal
+    // created from an HNF in dimension 16, which pays for the calls of the creator of the ideals)
+    return zb_from_dM(A,d,H : hnf:=true, g:=d div hash[1]),hash;
 end function;
 
 zb_seq:=function(X : att:="ZBasis")
@@ -442,7 +458,7 @@ meet_zbasis:=function(X1,X2)
     P:=Matrix(N,N,[M[i,j] : i,j in [N+1..2*N]]);
     // A block of a matrix in HNF is in HNF: P is the HNF of d times the matrix of a Z-basis of the
     // intersection, so its hash is free (see lattice_hnf).
-    return zb_from_dM(A,d,P : hnf:=true),hash_from_hnf(P,d);
+    return zb_from_hnf(A,P,d);
 end function;
 
 products_hnf:=function(gens,X : Exact:=false)

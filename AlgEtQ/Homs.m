@@ -151,11 +151,25 @@ end intrinsic;
     // Hom refuses, with its own messages, images in another algebra (Magma's error from 'in'
     // before) and a wrong number of images; valid images are still accepted
     A:=EtaleAlgebra(x^2+1); B:=EtaleAlgebra(x^2+1); C:=EtaleAlgebra(x^2+1);
+    // Magma breaks long error messages into lines at its line width, which differs between
+    // machines: the words of the messages are compared without the line breaks.
     for img in [* AbsoluteBasis(C), AbsoluteBasis(A) *] do
-        failed:=false; try _:=Hom(A,B,img); catch e failed:="not elements of B" in e`Object; end try; assert failed;
+        failed:=false;
+        try
+            _:=Hom(A,B,img);
+        catch e
+            failed:="not elements of B" in Join(Split(e`Object," \n")," ");
+        end try;
+        assert failed;
     end for;
     for img in [* [One(B)], AbsoluteBasis(B) cat [One(B)], [B|], [], [One(C)] *] do
-        failed:=false; try _:=Hom(A,B,img); catch e failed:="number of images" in e`Object; end try; assert failed;
+        failed:=false;
+        try
+            _:=Hom(A,B,img);
+        catch e
+            failed:="number of images" in Join(Split(e`Object," \n")," ");
+        end try;
+        assert failed;
     end for;
     m:=Hom(A,B,AbsoluteBasis(B) : CheckMultiplicative:=true, CheckUnital:=true);
     assert m(PrimitiveElement(A)) eq PrimitiveElement(B) and Inverse(m)(PrimitiveElement(B)) eq PrimitiveElement(A);

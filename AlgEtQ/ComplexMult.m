@@ -398,8 +398,16 @@ end intrinsic;
         end for;
     end for;
     // an empty sequence is refused with a message (it gave an index error)
+    // Magma breaks long error messages into lines at its line width, which differs between
+    // machines: the words of the messages are compared without the line breaks.
     for s in [* [], [Universe(h30)|] *] do
-        failed:=false; try _:=CMType(s); catch e failed:="at least one" in e`Object; end try; assert failed;
+        failed:=false;
+        try
+            _:=CMType(s);
+        catch e
+            failed:="at least one" in Join(Split(e`Object," \n")," ");
+        end try;
+        assert failed;
     end for;
     printf ".";
     printf " all good!";

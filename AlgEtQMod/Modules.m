@@ -463,11 +463,13 @@ end intrinsic;
     m3:=NaturalAction(K,V3);
     M:=Module(E,m,AbsoluteBasis(V));
     M3:=Module(E,m3,AbsoluteBasis(V3));
+    // Magma breaks long error messages into lines at its line width, which differs between
+    // machines: here and below, the words of the messages are compared without the line breaks.
     msg:="";
     try
         _:=M eq M3;
     catch e
-        msg:=e`Object;
+        msg:=Join(Split(e`Object," \n")," ");
     end try;
     assert "not in the same algebra" in msg;
     printf ".";
@@ -526,9 +528,14 @@ end intrinsic;
     K1:=NumberField(x^2+5); K:=EtaleAlgebra([K1]); V:=EtaleAlgebra([K1,K1]);
     m:=NaturalAction(K,V); O:=MaximalOrder(K); idem:=OrthogonalIdempotents(V);
     M:=Module(O,m,[One(V)]); // O*(1,1), of rank 2 in V of dimension 4
-    msg:=""; try _:=ZBasis(M); catch err msg:=err`Object; end try;
+    msg:=""; try _:=ZBasis(M); catch err msg:=Join(Split(err`Object," \n")," "); end try;
     assert "the generators do not span a lattice of full rank" in msg;
-    msg:=""; try _:=Module(O,m,[ k*One(V) : k in [1..5] ]); catch err msg:=err`Object; end try;
+    msg:="";
+    try
+        _:=Module(O,m,[ k*One(V) : k in [1..5] ]);
+    catch err
+        msg:=Join(Split(err`Object," \n")," ");
+    end try;
     assert "the generators do not span a lattice of full rank" in msg;
     // valid input in both cases: with the generator (1,0) more, the module is O^2
     assert Index(Module(O,m,[One(V),idem[1]])) eq 1;
@@ -593,7 +600,12 @@ end intrinsic;
         assert [ Eltseq(r) : r in Rows(RepresentationMatrix(bs[1],N)) ] eq AbsoluteCoordinates([ bs[1]*z : z in ZBasis(N) ],N);
     end for;
     // the element must be in the universe algebra, not in the algebra of the order
-    msg:=""; try _:=RepresentationMatrix(a,M); catch err msg:=err`Object; end try;
+    msg:="";
+    try
+        _:=RepresentationMatrix(a,M);
+    catch err
+        msg:=Join(Split(err`Object," \n")," ");
+    end try;
     assert "universe algebra" in msg;
     printf ".";
     SetAssertions(1);

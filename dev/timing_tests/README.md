@@ -82,8 +82,10 @@ Template:
 
 `spec` and `name` are given on the command line by the Makefile. A test attaches only `spec` and uses only
 intrinsics that exist in every version the suite is meant to compare (the baseline is commit d65a92f). Keep the timed
-part between 2 and 10 minutes with the baseline, on a laptop or on laplace (they run at about the same speed):
-shorter is noise, longer makes the suite slow. To get there, a test can time a family of examples (several algebras
+part between 2 and 10 minutes with the code of the commit where the test is added, on a laptop or on laplace (they
+run at about the same speed): shorter is noise, longer makes the suite slow. (Until 2026-12-01 the rule was "with the
+baseline"; since the code got much faster, a test sized for the baseline takes seconds today.) With the baseline such
+a test may take much longer, or time out: a timeout of the baseline is not a regression (see above). To get there, a test can time a family of examples (several algebras
 or orders, with different arithmetic: degrees, signatures, splitting of the singular primes, class groups) rather than
 one example; repeating the same computation on fresh copies of the algebra is the last resort. `make check` verifies
 the required lines.
@@ -146,3 +148,14 @@ WkAbstract_5.4, ICMAbstract_5.5, IntermediateIdeals_7.1 and IdealsOfIndex_7.2.
 | OverOrders_3.3 | OverOrders_3.12 | | | | | TotRealPos_9.3 | TotRealPos_9.6 |
 
 The header of each new test says which test it replaces.
+
+On 2026-12-01 the 7 tests that took less than 10 seconds with HEAD 86fd825 on babbage or laplace were retired in the
+same way (moved to `tests/old/`, their lines kept in `timings.log`) and replaced by tests with new numbers, sized
+for 2 to 10 minutes with 86fd825 (the rule above):
+
+| retired | new | | retired | new |
+|---|---|---|---|---|
+| IntermediateIdeals_7.1 | IntermediateIdeals_7.3 | | WKICM_4.9 | WKICM_4.25 |
+| IdealsOfIndex_7.2 | IdealsOfIndex_7.4 | | WKICM_4.10 | WKICM_4.26 |
+| WKICM_4.8 | WKICM_4.23 | | WKICM_4.11 | WKICM_4.24 |
+| OverOrders_3.13 | OverOrders_3.18 | | | |

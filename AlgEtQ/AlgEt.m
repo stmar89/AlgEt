@@ -40,12 +40,17 @@ declare attributes AlgEtQ : DefiningPolynomial,
 /// An étale algebra over $\mathbb{Q}$ of type `AlgEtQ` can be created using either a sequence of number fields, given as absolute extensions of $\mathbb{Q}$, or a polynomial in $\mathbb{Z}[x]$ or $\mathbb{Q}[x]$ with no repeated complex roots.
 /// For such an algebra, the base field coincides with the prime field $\mathbb{Q}$.
 
+/// Given a sequence of number fields which are absolute extensions of the rational field, returns the étale algebra corresponding to the direct product. The number fields with DefiningPolynomial of degree one need to be created with DoLinearExtension set to true. A number field defined by more than one polynomial, such as `NumberField([x^2-2,x^2-3] : Abs)`, is replaced by an isomorphic field defined by one polynomial, computed by `SimpleExtension`: this field is the component of the algebra, and the elements of the given field can still be coerced into the algebra.
 intrinsic EtaleAlgebra(seq::SeqEnum[FldNum]) -> AlgEtQ
-{Given a sequence of number fields which are absolute extensions of the rational field, returns the étale algebra corresponding to the direct product. The number fields with DefiningPolynomial of degree one need to be created with DoLinearExtension set to true.}
+{Given a sequence of number fields which are absolute extensions of the rational field, returns the étale algebra corresponding to the direct product. The number fields with DefiningPolynomial of degree one need to be created with DoLinearExtension set to true. A number field defined by more than one polynomial, such as NumberField([x^2-2,x^2-3] : Abs), is replaced by an isomorphic field defined by one polynomial, computed by SimpleExtension: this field is the component of the algebra, and the elements of the given field can still be coerced into the algebra.}
 // funny stuff: ExtendedType([NumberField(g[1]) : g in Factorization(f)]); for
 // f:=(x^8+16)*(x^8+81); returns SeqEnum[FldNum] and not SeqEnum[FldNum[FldRat]]
     require #seq gt 0 : "at least one number field is needed";
     require forall{ K : K in seq | ISA(ExtendedType(K),FldNum[FldRat])} : "The given number fields are not absolute extensions of Q.";
+    // The package needs a primitive element of each component (DefiningPolynomial as one
+    // polynomial, e.g. in IsIntegral), and so do Magma's Subfields and HasComplexConjugate. Magma
+    // coerces elements between a field and its SimpleExtension, in both directions.
+    seq:=[ IsSimple(K) select K else SimpleExtension(K) : K in seq ];
     A:=New(AlgEtQ);
     embs:=[ map< seq[i]->A | x:-> A! (<seq[j]!0 : j in [1..i-1]> cat <x> cat <seq[j]!0 : j in [i+1..#seq]>)  > : i in [1..#seq] ];
     projs:=[ map< A->seq[i] | y:-> Components(y)[i] > : i in [1..#seq] ];
@@ -134,6 +139,30 @@ end intrinsic;
         test:="at least one" in Join(Split(err`Object," \n")," ");
     end try;
     assert test;
+    printf ".";
+
+    // A field defined by several polynomials is replaced by its SimpleExtension. Before, it was
+    // kept: IsIntegral(One(A)) failed ('IsMonic: Bad argument types'), hence MaximalOrder at
+    // assertion level 2, and Magma's HasComplexConjugate and Subfields failed on it.
+    K:=NumberField([x^2-2,x^2-3] : Abs);
+    L:=NumberField([x^3-2,x^2+3] : Abs); // Q(2^(1/3),zeta_3): neither CM nor totally real
+    M:=NumberField([x^2+1,x^2+2] : Abs); // Q(i,sqrt(-2)): a CM-field
+    A:=EtaleAlgebra([K,NumberField(x^2+5),L,M]);
+    assert forall{ F : F in Components(A) | IsSimple(F) };
+    assert [ Degree(F) : F in Components(A) ] eq [4,2,6,4];
+    assert IsIntegral(One(A));
+    a:=A!<K.1,0,L.2,M.1+M.2>; // elements of the given fields are coerced into the components
+    assert a^2 eq A!<2,0,-3,-3+2*M.1*M.2>;
+    O:=MaximalOrder(A); // at assertion level 2: IsIntegral of its Z-basis
+    assert IsIntegral(a) and a in O;
+    assert not HasComplexConjugate(A); // the component L
+    B:=EtaleAlgebra([M,K]);
+    assert HasComplexConjugate(B) and not IsCMEtaleAlgebra(B);
+    b:=B!<M.1,0>;
+    assert ComplexConjugate(b) eq -b;
+    F:=TotallyRealSubAlgebra(EtaleAlgebra([L]));
+    assert Dimension(F) eq 1; // the largest totally real subfield of Q(2^(1/3),zeta_3) is Q
+    assert #PicardGroup(EquationOrder(EtaleAlgebra([K]))) ge 1;
     printf ".";
 
     SetAssertions(1);

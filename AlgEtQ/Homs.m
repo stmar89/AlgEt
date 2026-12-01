@@ -26,7 +26,12 @@ _Precision := Precision; // so we can use it when there is a optional parameter 
 
 intrinsic HomsToC(A::AlgEtQ : Precision:=_Precision(GetDefaultRealField()))->SeqEnum[Map]
 {Returns the sequence of homomorphisms from the étale algebra to the complex field. The precision of the target can be set by the parameter "Precision".}
-    if not assigned A`HomsToC or (Precision ne _Precision(Codomain(A`HomsToC[1]))) then
+    // The maps are stored for each precision: a call with another precision does not replace the
+    // ones returned before, which callers (e.g. the CM-types) may keep.
+    if not assigned A`HomsToC then
+        A`HomsToC:=AssociativeArray();
+    end if;
+    if not IsDefined(A`HomsToC,Precision) then
         CC:=ComplexField(Precision);
         // The k-th map is the j-th embedding of the i-th component, in the order of the components:
         // it computes the conjugates of the i-th component of x only.
@@ -34,9 +39,9 @@ intrinsic HomsToC(A::AlgEtQ : Precision:=_Precision(GetDefaultRealField()))->Seq
         ij:=&cat[ [ <i,j> : j in [1..degs[i]] ] : i in [1..#degs] ];
         maps:=[ map< A -> CC | x:-> CC ! Conjugates(Components(x)[t[1]] : Precision:=Precision)[t[2]] >
                 : t in ij ];
-        A`HomsToC:=maps;
+        A`HomsToC[Precision]:=maps;
     end if;
-    return A`HomsToC;
+    return A`HomsToC[Precision];
 end intrinsic;
 
 ///## Homomorphisms between étale algebras over $\mathbb{Q}$
@@ -126,6 +131,13 @@ end intrinsic;
     new_prec:=10*old_prec;
     homs:=HomsToC(A : Precision:=new_prec);
     assert Precision(Codomain(homs[1])) eq new_prec;
+    // the maps of each precision are kept: before, a call with another precision replaced them, so
+    // the maps returned earlier were no longer the stored ones
+    homs0:=HomsToC(A : Precision:=old_prec);
+    _:=HomsToC(A : Precision:=new_prec);
+    assert IsIdentical(HomsToC(A : Precision:=old_prec),homs0);
+    assert IsIdentical(HomsToC(A),homs0);
+    assert IsIdentical(HomsToC(A : Precision:=new_prec),homs);
     printf ".";
     B:=EtaleAlgebra(Components(A) cat [NumberField(x^2+2)]);
     img:=[ B!(Components(b) cat <0>) : b in AbsoluteBasis(A) ];

@@ -49,7 +49,7 @@ declare attributes AlgEtQMod : Index, //stores the index
 import "../AlgEtQ/Lattices.m" : crZQ, MatrixAtoQ, MatrixQtoA, inclusion_matrix, lattice_hnf,
                                 hash_from_hnf, all_in, hnf, zb_from_seq, zb_from_dM, zb_seq, zb_dM,
                                 replace_zbasis_if_smaller, representation_matrix, lll_zbasis,
-                                canonical_zbasis;
+                                canonical_zbasis, copy_attributes, lattice_invariants;
 import "PowerBass.m" : is_pure_power_internal;
 import "../AlgEtQ/Quotients.m" : quotient_from_zbases;
 
@@ -372,20 +372,9 @@ intrinsic '!!'(T::AlgEtQOrd,I::AlgEtQMod) -> AlgEtQMod
         _,m:=UniverseAlgebra(I);
         id:=Module(T,m,ZBasis(I));
         id`ZBasis:=I`ZBasis; //the ZBasis stays the same (its record, with the inclusion matrix)
-        if assigned I`CanonicalZBasis then
-            id`CanonicalZBasis:=I`CanonicalZBasis;
-        end if;
-        // ..and so do the hash and the index, which depend only on the lattice (as for ideals): the
-        // first myHash(id) does not compute the HNF again
-        if assigned I`Hash then
-            id`Hash:=I`Hash;
-        end if;
-        if assigned I`HashValue then
-            id`HashValue:=I`HashValue;
-        end if;
-        if assigned I`Index then
-            id`Index:=I`Index;
-        end if;
+        // ..and so do the canonical Z-basis, the hash and the index, which depend only on the
+        // lattice (as for ideals): the first myHash(id) does not compute the HNF again
+        copy_attributes(id,I,lattice_invariants);
         return id;
     else
         _,m:=UniverseAlgebra(I);

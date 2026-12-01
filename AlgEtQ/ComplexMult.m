@@ -27,7 +27,7 @@ declare attributes AlgEtQCMType : Homs, // homs from Q(Frob) of the isogeny clas
                                                     // iff b/b' is totally positive
 
 ///# CM-types of a CM-étale algebra
-/// Let $A$ be a CM-étale algebra of dimension $2g$ over $\mathbb{Q}$. Then complex conjugation acts of $\mathrm{Homs}(A,\mathbb(C))$. We denote this action with $\overline{\cdot}$. A `CM-type` $\Phi$ of $A$ is a set of $g$ elements of $\mathrm{Homs}(A,\mathbb(C))$ such that $\mathrm{Homs}(A,\mathbb(C)) = \Phi \sqcup \overline{\Phi}$.
+/// Let $A$ be a CM-étale algebra of dimension $2g$ over $\mathbb{Q}$. Then complex conjugation acts on $\mathrm{Homs}(A,\mathbb{C})$. We denote this action with $\overline{\cdot}$. A `CM-type` $\Phi$ of $A$ is a set of $g$ elements of $\mathrm{Homs}(A,\mathbb{C})$ such that $\mathrm{Homs}(A,\mathbb{C}) = \Phi \sqcup \overline{\Phi}$.
 /// Given a CM-type $\Phi$ and a totally imaginary element $b\in A^\times$, we say that $b$ is $\Phi$-`positive` if $\Im(\varphi(b))>0$ for every $\varphi\in \Phi$. Two elements totally imaginary elements $b$ and $b'$ in $A^\times$ represent the same CM-type $\Phi$ if and only if $b/b'$ is totally real and totally positive.
 ///
 /// In MAGMA a CM-type of a CM-algebra $A$ has type `AlgEtQCMType` and it is determined by $g$ homomorphisms to $\mathbb{C}$ or by a $\Phi$-positive element.
@@ -206,20 +206,15 @@ intrinsic Homs( PHI::AlgEtQCMType : Precision := 0 )->SeqEnum[Map]
     return PHI`Homs;
 end intrinsic;
 
-/// Equality testing for CM-types.
+/// Equality testing for CM-types: two CM-types are equal if and only if the quotient of their $\Phi$-positive elements (see `CMPositiveElement`) is totally positive. The test is exact (see `IsTotallyRealPositive`). The vararg `Precision` is not used: it is kept for compatibility with the previous versions, in which the test was numerical.
 intrinsic 'eq'(PHI1 :: AlgEtQCMType, PHI2::AlgEtQCMType : Precision := _Precision(GetDefaultRealField()))->BoolElt
-{Returns whether two cm types are equal. This happens if and only if the quotient of (any) two CMPositiveElements is totally real and totally positive.}
-    A:=Domain(Homs(PHI1)[1]);
-    assert forall{ phi : phi in Homs(PHI1) cat Homs(PHI2) | Domain(phi) eq A };
+{Returns whether two cm types are equal. This happens if and only if the quotient of (any) two CMPositiveElements is totally real and totally positive. The test is exact (see IsTotallyRealPositive). The vararg Precision is not used: it is kept for compatibility with the previous versions, in which the test was numerical.}
     b1:=CMPositiveElement(PHI1);
     b2:=CMPositiveElement(PHI2);
-    if b1 eq b2 then
-        return true;
-    else
-        b:=b1/b2;
-        homs:=HomsToC(A : Precision := Precision);
-        return forall{ h : h in homs | Re(h(b)) gt 0 };
-    end if;
+    require Parent(b1) eq Parent(b2) : "the CM-types must be CM-types of the same algebra";
+    // b1/b2 is fixed by complex conjugation, and its image under a homomorphism phi to CC is
+    // positive if and only if Im(phi(b1)) and Im(phi(b2)) have the same sign
+    return b1 eq b2 or IsTotallyRealPositive(b1/b2);
 end intrinsic;
 
 /// Returns the precision of the codomain of the homomorphisms defining the given CM-type.
@@ -397,6 +392,22 @@ end intrinsic;
             assert forall{ h : h in s | Im(h(b)) gt 0 };
         end for;
     end for;
+    printf ".";
+    // 'eq' is exact, also for CM-types given by elements only (no homomorphism is computed) and
+    // when a conjugate of the quotient is tiny: in Q(zeta_8), with s the square root of 2, s-1 is
+    // positive at one real place of Q(s) and negative at the other, and (s-1)^400 is about
+    // 10^-153 at the first one. The vararg Precision plays no role.
+    A:=EtaleAlgebra(x^4+1);
+    z:=PrimitiveElement(A);
+    s:=z+1/z;
+    assert s^2 eq 2;
+    b:=z-1/z;
+    PHI:=CMType(b);
+    assert PHI eq CMType((s-1)^400*b) and PHI ne CMType((s-1)^401*b) and PHI ne CMType(-b);
+    assert CMType(s*b) eq CMType((s-1)^401*b) and CMType(s*b) ne CMType(-s*b);
+    assert 'eq'(PHI,CMType((s-1)^400*b) : Precision:=5) and not 'eq'(PHI,CMType((s-1)^401*b) : Precision:=5);
+    assert not assigned PHI`Homs;
+    assert forall{ PSI : PSI in AllCMTypes(A) | #[ b0 : b0 in [b,-b,s*b,-s*b] | CMType(b0) eq PSI ] eq 1 };
     // an empty sequence is refused with a message (it gave an index error)
     // Magma breaks long error messages into lines at its line width, which differs between
     // machines: the words of the messages are compared without the line breaks.

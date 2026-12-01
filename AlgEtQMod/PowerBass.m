@@ -720,7 +720,15 @@ end intrinsic;
     K1:=NumberField(x^2+5); K2:=NumberField(x^2+7);
     K:=EtaleAlgebra([K1,K2]); V:=EtaleAlgebra([K1,K1,K2]); m:=NaturalAction(K,V);
     M:=Module(EquationOrder(K),m,AbsoluteBasis(V));
-    failed:=false; try _:=DirectSumRepresentation(M); catch e failed:=Position(e`Object,"not of the form") gt 0; end try; assert failed;
+    // Magma breaks long error messages into lines at its line width, which differs between
+    // machines: the words of the messages are compared without the line breaks.
+    failed:=false;
+    try
+        _:=DirectSumRepresentation(M);
+    catch e
+        failed:="not of the form" in Join(Split(e`Object," \n")," ");
+    end try;
+    assert failed;
     printf ".";
     // DirectSumRepresentation of a module rebuilt in a universe algebra which is a copy of
     // Algebra(R)

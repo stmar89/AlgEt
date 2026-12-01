@@ -1203,7 +1203,9 @@ end intrinsic;
         _:=u(U.i);
         too_large:=false;
     catch err
-        too_large:=Position(err`Object,"too large to be computed") gt 0;
+        // Magma breaks long error messages into lines at its line width, which differs between
+        // machines: the words of the messages are compared without the line breaks.
+        too_large:=Position(Join(Split(err`Object," \n")," "),"too large to be computed") gt 0;
     end try;
     assert too_large;
     printf ".";

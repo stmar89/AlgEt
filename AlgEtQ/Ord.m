@@ -927,11 +927,14 @@ end intrinsic;
     end for;
     E:=EquationOrder(EtaleAlgebra(x+5));
     assert E eq Order([One(Algebra(E))]);
+    // Magma breaks long error messages into lines at its line width, which differs between
+    // machines: the words of the messages are compared without the line breaks.
+    words:=func< e | Join(Split(e`Object," \n")," ") >;
     // ProductOfEquationOrders: a component of degree at least 2 whose primitive element is not
     // integral is refused with a clear message (Magma's EquationOrder has none for it), while a
     // component of degree 1 has equation order Z
     A:=EtaleAlgebra([NumberField(2*y^2+1), NumberField(3*y^2+1)]);
-    failed:=false; try _:=ProductOfEquationOrders(A); catch e failed:="not all integral" in e`Object; end try; assert failed;
+    failed:=false; try _:=ProductOfEquationOrders(A); catch e failed:="not all integral" in words(e); end try; assert failed;
     A:=EtaleAlgebra([NumberField(2*y-1 : DoLinearExtension), NumberField(y^2+1)]);
     assert ProductOfEquationOrders(A) eq MaximalOrder(A);
     printf ".";
@@ -1027,13 +1030,13 @@ end intrinsic;
         assert IsIdentical(Order(zb),O);
         // the errors: not integral, not a lattice of full rank (the idempotents of the components
         // span a lattice whose rank is the number of components), more steps than Check
-        failed:=false; try _:=Order([a/2]); catch e failed:="not all integral" in e`Object; end try; assert failed;
-        failed:=false; try _:=Order(OrthogonalIdempotents(A)); catch e failed:="not a full" in e`Object; end try; assert failed;
-        failed:=false; try _:=Order([a] : Check:=1); catch e failed:="increase the parameter Check" in e`Object; end try; assert failed;
+        failed:=false; try _:=Order([a/2]); catch e failed:="not all integral" in words(e); end try; assert failed;
+        failed:=false; try _:=Order(OrthogonalIdempotents(A)); catch e failed:="not a full" in words(e); end try; assert failed;
+        failed:=false; try _:=Order([a] : Check:=1); catch e failed:="increase the parameter Check" in words(e); end try; assert failed;
         // the integrality is tested after the first step of the closure, unless this step finds the
         // same lattice: the same error with Check 1, and with integral generators besides a/2
-        failed:=false; try _:=Order([a/2] : Check:=1); catch e failed:="not all integral" in e`Object; end try; assert failed;
-        failed:=false; try _:=Order(zb cat [a/2]); catch e failed:="not all integral" in e`Object; end try; assert failed;
+        failed:=false; try _:=Order([a/2] : Check:=1); catch e failed:="not all integral" in words(e); end try; assert failed;
+        failed:=false; try _:=Order(zb cat [a/2]); catch e failed:="not all integral" in words(e); end try; assert failed;
     end for;
     printf ".";
     SetAssertions(1);

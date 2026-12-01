@@ -630,7 +630,12 @@ end intrinsic;
     assert Matrix([[One(A1)]]) ne C12 and C12 ne Matrix([[One(A1),One(A1)],[One(A1),One(A1)]]);
     for M in [C12,C21,M12,M21] do y:=M; y`HashValue:=0; end for; // y and M are the same object
     assert #{ C12, C21 } eq 2 and #{ C12, C21, M12, M21 } eq 2;
-    size_error:=func< e | Position(e`Object,"size") gt 0 or Position(e`Object,"number of") gt 0 >;
+    // Magma breaks long error messages into lines at its line width, which differs between
+    // machines: the words of the messages are compared without the line breaks.
+    size_error:=function(e)
+        msg:=Join(Split(e`Object," \n")," ");
+        return "size" in msg or "number of" in msg;
+    end function;
     failed:=false; try _:=M12+M21; catch e failed:=size_error(e); end try; assert failed;
     failed:=false; try _:=M12-M21; catch e failed:=size_error(e); end try; assert failed;
     failed:=false; try _:=M12*M12; catch e failed:=size_error(e); end try; assert failed;

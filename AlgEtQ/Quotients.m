@@ -450,7 +450,14 @@ end intrinsic;
     // modulo P, not zero on Q); at level 2 the require gives the error.
     Ai:=EtaleAlgebra(x^2+1); Si:=MaximalOrder(Ai);
     pp:=PrimesAbove(5*OneIdeal(Si));
-    msg:=""; try _:=QuotientVS(OneIdeal(Si),pp[2],pp[1]); catch e msg:=e`Object; end try;
+    // Magma breaks long error messages into lines at its line width, which differs between
+    // machines: the words of the messages are compared without the line breaks.
+    msg:="";
+    try
+        _:=QuotientVS(OneIdeal(Si),pp[2],pp[1]);
+    catch e
+        msg:=Join(Split(e`Object," \n")," ");
+    end try;
     assert "not an R/P vector space" in msg;
     printf ".";
 

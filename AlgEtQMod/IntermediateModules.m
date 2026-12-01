@@ -197,11 +197,13 @@ end intrinsic;
     assert M1 in IM and N1 in IM and forall{ L : L in IM | N1 subset L and L subset M1 };
     printf ".";
     // modules in different algebras are not compatible
+    // Magma breaks long error messages into lines at its line width, which differs between
+    // machines: the words of the messages are compared without the line breaks.
     test:=false;
     try
         _:=IntermediateModules(M1,N2);
     catch err
-        test:="not compatible" in err`Object;
+        test:="not compatible" in Join(Split(err`Object," \n")," ");
     end try;
     assert test;
     printf ".";

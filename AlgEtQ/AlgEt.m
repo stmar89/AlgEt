@@ -115,11 +115,13 @@ end intrinsic;
         assert test;
     end for;
     // a non-zero constant polynomial gives no number field
+    // Magma breaks long error messages into lines at its line width, which differs between
+    // machines: the words of the messages are compared without the line breaks.
     test:=false;
     try
         _:=EtaleAlgebra(3+0*x);
     catch err
-        test:="at least one" in err`Object;
+        test:="at least one" in Join(Split(err`Object," \n")," ");
     end try;
     assert test;
     printf ".";
@@ -129,7 +131,7 @@ end intrinsic;
     try
         _:=EtaleAlgebra([]);
     catch err
-        test:="at least one" in err`Object;
+        test:="at least one" in Join(Split(err`Object," \n")," ");
     end try;
     assert test;
     printf ".";

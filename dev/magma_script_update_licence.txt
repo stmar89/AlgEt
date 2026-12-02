@@ -2,14 +2,15 @@
 
 /*
     This magma script replaces the licence header of every .m file listed in the spec files spec,
-    specMod and specMtrx of AlgEt by the MIT header below, with the copyright years 2022-<year>.
+    specMod and specMtrx of AlgEt by the MIT header below (the copyright years 2022-<year> and the
+    full MIT permission text).
     Run it once per release (not after each change), with the year of the release:
         magma -b year:=2027 root:=~/AlgEt ~/AlgEt/dev/magma_script_update_licence.txt
     Both values are optional; the defaults are set below.
 
     The old header of a file is the block from its first line starting with ///// to the next such
     line (8 lines for the CC-BY header of AlgEtQ, 23 for the L-GPL header of AlgEtQMod and
-    AlgEtQMtrx, 8 for the MIT header itself after the first run). It must start within the first 10
+    AlgEtQMtrx, 25 for the MIT header itself after the first run). It must start within the first 10
     lines and mention Marseglia and a licence: otherwise the script stops before writing any file.
     The lines before and after the block are kept unchanged, so running the script again only
     updates the years.
@@ -24,12 +25,29 @@ end if;
 
 licence_lines:=[
 "/////////////////////////////////////////////////////",
-"// Copyright 2022–" cat year cat " Stefano Marseglia",
+"// MIT License",
+"//",
+"// Copyright (c) 2022–" cat year cat " Stefano Marseglia",
 "// stefano.marseglia89@gmail.com",
 "// https://stmar89.github.io/index.html",
 "//",
-"// Distributed under the terms of the MIT licence.",
-"// https://opensource.org/license/mit",
+"// Permission is hereby granted, free of charge, to any person obtaining a copy",
+"// of this software and associated documentation files (the \"Software\"), to deal",
+"// in the Software without restriction, including without limitation the rights",
+"// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell",
+"// copies of the Software, and to permit persons to whom the Software is",
+"// furnished to do so, subject to the following conditions:",
+"//",
+"// The above copyright notice and this permission notice shall be included in all",
+"// copies or substantial portions of the Software.",
+"//",
+"// THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR",
+"// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,",
+"// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE",
+"// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER",
+"// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,",
+"// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE",
+"// SOFTWARE.",
 "/////////////////////////////////////////////////////"];
 
 // First all files are read and checked, then all are written, so that a file with an unexpected

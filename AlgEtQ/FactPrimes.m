@@ -546,24 +546,30 @@ end intrinsic;
 intrinsic SingularPrimes(R::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
 {Returns the non-invertible primes of the order.}
     if not assigned R`SingularPrimes then
-        // Without the maximal order O (and the conductor (R:O)): a prime P of R above p is singular
+        // Without the conductor (R:O), for the maximal order O: a prime P of R above p is singular
         // if and only if (P:P) ne R (if P is not invertible then P*P^-1 = P, so P^-1, which is
         // strictly bigger than R, is contained in (P:P)). If P is singular then R is not maximal at
         // P, so p divides [O:R], and p^2 divides disc(R) = [O:R]^2*disc(O). So the candidates are
-        // the primes of R above the p with p^2 | disc(R) (from the F_p-algebras R/pR, see
-        // primes_of_order_above), and the multiplicator rings (P:P) computed here are needed later
-        // anyway (e.g. MinimalOverOrdersAtPrime). The primes whose local factor of R/pR is a field
-        // are marked invertible by primes_above_p_fp, so that for them the test costs nothing. The
-        // output is in a fixed order: by p, then in the order of primes_of_order_above.
+        // the primes of R above the p dividing [O:R] when O is known (it is not computed here):
+        // a smaller integer to factor, and no candidates above the p with p^2 | disc(O) where R is
+        // maximal; otherwise above the p with p^2 | disc(R). They come from the F_p-algebras R/pR
+        // (see primes_of_order_above), and the multiplicator rings (P:P) computed here are needed
+        // later anyway (e.g. MinimalOverOrdersAtPrime). The primes whose local factor of R/pR is a
+        // field are marked invertible by primes_above_p_fp, so that for them the test costs
+        // nothing. The output is in a fixed order: by p, then in the order of
+        // primes_of_order_above.
         sing:=[];
         if not (assigned R`IsMaximal and R`IsMaximal) then
-            for pe in Factorization(Discriminant(R)) do
-                p,e:=Explode(pe);
-                if e ge 2 then
-                    // the primes of R/pR are marked prime: IsInvertible tests (P:P) eq R, and
-                    // the order (P:P) is created only for a singular P
-                    sing cat:=[ P : P in primes_of_order_above(R,p) | not IsInvertible(P) ];
-                end if;
+            A:=Algebra(R);
+            if assigned A`MaximalOrder then
+                ps:=[ pe[1] : pe in Factorization(Index(A`MaximalOrder,R)) ];
+            else
+                ps:=[ pe[1] : pe in Factorization(Discriminant(R)) | pe[2] ge 2 ];
+            end if;
+            for p in ps do
+                // the primes of R/pR are marked prime: IsInvertible tests (P:P) eq R, and the order
+                // (P:P) is created only for a singular P
+                sing cat:=[ P : P in primes_of_order_above(R,p) | not IsInvertible(P) ];
             end for;
         end if;
         assert2 { myHash(P) : P in sing } eq { myHash(P) : P in PrimesAbove(Conductor(R)) };
@@ -1044,6 +1050,32 @@ end intrinsic;
         assert assigned F`PrimesAbove and forall{ i : i in [1..#sing] | IsIdentical(F`PrimesAbove[i],sing[i]) };
         assert { myHash(P) : P in sing } eq { myHash(P) : P in PrimesAbove(Ideal(E,ZBasis(F))) };
     end for;
+    SetAssertions(lvl);
+    printf ".";
+    // SingularPrimes with the maximal order O known factors [O:R] instead of disc(R): the same
+    // primes, in the same order. In (x^3-2)*(x^2+9): 2 and 3 ramify in Q(2^(1/3)), and 2 in Q(i);
+    // [O:E] = 3*733 ([Z[i]:Z[3i]] = 3, and the gluing at 733 = Res(x^3-2,x^2+9)), while disc(E) =
+    // 2^4*3^5*733^2: E is maximal at 2, where 2^2 | disc(O), so 2 is a candidate only when O is not
+    // known. Above 3, E is singular at the component Q(i), and 3 ramifies in the other one.
+    // At level 1: at level 2 SingularPrimes compares its output with the primes of the conductor,
+    // which computes O.
+    lvl:=GetAssertions();
+    SetAssertions(1);
+    f:=(x^3-2)*(x^2+9);
+    A1:=EtaleAlgebra(f); E1:=EquationOrder(A1);
+    sing1:=SingularPrimes(E1);
+    assert not assigned A1`MaximalOrder and IsDefined(E1`PrimesAboveRationalPrime,2);
+    A2:=EtaleAlgebra(f); E2:=EquationOrder(A2);
+    O2:=MaximalOrder(A2);
+    assert Index(O2,E2) eq 3*733 and Discriminant(E2) eq 2^4*3^5*733^2;
+    sing2:=SingularPrimes(E2);
+    assert not IsDefined(E2`PrimesAboveRationalPrime,2);
+    assert [ MinimalInteger(P) : P in sing1 ] eq [ MinimalInteger(P) : P in sing2 ];
+    assert [ myHash(P) : P in sing1 ] eq [ myHash(P) : P in sing2 ];
+    assert { MinimalInteger(P) : P in sing1 } eq { 3, 733 };
+    // the maximal order itself, as another object: no prime divides [O:R] = 1
+    O3:=Order(ZBasis(O2) : CheckIsKnownOrder:=false);
+    assert not assigned O3`IsMaximal and #SingularPrimes(O3) eq 0 and IsMaximal(O3);
     SetAssertions(lvl);
     printf ".";
     SetAssertions(1);

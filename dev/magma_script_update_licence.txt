@@ -1,37 +1,69 @@
 /* vim: set syntax=magma : */
 
 /*
+    This magma script replaces the licence header of every .m file listed in the spec files spec,
+    specMod and specMtrx of AlgEt by the MIT header below, with the copyright years 2022-<year>.
+    Run it once per release (not after each change), with the year of the release:
+        magma -b year:=2027 root:=~/AlgEt ~/AlgEt/dev/magma_script_update_licence.txt
+    Both values are optional; the defaults are set below.
 
-    this magma script collects all the fast tests from the various .m files in AlgEtQ/ and puts them in a file fast_tests_AlgEtQ.txt which can then be run.
-
-    input:
-        - input: = a spec file containing a folder and a sequence of .m files to be scanned
-        - output_file:= fast_tests_AlgEtQ.txt
-
+    The old header of a file is the block from its first line starting with ///// to the next such
+    line (8 lines for the CC-BY header of AlgEtQ, 23 for the L-GPL header of AlgEtQMod and
+    AlgEtQMtrx, 8 for the MIT header itself after the first run). It must start within the first 10
+    lines and mention Marseglia and a licence: otherwise the script stops before writing any file.
+    The lines before and after the block are kept unchanged, so running the script again only
+    updates the years.
 */
-licence_text:=
-"/////////////////////////////////////////////////////
-// Copyright 2025.
-// Stefano Marseglia, stefano.marseglia89@gmail.com
-// https://stmar89.github.io/index.html
-// 
-// Distributed under the terms of the CC-BY 4.0 licence.
-// https://creativecommons.org/licenses/by/4.0/
-/////////////////////////////////////////////////////\n\n";
 
-num_lines_old_licence:=8; //update this value
+if not assigned year then
+    year:="2026"; // the year of the release
+end if;
+if not assigned root then
+    root:="~/AlgEt"; // the folder containing spec, specMod and specMtrx
+end if;
 
-input:="~/AlgEt/spec";
-input:=Split(Read(input),"{\n}");
-fld:="~/AlgEt/AlgEtQ";
-for input_file0 in input[2..#input] do
-    input_file:=fld cat "/" cat input_file0;
-    input_file;
-    lines:=Split(Read(input_file):IncludeEmpty);
-    new_content:=licence_text cat Join([l:l in lines[num_lines_old_licence+1..#lines]],"\n");
-    // remove old version of the file
-    Pipe("rm " cat input_file,"r");
-    fprintf input_file,"%o",new_content;
+licence_lines:=[
+"/////////////////////////////////////////////////////",
+"// Copyright 2022–" cat year cat " Stefano Marseglia",
+"// stefano.marseglia89@gmail.com",
+"// https://stmar89.github.io/index.html",
+"//",
+"// Distributed under the terms of the MIT licence.",
+"// https://opensource.org/license/mit",
+"/////////////////////////////////////////////////////"];
+
+// First all files are read and checked, then all are written, so that a file with an unexpected
+// header leaves the whole tree unchanged.
+new_contents:=[];
+for spec in ["spec","specMod","specMtrx"] do
+    // a spec file is "<folder>\n{\n<file1>\n<file2>\n...\n}"
+    spec_content:=Split(Read(root cat "/" cat spec),"{\n}");
+    fld:=root cat "/" cat spec_content[1];
+    for file in spec_content[2..#spec_content] do
+        input_file:=fld cat "/" cat file;
+        content:=Read(input_file);
+        // IncludeEmpty keeps the empty lines, so that Join(lines,"\n") gives back content
+        lines:=Split(content,"\n" : IncludeEmpty);
+        delims:=[ i : i in [1..#lines] | #lines[i] ge 5 and lines[i][1..5] eq "/////" ];
+        error if #delims lt 2 or delims[1] gt 10,
+            "no licence header in the first 10 lines of",input_file;
+        start:=delims[1];
+        stop:=delims[2];
+        old_header:=Join(lines[start..stop],"\n");
+        error if not "Marseglia" in old_header or
+                 not &or[ l in old_header : l in ["licence","License","license"] ],
+            "the first ///// block of",input_file,"is not a licence header";
+        printf "%o: %o header lines replaced\n",input_file,stop-start+1;
+        Append(~new_contents,<input_file,
+            Join(lines[1..start-1] cat licence_lines cat lines[stop+1..#lines],"\n")>);
+    end for;
 end for;
+
+for x in new_contents do
+    F:=Open(x[1],"w"); // "w" overwrites the file
+    Put(F,x[2]);
+    delete F; // closes the file
+end for;
+printf "%o files updated\n",#new_contents;
 
 quit;

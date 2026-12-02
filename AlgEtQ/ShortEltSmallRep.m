@@ -17,7 +17,7 @@ declare attributes AlgEtQIdl : ShortElement, SmallRepresentative;
 
 ///# Short Elements
 /// Let $I$ be a fractional ideal in an étale algebra $A$ over $\mathbb{Q}$.
-/// By LLL-reducing a $\mathbb{Z}$-basis of $I$, written in the coordinates of the absolute basis of $A$, and then picking an element with small coefficients with respect to that basis allows producing elements with small coefficients with respect to the absolute basis of $A$.
+/// LLL-reducing a $\mathbb{Z}$-basis of $I$, written in the coordinates of the absolute basis of $A$, and then picking an element with small coefficients with respect to the reduced basis, produces elements of $I$ with small coefficients with respect to the absolute basis of $A$.
 
 //------------
 // ShortElement
@@ -74,9 +74,9 @@ short_non_zero_divisors:=function(zb,N : First:=false)
     return cands;
 end function;
 
-/// Given a fractional ideal $I$, returns a non-zerodivisor in $I$ with small coefficients (in the LLL sense). This is achieved by picking, among the non-zerodivisors in an LLL-reduced $\mathbb{Z}$-basis of $I$ (in the absolute coordinates), one whose norm has the smallest absolute value. If all the elements of this basis are zerodivisors, then the first combination of them with small coefficients, in a fixed order, which is not a zerodivisor is returned: the output is not random. If the stored ZBasis is not LLL-reduced, it will be changed to an LLL-reduced one.
+/// Given a fractional ideal $I$, returns a non-zero-divisor in $I$ with small coefficients (in the LLL sense). This is achieved by picking, among the non-zero-divisors in an LLL-reduced $\mathbb{Z}$-basis of $I$ (in the absolute coordinates), one whose norm has the smallest absolute value. If all the elements of this basis are zero-divisors, then the first combination of them with small coefficients, in a fixed order, which is not a zero-divisor is returned: the output is not random. If the stored ZBasis is not LLL-reduced, it will be changed to an LLL-reduced one.
 intrinsic ShortElement(I::AlgEtQIdl) ->AlgEtQElt
-{Given a fractional ideal I, returns a non-zerodivisor in I with small coefficients (in the LLL sense). This is achieved by picking, among the non-zerodivisors in an LLL-reduced Z-basis of I (in the absolute coordinates), one whose norm has the smallest absolute value. If all the elements of this basis are zerodivisors, then the first combination of them with small coefficients, in a fixed order, which is not a zerodivisor is returned: the output is not random. If the stored ZBasis is not LLL-reduced, it will be changed to an LLL-reduced one.}
+{Given a fractional ideal I, returns a non-zero-divisor in I with small coefficients (in the LLL sense). This is achieved by picking, among the non-zero-divisors in an LLL-reduced Z-basis of I (in the absolute coordinates), one whose norm has the smallest absolute value. If all the elements of this basis are zero-divisors, then the first combination of them with small coefficients, in a fixed order, which is not a zero-divisor is returned: the output is not random. If the stored ZBasis is not LLL-reduced, it will be changed to an LLL-reduced one.}
     if not assigned I`ShortElement then
         ZBasisLLL(I);
         B := ZBasis(I);
@@ -89,8 +89,7 @@ intrinsic ShortElement(I::AlgEtQIdl) ->AlgEtQElt
             // (for example for ideals of the maximal order): we take the first combination of
             // them which is not a zero-divisor (see short_non_zero_divisors). Until 2026-11-29 the
             // one of smallest norm among 30 combinations was taken, which cost 30 combinations and
-            // norms at every call (in the timing test IsPrincipal_6.3, 100 of 584 s with the
-            // profiler).
+            // norms at every call (about a sixth of the time of IsPrincipal in a profiled example).
             N:=30;
             repeat
                 elts:=short_non_zero_divisors(B,N : First:=true);
@@ -107,9 +106,9 @@ end intrinsic;
 // SmallRepresentative
 //------------
 
-/// Given a fractional $R$-ideal $I$, returns the fractional $R$-ideal $a*I$, and the element $a$, where $a$ is a non-zero divisor chosen such that $a\cdot I \subseteq  R$, and the cardinality of $R/aI$ is small. More precisely, $a$ is the output of `ShortElement` when applied to $(R:I)$. Note that if $I$ is invertible then $R/aI$ is isomorphic to $(R:I)/aR$.
+/// Given a fractional $R$-ideal $I$, returns the fractional $R$-ideal $a*I$, and the element $a$, where $a$ is a non-zero-divisor chosen such that $a\cdot I \subseteq R$, and the cardinality of $R/aI$ is small. More precisely, $a$ is the output of `ShortElement` when applied to $(R:I)$. Note that if $I$ is invertible then $R/aI$ is isomorphic to $(R:I)/aR$.
 intrinsic SmallRepresentative(I::AlgEtQIdl) ->AlgEtQIdl,AlgEtQElt
-{Given a fractional R-ideal I, returns the fractional R-ideal a*I, and the element a, where a is chosen so that a*I is a subset of R, and the cardinality of R/aI is small. More precisely, a is the output of ShortElement when applied to (R:I). Note that if I is invertible R/aI is isomorphic to (R:I)/aR.}
+{Given a fractional R-ideal I, returns the fractional R-ideal a*I, and the element a, where a is chosen so that a*I is a subset of R, and the cardinality of R/aI is small. More precisely, a is the output of ShortElement when applied to (R:I). Note that if I is invertible then R/aI is isomorphic to (R:I)/aR.}
     if not assigned I`SmallRepresentative then
         R:=Order(I);
         // if I is invertible and its inverse is known, then the inverse is (R:I)
@@ -123,17 +122,17 @@ intrinsic SmallRepresentative(I::AlgEtQIdl) ->AlgEtQIdl,AlgEtQElt
         // If I is known to be invertible, then the inverse of aI is free: (aI)^-1 = a^-1*I^-1, and
         // I^-1 = (R:I). We store a and (R:I), and Inverse(aI) forms a^-1*(R:I) only when it is
         // asked for (see the attribute InverseData in Idl.m): a can be huge, and computing a^-1
-        // then costs more than the rest of SmallRepresentative (the TR1 slowdown of dd7dac8,
-        // where the inverse was formed at once: SmallRepresentative_2.4 +40%, ICM_5.7 +13%),
-        // while the inverse of a small representative is used only in some computations (the
-        // discrete logarithm and the negative powers in PicardGroup.m).
+        // then costs more than the rest of SmallRepresentative (forming the inverse at once, as
+        // in dd7dac8, made SmallRepresentative up to 40% slower), while the inverse of a small
+        // representative is used only in some computations (the discrete logarithm and the
+        // negative powers in PicardGroup.m).
         if assigned I`IsInvertible and I`IsInvertible then
             aI`IsInvertible:=true;
             aI`MultiplicatorRing:=R;
             aI`InverseData:=<a,cRI>;
         end if;
-        vprintf ShortEltSmallRep,2: "SmallRepresentative:\n
-                                I = %o\n,aI = %o\n",PrintSeqAlgEtQElt(ZBasis(I)),PrintSeqAlgEtQElt(ZBasis(aI));
+        vprintf ShortEltSmallRep,2: "SmallRepresentative:\nI = %o\naI = %o\n",
+                                    PrintSeqAlgEtQElt(ZBasis(I)),PrintSeqAlgEtQElt(ZBasis(aI));
         I`SmallRepresentative:=<aI,a>;
     end if;
     return Explode(I`SmallRepresentative);

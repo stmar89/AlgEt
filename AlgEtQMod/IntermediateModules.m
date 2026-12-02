@@ -44,7 +44,7 @@ intrinsic MinimalIntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQM
     assert2 J subset I; // not a require: it costs an inclusion test, and these are called
                         // recursively
     S:=Order(I);
-    require S eq Order(J) : "The ideals must be over the same order";
+    require S eq Order(J) : "The modules must be over the same order";
     if J eq I then 
         return {@ @};
     else
@@ -56,7 +56,7 @@ intrinsic MinimalIntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQM
         // Following code is based on the following Lemma.
         // LEMMA: Let M be a finite S-module (eg I/J). Let N be a minimal submodule of M. 
         // Then there exists a prime number p dividing #M such that pN=0.
-        // In particular, N is a submoduel of the kernel Mp of the multiplication-by-p map on M.
+        // In particular, N is a submodule of the kernel Mp of the multiplication-by-p map on M.
         // PROOF: pN is a submodule of N. Since N is minimal pN=N or pN=0. 
         // The first case occurs if p does not divide the order of N.
         // The second occurs if p divides the order of N.
@@ -71,10 +71,10 @@ intrinsic MinimalIntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQM
             // So its S-module structure can be realized over Fp.
             // More precisely, given generators ai of S over Z, to find the (minimal) sub-S-modules,
             // it is enough to look at Qp as module over Fp[ai]. In matrices we store the matrix
-            // representations of the action of the ZBasis of S on Qp.
-            // ring generators of S suffice
+            // representations of the action of the generators of S on Qp (ring generators of S
+            // suffice).
             matrices:=[Matrix(Fp,[ Eltseq(Qp!(q(m(zS)*(Qp.j@@q)))) : j in [1..Ngens(Qp)]]) : zS in Generators(S) ];
-            matrices:=Setseq(Seqset(matrices)); //possibly there are repetiions.
+            matrices:=Setseq(Seqset(matrices)); // possibly there are repetitions.
             Qp_Rmod:=RModule(matrices);
             min_Rmod:=MinimalSubmodules(Qp_Rmod);
             // K/J = min, so K is the Z-span of ZBasis(J) and lifts of a basis of min: no products
@@ -87,7 +87,7 @@ intrinsic MinimalIntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQM
 end intrinsic;
 
 intrinsic IntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQMod]
-{Given fractional S-ideals J subset I, returns all the fractional S-ideals K such that J subset K subset I. They are produced recursively starting from the minimal ones.}
+{Given S-modules J subset I, returns all the S-modules K such that J subset K subset I. They are produced recursively starting from the minimal ones.}
     V,m:=UniverseAlgebra(I);
     VJ,mJ:=UniverseAlgebra(J);
     require Order(I) eq Order(J) : "The modules must be over the same order";
@@ -110,7 +110,7 @@ intrinsic MaximalIntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQM
     assert2 J subset I; // not a require: it costs an inclusion test, and these are called
                         // recursively
     S:=Order(I);
-    require S eq Order(J) : "The ideals must be over the same order";
+    require S eq Order(J) : "The modules must be over the same order";
     if J eq I then
         return {@ @}; // as for the ideals: I is never in the output
     else
@@ -133,10 +133,10 @@ intrinsic MaximalIntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQM
             // So its S-module structure can be realized over Fp.
             // More precisely, given generators ai of S over Z, to find the (minimal) sub-S-modules,
             // it is enough to look at Qp as module over Fp[ai]. In matrices we store the matrix
-            // representations of the action of the ZBasis of S on Qp.
-            // ring generators of S suffice
+            // representations of the action of the generators of S on Qp (ring generators of S
+            // suffice).
             matrices:=[Matrix(Fp,[ Eltseq(qp(q(m(zS)*(Qp.j@@qp@@q)))) : j in [1..Ngens(Qp)]]) : zS in Generators(S) ];
-            matrices:=Setseq(Seqset(matrices)); //possibly there are repetiions.
+            matrices:=Setseq(Seqset(matrices)); // possibly there are repetitions.
             Qp_Rmod:=RModule(matrices);
             max_Rmod:=MaximalSubmodules(Qp_Rmod);
             // K/(p*I+J) = max, so K is the Z-span of mp_in_I and lifts of a basis of max: no
@@ -149,7 +149,7 @@ intrinsic MaximalIntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQM
 end intrinsic;
 
 intrinsic IntermediateModulesWithTrivialExtension(I::AlgEtQMod,J::AlgEtQMod,O::AlgEtQOrd)->SetIndx[AlgEtQMod]
-{Given S-modules J subset I, and overorder O of S, it returns all the S-modules N such that J subset N subset I and NO=I. Note: we need O!!I eq I. They are produced recursively using from the maximal ones}
+{Given S-modules J subset I, and an overorder O of S, it returns all the S-modules N such that J subset N subset I and NO=I. Note: we need O!!I eq I. They are produced recursively starting from the maximal ones.}
     V,m:=UniverseAlgebra(I);
     VJ,mJ:=UniverseAlgebra(J);
     S:=Order(I);

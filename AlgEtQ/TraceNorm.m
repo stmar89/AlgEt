@@ -23,12 +23,12 @@ declare attributes AlgEtQ : InverseTraceForm; // the inverse of the matrix (Tr(b
 import "Lattices.m" : inclusion_matrix, int_matrix, copy_attributes;
 
 ///# Trace and norm
-/// Let $A$ be an étale algebra over $\mathbb{Q}$, with components $K_1\times\cdots\times K_n$.
-/// We define the `(absolute) trace` on $A$ as the additive map $\mathrm{Tr_{A/\mathbb{Q}}}\colon A\to \mathbb{Q}$ that sends an element $a\in A$ to $\sum_{i=1}^n \mathrm{Tr}_{K_i/\mathbb{Q}}(a)$.
-/// Let $m_a$ be the matrix representing the multipliction-by-$a$ on $A$ with respect to any basis of $A$ over $\mathbb{Q}$. Then $\mathrm{Tr}_{A/\mathbb{Q}}(a)$ equals the trace of $m_a$.
+/// Let $A$ be an étale algebra over $\mathbb{Q}$, with components $K_1,\ldots,K_n$.
+/// We define the `(absolute) trace` on $A$ as the additive map $\mathrm{Tr}_{A/\mathbb{Q}}\colon A\to \mathbb{Q}$ that sends an element $a=(a_1,\ldots,a_n)\in A$ to $\sum_{i=1}^n \mathrm{Tr}_{K_i/\mathbb{Q}}(a_i)$.
+/// Let $m_a$ be the matrix representing the multiplication-by-$a$ on $A$ with respect to any basis of $A$ over $\mathbb{Q}$. Then $\mathrm{Tr}_{A/\mathbb{Q}}(a)$ equals the trace of $m_a$.
 ///
-/// We define the `(absolute) norm` on $A$ as the multiplicative map $\mathrm{N}_{A/\mathbb{Q}}\colon A \to \mathbb{Q}$ by sending a unit $a \in A$ to $\prod_{i=1}^n \mathrm{N}_{K_i/\mathbb{Q}}(a)$ and every zero-divisor to $0$.
-/// We have $N_{A/\mathbb{Q}}(a)$ equals the determinant of the matrix $m_a$.
+/// We define the `(absolute) norm` on $A$ as the multiplicative map $\mathrm{N}_{A/\mathbb{Q}}\colon A \to \mathbb{Q}$ that sends a unit $a=(a_1,\ldots,a_n) \in A$ to $\prod_{i=1}^n \mathrm{N}_{K_i/\mathbb{Q}}(a_i)$ and every zero-divisor to $0$.
+/// Then $\mathrm{N}_{A/\mathbb{Q}}(a)$ equals the determinant of the matrix $m_a$.
 
 //------------
 // Trace and Norm
@@ -59,7 +59,7 @@ end intrinsic;
 
 ///## Trace dual ideals
 /// Let $I$ be an order or a fractional ideal in an étale algebra $A$ over $\mathbb{Q}$.
-/// We defined the `trace dual ideal` of $I$ as $I^t=\{ a\in A : \mathrm{Tr}_{A/\mathbb{Q}}(a\cdot I) \subseteq \mathbb{Z} \}$.
+/// We define the `trace dual ideal` of $I$ as $I^t=\{ a\in A : \mathrm{Tr}_{A/\mathbb{Q}}(a\cdot I) \subseteq \mathbb{Z} \}$.
 /// For fractional ideals $I$ and $J$ and a unit $a\in A$, we have:
 /// - if $I \subseteq J$ then $J^t \subseteq I^t$ and $\#(J/I) = \#(I^t/J^t)$;
 /// - $(aI)^t = \frac{1}{a}I^t$;
@@ -99,7 +99,7 @@ intrinsic TraceDualIdeal(I::AlgEtQIdl) -> AlgEtQIdl
 {Returns the trace dual ideal of the given fractional ideal.}
     if not assigned I`TraceDualIdeal then
         A:=Algebra(I);
-        require PrimeField(A) eq BaseField(A) : "implementend only for algebras over the prime field";
+        require PrimeField(A) eq BaseField(A) : "implemented only for algebras over the prime field";
         S:=Order(I);
         // Let M be the matrix of the absolute coordinates of the Z-basis of I (one row for each
         // element) and T the trace form on the absolute basis of A. The traces of the products of
@@ -112,7 +112,7 @@ intrinsic TraceDualIdeal(I::AlgEtQIdl) -> AlgEtQIdl
         It:=Ideal(S,M,d : ZSpan); // the rows of (1/d)*M are a Z-basis of It
         assert2 Matrix(Rationals(),[ [ AbsoluteTrace(b*c) : c in ZBasis(It) ] : b in ZBasis(I) ]) eq
                 IdentityMatrix(Rationals(),Nrows(M));
-        // the multiplicator ring of I is the same of its trace dual
+        // the multiplicator ring of I is the same as the one of its trace dual
         copy_attributes(It,I,[ "MultiplicatorRing" ]);
         ZBasisLLL(It);
         I`TraceDualIdeal:=It;

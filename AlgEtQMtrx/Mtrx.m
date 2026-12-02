@@ -28,7 +28,7 @@ freeze;
 
 /*
     Write the étale algebra as K=K1x...xKn with each Ki a number field.
-    Then each sxr matrix M with extries in K is a 'vector' of matrices (M1,...,Mn) where 
+    Then each sxr matrix M with entries in K is a 'vector' of matrices (M1,...,Mn) where 
     each Mi is a sxr matrix with entries in Ki. 
     Operations are then performed component-wise.
 */
@@ -42,13 +42,10 @@ declare attributes AlgEtQMtrx :
                                NumberOfRows,
                                NumberOfColumns,
                                Components,
-                               Entries, // SeqEnum[SeqEnum[AlgEtQlt]]
-                               Rank,
-                               Trace,
-                               Determinant,
+                               Entries, // SeqEnum[SeqEnum[AlgEtQElt]]
                                HashValue; // the integer returned by Hash
-                               // MinimalPolynomial does not work well if there are zerodivisors.
-                               // CharacteristicPolynomial require Polynomials over AlgEtQ, not
+                               // MinimalPolynomial does not work well if there are zero-divisors.
+                               // CharacteristicPolynomial requires polynomials over AlgEtQ, not
                                // implemented.
 
 //------------
@@ -56,13 +53,7 @@ declare attributes AlgEtQMtrx :
 //------------
 
 intrinsic Print(x::AlgEtQMtrx)
-{Print the element.}
-    /*
-    if not assigned x`Entries then
-        assert assigned x`Components;
-        print Components(x);
-    end if;
-    */
+{Prints the matrix.}
     Q:=Entries(x);
     Q:=[ [ &cat(Split(Sprint(e)," ")) : e in seq ] : seq in Q ];
     max:=Max([ #s : s in Flat(Q) ]);
@@ -75,7 +66,7 @@ intrinsic Print(x::AlgEtQMtrx)
         Prune(~out); // remove last space
         out cat:="]\n";
     end for;
-    Prune(~out); //remove he last \n
+    Prune(~out); // remove the last \n
     printf "%o",out;
 end intrinsic;
 
@@ -84,7 +75,7 @@ end intrinsic;
 //------------
 
 intrinsic Universe(x::AlgEtQMtrx) -> AlgEtQ
-{Returns the étale algebra to which the entries of the matrix belongs to.}
+{Returns the étale algebra to which the entries of the matrix belong.}
   return x`Universe;
 end intrinsic;
 
@@ -94,12 +85,12 @@ intrinsic NumberOfRows(x::AlgEtQMtrx) -> RngIntElt
 end intrinsic;
 
 intrinsic NumberOfColumns(x::AlgEtQMtrx) -> RngIntElt
-{Returns the number of colums of the matrix.}
+{Returns the number of columns of the matrix.}
   return x`NumberOfColumns;
 end intrinsic;
 
 intrinsic Components(x::AlgEtQMtrx) -> Tup
-{Returns the tuple of components of x. If x is defined over K=K1x...xKn with each Ki a number field, the ith compoenent is a matrix over Ki.}
+{Returns the tuple of components of x. If x is defined over K=K1x...xKn with each Ki a number field, the ith component is a matrix over Ki.}
     if not assigned x`Components then
         assert assigned x`Entries and assigned x`Universe;
         entries:=Entries(x);
@@ -142,7 +133,7 @@ end intrinsic;
 
 intrinsic Matrix(s::RngIntElt, r::RngIntElt, Q::SeqEnum[AlgEtQElt]) -> AlgEtQMtrx
 {Given a sequence of sxr elements of an étale algebra, it returns the corresponding sxr matrix.}
-    require s*r eq #Q: "Not enough entries.";
+    require s*r eq #Q: "The number of entries is not s*r.";
     Q:=Partition(Q,r);
     assert #Q eq s;
     return Matrix(Q);
@@ -150,7 +141,7 @@ end intrinsic;
 
 CreateMtrxFromComponents:=function(A,comp)
 // as internal, since giving a Tup an input signature will probably create problems
-// A is the algebra and comp the Componens
+// A is the algebra and comp the Components
     s:=NumberOfRows(comp[1]);
     r:=NumberOfColumns(comp[1]);
     assert forall{ c : c in comp | NumberOfRows(c) eq s and NumberOfColumns(c) eq r };
@@ -175,14 +166,6 @@ end intrinsic;
 //------------
 // Access, Rows, Columns, Transpose
 //------------
-
-/*
-TODO How to???
-intrinsic '[,]'(x::AlgEtQMtrx,i::RngIntElt,j::RngIntElt) -> AlgEtQElt
-{Returns x[i,j].}
-    return Entries(x)[i,j];
-end intrinsic;
-*/
 
 intrinsic Rows(x::AlgEtQMtrx) -> SeqEnum[SeqEnum[AlgEtQElt]]
 {Returns the sequence of rows.}
@@ -240,7 +223,7 @@ intrinsic RandomMatrix(A::AlgEtQ, n::RngIntElt : bd:=3) -> AlgEtQMtrx
 end intrinsic;
 
 //------------
-// IsInvertble, Rank, Trace and Determinant
+// IsInvertible, Rank, Trace and Determinant
 //------------
 intrinsic IsInvertible(x::AlgEtQMtrx) -> BoolElt,AlgEtQMtrx
 {Returns whether the matrix is invertible and, if so, it returns also the inverse.}
@@ -263,19 +246,19 @@ intrinsic IsInvertible(x::AlgEtQMtrx) -> BoolElt,AlgEtQMtrx
 end intrinsic;
 
 intrinsic Rank(x::AlgEtQMtrx) -> RngIntElt
-{The rank of x, which is defined as the minimum of the rank of his components.}
+{The rank of x, which is defined as the minimum of the ranks of its components.}
     m:=Min([Rank(c) : c in Components(x)]);
     return m;
 end intrinsic;
 
 intrinsic Trace(x::AlgEtQMtrx) -> AlgEtQElt
-{Trace.}
+{Returns the trace of the square matrix x.}
     A:=Universe(x);
     return A!<Trace(c) : c in Components(x)>;
 end intrinsic;
 
 intrinsic Determinant(x::AlgEtQMtrx) -> AlgEtQElt
-{Determinant.}
+{Returns the determinant of the square matrix x.}
     A:=Universe(x);
     return A!<Determinant(c) : c in Components(x)>;
 end intrinsic;
@@ -425,7 +408,7 @@ end intrinsic;
 intrinsic '^'(x::AlgEtQMtrx,n::RngIntElt) -> AlgEtQMtrx
 {x^n.}
     A:=Universe(x);
-    require IsSquareMatrix(x) : "The matrix is not a square.";
+    require IsSquareMatrix(x) : "The matrix is not square.";
     if n eq 0 then
         return IdentityMatrix(A,NumberOfRows(x));
     elif n gt 0 then
@@ -437,7 +420,7 @@ intrinsic '^'(x::AlgEtQMtrx,n::RngIntElt) -> AlgEtQMtrx
         return y;
     elif n lt 0 then
         is_inv,x:=IsInvertible(x);
-        require is_inv : "The element is not invertible.";
+        require is_inv : "The matrix is not invertible.";
         n:=-n;
         if n eq 1 then
             return x;
@@ -460,7 +443,6 @@ intrinsic '&+'(seq::SeqEnum[AlgEtQMtrx]) -> AlgEtQMtrx
     if #seq eq 1 then
         out:=seq[1];
     else
-        comps:=<>;
         N:=#Components(seq[1]);
         comps:=< &+[ Components(s)[i] : s in seq ] : i in [1..N] >;
         out:=CreateMtrxFromComponents(Universe(seq[1]),comps);
@@ -494,7 +476,7 @@ end intrinsic;
 //------------
 
 intrinsic InsertBlock(x::AlgEtQMtrx,y::AlgEtQMtrx,i::RngIntElt,j::RngIntElt) -> AlgEtQMtrx
-{Return the matrix obtained by inserting matrix Y in X at position [i,j].}
+{Returns the matrix obtained by inserting the matrix y in x at position [i,j].}
     A:=Universe(x);
     require Universe(y) cmpeq A : "the matrices must be over the same algebra";
     x:=Components(x);
@@ -519,19 +501,12 @@ intrinsic Solution(x::AlgEtQMtrx,y::AlgEtQMtrx)->AlgEtQMtrx
     return CreateMtrxFromComponents(A,comps);
 end intrinsic;
 
-/*
-intrinsic ???(x::AlgEtQMtrx) -> ???
-{????.}
-  return ????;
-end intrinsic;
-*/
-
 /* TESTS
 
     printf "### Testing Matrices:";
     //AttachSpec("../spec");
     //AttachSpec("../specMtrx");
-    SetVerbose("AlgEtQMtrx",2);
+    SetAssertions(2);
 
     _<x>:=PolynomialRing(Integers());
     f:=x^2+1;
@@ -644,6 +619,7 @@ end intrinsic;
     // products of compatible sizes (&* failed when the matrices were not all of the same size)
     assert M12*M21 eq Matrix([[A1!2]]) and &*[M21,M12,M21] eq 2*M21;
     printf ".";
+    SetAssertions(1);
     printf " all good!\n"; 
 
 

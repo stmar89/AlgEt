@@ -39,8 +39,8 @@ import "Lattices.m" : crQZ, crZQ, MatrixAtoQ, all_in, zb_dM;
 //
 // Then cc*VerticalJoin(d*zS , 0n) = cc * V^-1 * U * VerticalJoin(d*zI1,d*zI2).
 // This implies that (a1,...,an,b1,...,bn) = cc*V^-1*U satisfies
-// 1 = a1zI11+..+anzI1n + b1I21 + ... + bnzI2n.
-// Set c1 = a1zI11+..+anzI1n and b1I21 + ... + bnzI2n.
+// 1 = a1zI11+..+anzI1n + b1zI21 + ... + bnzI2n.
+// Set c1 = a1zI11+..+anzI1n and c2 = b1zI21 + ... + bnzI2n.
 // Then c1 in I1, c2 in I2 and c1+c2 = 1.
 
 CRT_data_order:=function(S)
@@ -80,7 +80,7 @@ intrinsic ChineseRemainderTheorem(I::AlgEtQIdl,J::AlgEtQIdl,a::AlgEtQElt,b::AlgE
     Is:=[I,J];
     as:=[a,b];
     ashat:=[b,a];
-    // the following code works only if N =2
+    // the following code works only if N = 2
     N:=2;
     S:=Order(Is[1]);
     require a in S and b in S:"the elements must lie in order of definition of the ideals";
@@ -98,7 +98,6 @@ intrinsic ChineseRemainderTheorem(I::AlgEtQIdl,J::AlgEtQIdl,a::AlgEtQElt,b::AlgE
         vprintf CRT,2 : "zI=\n%o\nzJ=\n%o\nC=\n%o\n",zI,zJ,C;
         H,U:=HermiteForm(C); //U*C = H;
         vprintf CRT,2 : "H=\n%o\nU=\n%o\n",H,U;
-        //cc:=cc*crZQ(Matrix(Rows(U)[1..n]));
         cc:=cc*crZQ(U);
         vprintf CRT,2 : "cc*V^-1*U=%o\n",cc;
         cc:=Partition(Eltseq(cc),n);
@@ -110,16 +109,15 @@ intrinsic ChineseRemainderTheorem(I::AlgEtQIdl,J::AlgEtQIdl,a::AlgEtQElt,b::AlgE
         //1 = g = \sum_i c1s[i]*Is_min[i]
         cs:=[c1s[i]*Is_min[i] : i in [1..N]];// only integers here. very fast
     end if;
-    //e:=&+[cs[i]*ashat[i] : i in [1..N]];
     e:=DotProduct(cs,ashat);
-    assert2 forall{ cs : i in [1..N] | cs[i] in Is[i] };
+    assert2 forall{ i : i in [1..N] | cs[i] in Is[i] };
     assert2 &+cs eq One(Algebra(S));
     assert2 forall{ i : i in [1..N] | e-as[i] in Is[i]};
     vprintf CRT,2 : "all good!\n";
     return e;
 end intrinsic;
 
-/// Given a sequence `Is` of integral fractional $S$-ideals, pairwise coprime, and a sequence `as` of elements of $S$, it returns an element $e$ such that, for every index $i$, if $a$ is the $i$-th ideal of `as` and $I$ is the $i$-th ideal of `Is` then $e-a \in I$.
+/// Given a sequence `Is` of integral fractional $S$-ideals, pairwise coprime, and a sequence `as` of elements of $S$, it returns an element $e$ such that, for every index $i$, if $a$ is the $i$-th element of `as` and $I$ is the $i$-th ideal of `Is` then $e-a \in I$.
 intrinsic ChineseRemainderTheorem(Is::SeqEnum[AlgEtQIdl],as::SeqEnum[AlgEtQElt])-> AlgEtQElt
 {Given a sequence Is of integral fractional S-ideals, pairwise coprime, and a sequence as of elements of S, it returns an element e such that e-as[i] in Is[i] for every i.}
     N:=#as;
@@ -129,8 +127,9 @@ intrinsic ChineseRemainderTheorem(Is::SeqEnum[AlgEtQIdl],as::SeqEnum[AlgEtQElt])
     require forall{i : i in [2..N] | Order(Is[i]) eq S}:"the ideals must be of the same order";
     // From the last ideal to the first: e = as[i] modulo Is[i], and e is the element of the
     // previous step modulo suf, the intersection of Is[i+1..N]. suf is updated with one meet per
-    // step, N-2 in all: all_but_one would also compute the prefixes and the rests (3N-6 meets),
-    // which are not needed here.
+    // step, N-2 in all: computing, for each i, the intersection of all the ideals but Is[i] would
+    // also need the prefixes and their combinations with the suffixes (3N-6 meets in all), which
+    // are not needed here.
     e:=as[N];
     suf:=Is[N];
     for i in [N-1..1 by -1] do
@@ -142,9 +141,9 @@ intrinsic ChineseRemainderTheorem(Is::SeqEnum[AlgEtQIdl],as::SeqEnum[AlgEtQElt])
     return e;
 end intrinsic;
 
-/// Given a sequence `Is` of $N$ integral fractional $S$-ideals $I_1,\ldots,I_N$, pairwise coprime, returns a map $S \to S^N$ representing the natural isomorphism $S/I \to \frac{S}{I_1}\times \cdots \times \frac{S}{I_N}$, where $I=\prod_i I_i$, and a map $S^N \to S$ representing the inverse.
-intrinsic ChineseRemainderTheoremFunctions(Is::SeqEnum[AlgEtQIdl])-> Map,Map
-{Given a sequence Is of N fractional S-ideals I1,...,IN, pairwise coprime, returns a map S->S^N representing the natural isomorphism S/I -> S/I1 x ... x S/IN, where I is the product of Ii's, and a map S^N->S representing the inverse.}
+/// Given a sequence `Is` of $N$ integral fractional $S$-ideals $I_1,\ldots,I_N$, pairwise coprime, returns a function $S \to S^N$ representing the natural isomorphism $S/I \to \frac{S}{I_1}\times \cdots \times \frac{S}{I_N}$, where $I=\prod_i I_i$, and a function $S^N \to S$ representing the inverse. They are functions (of type `UserProgram`), not maps: they are applied as `f(x)`, not as `x@f`. The first one sends an element to a sequence of $N$ elements of $S$, and the second one sends a sequence of $N$ elements of $S$ to an element of $S$.
+intrinsic ChineseRemainderTheoremFunctions(Is::SeqEnum[AlgEtQIdl])-> UserProgram,UserProgram
+{Given a sequence Is of N integral fractional S-ideals I1,...,IN, pairwise coprime, returns a function S->S^N representing the natural isomorphism S/I -> S/I1 x ... x S/IN, where I is the product of the Ii's, and a function S^N->S representing the inverse. They are functions (of type UserProgram), not maps: they are applied as f(x), not as x@f. The first one sends an element to a sequence of N elements of S, and the second one sends a sequence of N elements of S to an element of S.}
     S:=Order(Is[1]);
     N:=#Is;
     require forall{i : i in [2..N] | Order(Is[i]) eq S}:"the ideals must be of the same order";
@@ -162,9 +161,9 @@ intrinsic ChineseRemainderTheoremFunctions(Is::SeqEnum[AlgEtQIdl])-> Map,Map
     D,embs,projs:=DirectSum(quots);
     assert2 IsIsomorphic(D,Q);
     isom:=iso<Q->D | [ &+[embs[j](maps[j](Q.i@@q)) : j in [1..#Is]] : i in [1..Ngens(Q)] ]>;
-    // isom : E1/&meet(Is) -> \prod_{I in Is} E1/I
-    // is the natural isomorphism of E1 modules.
-    // The inverse (constructed by considering isom as an addive map) is automatically E1 linear
+    // isom : S/&meet(Is) -> \prod_{I in Is} S/I
+    // is the natural isomorphism of S-modules.
+    // The inverse (constructed by considering isom as an additive map) is automatically S-linear
     func1:=function(x)
         return [projs[j](isom(q(x)))@@maps[j] : j in [1..N] ];
     end function;

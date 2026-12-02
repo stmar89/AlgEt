@@ -243,7 +243,7 @@ end intrinsic;
 /// The intrinsic `PrimitiveElement` produces such an element of the étale algebra $A$ using a deterministic procedure which we now describe:
 /// Let $N$ be the number of components of $A$, each one having primitive element $a_i$. Set $b_1$ = $a_1$. For $i=2,\ldots,N$, set $b_i = a_i+j$ where $j$ is the smallest non-negative integer such that the minimal polynomial of $a_i+j$ is not in the set of minimal polynomials of the elements $b_1,\ldots,b_{i-1}$. The output is the element of $A$ whose components are $b_1,...,b_N$. In particular, if $A$ is a product of number fields with different defining polynomials, then the output is the element of $A$ whose components are the primitive elements of the components.
 
-/// Returns a primitive element of the étale algebra, produced with a deterministic algorithm. If the components of algebra are distinct number fields, then the output is the element whose components are the primitive elements of the components.
+/// Returns a primitive element of the étale algebra, produced with a deterministic algorithm. If the components of the algebra are distinct number fields, then the output is the element whose components are the primitive elements of the components.
 intrinsic PrimitiveElement(A::AlgEtQ) -> AlgEtQElt
 {Returns a primitive element of the étale algebra A, that is, an element of A whose minimal polynomial over Q has degree equal to the dimension of A over Q. The output is deterministically computed using the following procedure. Let N be the number of components of A, each one having primitive element a_i. Set b_1 = a_1. For i=2,..,N, set b_i = a_i+j where j is the smallest non-negative integer such that the minimal polynomial of a_i+j is not in the set of minimal polynomials of the elements b_1,...,b_(i-1). The output is the element of A whose components are b_1,...,b_N. In particular, if A is a product of number fields with different defining polynomials, then the output is the element of A whose components are the primitive elements of the components.}
     if not assigned A`PrimitiveElement then
@@ -298,7 +298,7 @@ end intrinsic;
 ///## Random elements
 
 intrinsic Random(A::AlgEtQ , bd::RngIntElt) -> AlgEtQElt
-{Returns a random element of the étale algebra with coefficients are bounded by the positive integer bd.}
+{Returns a random element of the étale algebra A: the quotient of two random elements whose absolute coordinates are integers bounded in absolute value by the positive integer bd, the denominator being a unit. The absolute coordinates of the output are not bounded by bd in general.}
     require bd gt 0 : "The bound needs to be a positive integer.";
     abs:=AbsoluteBasis(A);
     coeff:=[ Random(-bd,bd) : i in [1..#abs] ];
@@ -312,13 +312,13 @@ end intrinsic;
 
 ///ditto
 intrinsic Random(A::AlgEtQ : bd:=3) -> AlgEtQElt
-{Random element of A. The Coefficients are bounded by the VarArg bd (default 3).}
+{ " } // "
     return Random(A,bd);
 end intrinsic;
 
-/// Returns a random unit of the étale algebra $A$: the quotient of two units which are combinations of the powers $1,a,\ldots,a^{n-1}$ of the primitive element $a$ of $A$ ($n$ the dimension of $A$) with integer coefficients bounded in absolute value by the positive integer `bd` (default 3).
+/// Returns a random unit of the étale algebra $A$: the quotient of two units which are combinations of the powers $1,a,\ldots,a^{n-1}$ of the primitive element $a$ of $A$ ($n$ the dimension of $A$) with integer coefficients bounded in absolute value by the positive integer `bd` (default 3 for the vararg). The coefficients of the output are not bounded by `bd` in general.
 intrinsic RandomUnit(A::AlgEtQ , bd::RngIntElt) -> AlgEtQElt
-{Returns a random unit of the étale algebra A: the quotient of two units which are combinations of the powers 1,a,...,a^(n-1) of the primitive element a of A (n the dimension of A) with integer coefficients bounded in absolute value by the positive integer bd (default 3).}
+{Returns a random unit of the étale algebra A: the quotient of two units which are combinations of the powers 1,a,...,a^(n-1) of the primitive element a of A (n the dimension of A) with integer coefficients bounded in absolute value by the positive integer bd (default 3 for the vararg). The coefficients of the output are not bounded by bd in general.}
     require bd gt 0 : "The bound needs to be a positive integer.";
     // the power basis of the primitive element (stored in A): unlike the equation orders of the
     // components, it is defined for every algebra, also when the primitive element is not
@@ -544,7 +544,7 @@ intrinsic '*'(x1::AlgEtQElt,x2::FldRatElt) -> AlgEtQElt
     return CreateAlgEtQElt(Algebra(x1),<c*x2 : c in Components(x1)>);
 end intrinsic;
 
-/// Returns the multiplicative inverse of an unit element of the étale algebra.
+/// Returns the multiplicative inverse of a unit of the étale algebra.
 intrinsic Inverse(x::AlgEtQElt) -> AlgEtQElt
 {Multiplicative inverse of x.}
     require IsUnit(x) : "The element is not invertible.";
@@ -623,7 +623,7 @@ intrinsic '/'(x1::AlgEtQElt,x2::FldRatElt) -> AlgEtQElt
     return CreateAlgEtQElt(Algebra(x1),<c/x2 : c in Components(x1)>);
 end intrinsic;
 
-///## Operations on sequences of elements.
+///## Operations on sequences of elements
 
 intrinsic '&+'(seq::SeqEnum[AlgEtQElt]) -> AlgEtQElt
 {Returns the sum of the elements of the sequence.}
@@ -632,7 +632,6 @@ intrinsic '&+'(seq::SeqEnum[AlgEtQElt]) -> AlgEtQElt
     elif #seq eq 1 then
         out:=seq[1];
     else
-        comps:=<>;
         N:=#Components(seq[1]);
         comps:=< &+[ Components(s)[i] : s in seq ] : i in [1..N] >;
         out:=Algebra(seq[1])!comps;
@@ -647,7 +646,6 @@ intrinsic '&*'(seq::SeqEnum[AlgEtQElt]) -> AlgEtQElt
     elif #seq eq 1 then
         out:=seq[1];
     else
-        comps:=<>;
         N:=#Components(seq[1]);
         comps:=< &*[ Components(s)[i] : s in seq ] : i in [1..N] >;
         out:=Algebra(seq[1])!comps;
@@ -716,10 +714,10 @@ end intrinsic;
 
 
 
-///## Minimal polynomials and integrality testing.
-/// Given an element $a$ of an étale algebra over $\mathbb{Q}$, the `(absolute) minimal polynomial` is the polynomial $f(x)$ in $\mathbb{Q}[x]$ of minimal degree such that $f(a)=0$. It is the least common multiple of the minimal polynomials of the components of $a$.
+///## Minimal polynomials and integrality testing
+/// Given an element $a$ of an étale algebra over $\mathbb{Q}$, the `(absolute) minimal polynomial` is the monic polynomial $f(x)$ in $\mathbb{Q}[x]$ of minimal degree such that $f(a)=0$. It is the least common multiple of the minimal polynomials of the components of $a$.
 /// An element $a$ is called `integral` if its minimal polynomial is monic and has integer coefficients.
-/// Relative versions of the minimal polynomial is available, where one can replace the prime field $\mathbb{Q}$ with a number field $F$ that needs to be contained in all the components of the étale algebra.
+/// Relative versions of the minimal polynomial are available, where one can replace the prime field $\mathbb{Q}$ with a number field $F$ that needs to be contained in all the components of the étale algebra.
 
 intrinsic MinimalPolynomial(x::AlgEtQElt) -> RngUPolElt
 {Returns the minimal polynomial of the element over the base field.}

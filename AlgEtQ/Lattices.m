@@ -117,6 +117,23 @@ int_matrix:=function(Q : d:=0)
     return d,crQZ(d*Q);
 end function;
 
+gcd_with_entries:=function(d,M)
+// The gcd of the integer d>0 and of the entries of the integer matrix M. If d is 1 the gcd is 1,
+// and the entries are not read. Otherwise the first entry is replaced by its gcd with d, and GCD
+// is called on the sequence of the entries: it combines them from the left and stops when it
+// reaches 1 (as its timings show), so each entry is combined with a divisor of d. The entries of M
+// can be huge while d, a denominator, is usually small: GCD(d,GCD(Eltseq(M))) starts with the gcd
+// of the first two entries (measured 2026-12-02 for an 8x8 matrix with entries of 3000 bits: 17
+// microseconds, against 2.4 here). The sequence is not copied, as [ d ] cat Eltseq(M) does, which
+// costs more than the gcd when the entries are small.
+    if d eq 1 then
+        return 1;
+    end if;
+    E:=Eltseq(M);
+    E[1]:=GCD(d,E[1]);
+    return GCD(E);
+end function;
+
 MatrixAtoQ:=function(gens)
 //input:  a sequence of elements of an AlgEtQ A
 //output: a matrix over Rationals() whose coordinates are the AbsoluteCoordinates of gens
@@ -161,7 +178,11 @@ hash_from_hnf:=function(H,d)
 // entries of H, e = d/g and (e/d)*H = H/g.
     dim:=Nrows(H);
     assert Ncols(H) eq dim; // a lattice of full rank: a degenerate one would get a truncated hash
-    g:=GCD(d,GCD(Eltseq(H)));
+    // If d is 1 (an integral lattice) the gcd is 1, and the entries are not read. Otherwise the
+    // plain gcd: the entries of an HNF are smaller than its pivots, so they are rarely huge, and
+    // gcd_with_entries costs a function call more (measured 2026-12-02: about 0.5 microseconds
+    // per hash).
+    g:=d eq 1 select 1 else GCD(d,GCD(Eltseq(H)));
     entries:=&cat[ Eltseq(H[i])[i..dim] : i in [1..dim] ];
     if g ne 1 then
         entries:=[ x div g : x in entries ];
@@ -196,9 +217,11 @@ zb_from_dM:=function(A,d,M : lll:=false, hnf:=false, g:=0)
 // the record of the Z-basis given by the rows of (1/d)*M, for an integer d>0 and an integer matrix
 // M. Any such d is allowed: d and M are divided by their gcd, so that d is the denominator of
 // (1/d)*M, as in zbasis_fmt. The gcd of d and of the entries of M can be given as g, when it is
-// known.
+// known (it is verified at assertion level 2).
     if g eq 0 then
-        g:=GCD(d,GCD(Eltseq(M)));
+        g:=gcd_with_entries(d,M);
+    else
+        assert2 g eq GCD(d,GCD(Eltseq(M)));
     end if;
     if g ne 1 then
         d:=d div g;
@@ -426,7 +449,10 @@ lll_zbasis:=function(X)
                             Ilog2(max_abs(M)+1), Ilog2(max_abs(H)+1), use_hnf select "HNF" else "basis";
     L:=LLL(use_hnf select H else M);
     assert2 HermiteForm(L) eq H; // same lattice
-    return zb_from_dM(Z`A,d,L : lll:=true);
+    // the rows of L are another basis of the lattice spanned by the rows of M, and d is the
+    // denominator of X (see zbasis_fmt): the gcd of d and of the entries of L is 1, and zb_from_dM
+    // does not compute it
+    return zb_from_dM(Z`A,d,L : lll:=true, g:=1);
 end function;
 
 canonical_zbasis:=function(X)
@@ -434,7 +460,52 @@ canonical_zbasis:=function(X)
 // above) of the LLL reduction of its HNF, read from the hash: it depends only on the lattice.
     _:=myHash(X); // also makes sure that X has a working Z-basis
     H,d:=hnf_of(X); // read from the hash
-    return zb_from_dM(X`ZBasis`A,d,LLL(H) : lll:=true);
+    return zb_from_dM(X`ZBasis`A,d,LLL(H) : lll:=true, g:=1); // the gcd is 1, as in lll_zbasis
+end function;
+
+//----------
+// Integer representation matrices
+//----------
+
+abs_basis_rep_matrices:=function(A)
+// Returns dT and the integer matrix T whose j-th row contains the entries, row by row, of dT times
+// RepresentationMatrix(A.j), for the j-th element A.j of the absolute basis of A, where dT is a
+// common denominator. RepresentationMatrix is linear: for x with absolute coordinates c, it is the
+// sum of the c[j]*RepresentationMatrix(A.j). So the representation matrices of the elements given
+// by the rows of an integer matrix M are, row by row, the rows of M*T divided by dT. Stored in A.
+    if not assigned A`AbsoluteBasisRepresentationMatrices then
+        dT,T:=int_matrix(Matrix(Rationals(),[ Eltseq(RepresentationMatrix(b)) : b in AbsoluteBasis(A) ]));
+        A`AbsoluteBasisRepresentationMatrices:=<dT,T>;
+    end if;
+    return Explode(A`AbsoluteBasisRepresentationMatrices);
+end function;
+
+int_rep_matrices:=function(gens)
+// Given a sequence gens of elements of an étale algebra, returns a positive integer l and the
+// sequence of the integer matrices l*RepresentationMatrix(g), for g in gens, where l is the lcm of
+// the denominators of the matrices RepresentationMatrix(g). The lattice operations below multiply
+// integer matrices of Z-bases by these, instead of multiplying elements and computing the
+// coordinates of the products.
+// The matrices RepresentationMatrix(g) are often integral (e.g. for elements of the equation
+// order), which CanChangeRing sees faster than Denominator: Denominator of a rational matrix loops
+// over its entries.
+    Zs:=[]; ds:=[ Integers() | ];
+    for g in gens do
+        R:=RepresentationMatrix(g);
+        is_int,Z:=CanChangeRing(R,Integers());
+        if is_int then
+            Append(~ds,1);
+        else
+            dR,Z:=int_matrix(R);
+            Append(~ds,dR);
+        end if;
+        Append(~Zs,Z);
+    end for;
+    l:=LCM(ds);
+    if l ne 1 then
+        Zs:=[ (l div ds[k])*Zs[k] : k in [1..#Zs] ];
+    end if;
+    return l,Zs;
 end function;
 
 //----------
@@ -498,26 +569,7 @@ products_hnf:=function(gens,X : Exact:=false)
 // input; this was also measured a little faster (2026-11-30, dimension 4: about 5%) than the HNF of
 // the matrix with the common denominator.
     dX,MX:=zb_dM(X);
-    // the representation matrices of the elements of gens, times their denominators: these are
-    // often integral (e.g. for elements of the equation order), which CanChangeRing sees faster
-    // than Denominator
-    Zs:=[]; dRs:=[];
-    for g in gens do
-        R:=RepresentationMatrix(g);
-        is_int,Z:=CanChangeRing(R,Integers());
-        if is_int then
-            Append(~dRs,1);
-        else
-            dR:=Integers()!Denominator(R);
-            Append(~dRs,dR);
-            Z:=crQZ(dR*R);
-        end if;
-        Append(~Zs,Z);
-    end for;
-    l:=LCM(dRs);
-    if l ne 1 then
-        Zs:=[ (l div dRs[k])*Zs[k] : k in [1..#Zs] ];
-    end if;
+    l,Zs:=int_rep_matrices(gens); // Zs[k] = l*RepresentationMatrix(gens[k])
     d:=dX*l;
     if not Exact then
         M:=VerticalJoin([ MX*Z : Z in Zs ]);
@@ -527,7 +579,7 @@ products_hnf:=function(gens,X : Exact:=false)
         // the rows in the order above
         n:=Ncols(MX);
         M:=Matrix(Integers(),#Zs*Nrows(MX),n,Eltseq(MX*HorizontalJoin(Zs)));
-        e:=GCD(d,GCD(Eltseq(M)));
+        e:=gcd_with_entries(d,M);
         if e ne 1 then
             d:=d div e;
             M:=Matrix(Integers(),Nrows(M),n,[ c div e : c in Eltseq(M) ]);
@@ -556,29 +608,17 @@ closure_step_hnf:=function(A,H,d)
 // below, and the two are divided by their gcd): so H and d are the ones of lattice_hnf, and
 // HermiteForm (which draws random numbers depending on the matrix) gets the same input.
     r:=Nrows(H);
-    cs:=MatrixQtoA(A,H);
-    // the representation matrices of the c_i, times their denominators
-    Zs:=[]; ls:=[];
-    for z in cs do
-        R:=RepresentationMatrix(z);
-        is_int,Z:=CanChangeRing(R,Integers());
-        if is_int then
-            Append(~ls,1);
-        else
-            lz:=Integers()!Denominator(R);
-            Append(~ls,lz);
-            Z:=crQZ(lz*R);
-        end if;
-        Append(~Zs,Z);
-    end for;
-    l:=LCM(ls);
+    l,Zs:=int_rep_matrices(MatrixQtoA(A,H)); // Zs[i] = l*R(c_i)
     // the rows of (d*l)*H, and of H[i..r]*(l*R(c_i)) for i in [1..r], are D = d^2*l times the
     // coordinates of the b_i, and of the b_j*b_i = b_i*b_j for j in [i..r]
     D:=d^2*l;
     entries:=Eltseq((d*l)*H);
     for i in [1..r] do
-        entries cat:= Eltseq(RowSubmatrix(H,i,r-i+1)*((l div ls[i])*Zs[i]));
+        entries cat:= Eltseq(RowSubmatrix(H,i,r-i+1)*Zs[i]);
     end for;
+    // The plain gcd: the sequence starts with the entries of (d*l)*H, as small as those of the
+    // HNF, and gcd_with_entries takes a matrix, which would be built a second time after the
+    // division by e (measured 2026-12-02: this function 2-5% slower).
     e:=GCD(D,GCD(entries));
     if e ne 1 then
         D:=D div e;
@@ -594,21 +634,4 @@ is_closed:=function(A,H,d)
 // is the check at assertion level 2 of the creation of orders, see create_order in Ord.m.
     H2,d2:=closure_step_hnf(A,H,d);
     return hash_from_hnf(H2,d2) eq hash_from_hnf(H,d);
-end function;
-
-//----------
-// The representation matrices of the absolute basis
-//----------
-
-abs_basis_rep_matrices:=function(A)
-// Returns dT and the integer matrix T whose j-th row contains the entries, row by row, of dT times
-// RepresentationMatrix(A.j), for the j-th element A.j of the absolute basis of A, where dT is a
-// common denominator. RepresentationMatrix is linear: for x with absolute coordinates c, it is the
-// sum of the c[j]*RepresentationMatrix(A.j). So the representation matrices of the elements given
-// by the rows of an integer matrix M are, row by row, the rows of M*T divided by dT. Stored in A.
-    if not assigned A`AbsoluteBasisRepresentationMatrices then
-        dT,T:=int_matrix(Matrix(Rationals(),[ Eltseq(RepresentationMatrix(b)) : b in AbsoluteBasis(A) ]));
-        A`AbsoluteBasisRepresentationMatrices:=<dT,T>;
-    end if;
-    return Explode(A`AbsoluteBasisRepresentationMatrices);
 end function;

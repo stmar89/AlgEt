@@ -249,11 +249,12 @@ zb_seq:=function(X : att:="ZBasis")
 // the elements of the Z-basis of X in the attribute att (which must be assigned), computed from d
 // and M if needed
     Z:=X``att;
-    if not assigned Z`seq then
-        Z`seq:=MatrixQtoA(Z`A,(1/Z`d)*crZQ(Z`M));
-        X``att:=Z;
+    if assigned Z`seq then
+        return Z`seq;
     end if;
-    return Z`seq;
+    seq:=MatrixQtoA(Z`A,(1/Z`d)*crZQ(Z`M));
+    X``att`seq:=seq;
+    return seq;
 end function;
 
 zb_dM:=function(X : att:="ZBasis")
@@ -265,13 +266,13 @@ zb_dM:=function(X : att:="ZBasis")
         _:=ZBasis(X);
     end if;
     Z:=X``att;
-    if not assigned Z`d then
-        d,M:=int_matrix(MatrixAtoQ(Z`seq) : d:=assigned X`Hash select X`Hash[1] else 0);
-        Z`d:=d;
-        Z`M:=M;
-        X``att:=Z;
+    if assigned Z`d then
+        return Z`d,Z`M;
     end if;
-    return Z`d,Z`M;
+    d,M:=int_matrix(MatrixAtoQ(Z`seq) : d:=assigned X`Hash select X`Hash[1] else 0);
+    X``att`d:=d;
+    X``att`M:=M;
+    return d,M;
 end function;
 
 total_bits:=function(M)
@@ -383,13 +384,13 @@ inclusion_matrix:=function(X : att:="ZBasis")
         _:=ZBasis(X);
     end if;
     Z:=X``att;
-    if not assigned Z`Minv then
-        d,M:=zb_dM(X : att:=att);
-        Z:=X``att; // zb_dM may have filled d and M
-        Z`Minv:=d*crZQ(M)^-1;
-        X``att:=Z;
+    if assigned Z`Minv then
+        return Z`Minv;
     end if;
-    return Z`Minv;
+    d,M:=zb_dM(X : att:=att);
+    Minv:=d*crZQ(M)^-1;
+    X``att`Minv:=Minv;
+    return Minv;
 end function;
 
 inclusion_matrix_int:=function(X : att:="ZBasis")
@@ -416,6 +417,14 @@ all_in:=function(seq,X)
     Minv:=inclusion_matrix(X);
     is_in:=CanChangeRing(MatrixAtoQ(seq)*Minv,Integers()); // only the first of its two values
     return is_in;
+end function;
+
+min_multiple_in:=function(x,X)
+// Given an element x of the algebra of X, an order, a fractional ideal or a module (anything with
+// a ZBasis), returns the smallest positive integer m such that m*x is in X: the lcm of the
+// denominators of the coordinates of x in the working Z-basis of X (see inclusion_matrix). For
+// x = 1 it is the smallest positive integer in X.
+    return LCM([ Denominator(c) : c in Eltseq(MatrixAtoQ([x])*inclusion_matrix(X)) ]);
 end function;
 
 representation_matrix:=function(x,X)

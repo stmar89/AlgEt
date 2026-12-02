@@ -12,7 +12,7 @@ freeze;
 
 declare verbose OverOrders, 1;
 
-import "Lattices.m" : all_in, crQZ, MatrixAtoQ, representation_matrix, int_matrix,
+import "Lattices.m" : all_in, MatrixAtoQ, int_matrix,
                       sum_of_lattices_hnf, hnf;
 import "Quotients.m" : quotient_vs_data;
 import "FactPrimes.m" : store_as_maximal;
@@ -319,8 +319,8 @@ intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrde
         // These two conditions are mutually exclusive.
         T := MultiplicatorRing(P);     // T=(P:P)
         // VT=T/P is a R/P-algebra. quotient_vs_data takes the order T as it is (QuotientVS would
-        // restrict T and P to R and check them); its FW and Lq give the products below.
-        VT,mTtoVT,FW,Lq:=quotient_vs_data(T,P,P);
+        // restrict T and P to R and check them); its act gives the products below.
+        VT,mTtoVT,act:=quotient_vs_data(T,P,P);
         dVT := [1..Dimension(VT)];
         if #dVT eq 2 then
             // VT is 2-dimensional if and only if T is the unique minimal P-overorder.
@@ -341,14 +341,11 @@ intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrde
             // This approach keeps the coefficients bounded, allowing to use linear algebra over
             // finite fields rather than over the integers.
             VTi_inT := [VT.i@@mTtoVT:i in dVT];
-            // The images in VT of the products VTi_inT[i]*VTi_inT[j]: their coordinates in
-            // ZBasis(T) are the rows of Lq (the coordinates of the VTi_inT) times the matrix of
-            // VTi_inT[j] on ZBasis(T), which is integral; reduced in the residue field and times FW
-            // they give the images. One matrix product for each j, instead of the products of
-            // elements and the evaluations of mTtoVT. VT is commutative: VTi_VTj[j,i] is
-            // VTi_VTj[i,j].
-            VTi_VTj:=[ [ VT!Eltseq(r) : r in Rows(ChangeRing(Lq*crQZ(representation_matrix(VTi_inT[j],T)),
-                                                                        BaseRing(VT))*FW) ] : j in dVT ];
+            // The images in VT of the products VTi_inT[i]*VTi_inT[j]: the i-th row of the matrix
+            // act(VTi_inT[j]) of the multiplication by VTi_inT[j] on VT. One matrix product for
+            // each j (see quotient_vs_data), instead of the products of elements and the
+            // evaluations of mTtoVT. VT is commutative: VTi_VTj[j,i] is VTi_VTj[i,j].
+            VTi_VTj:=[ [ VT!Eltseq(r) : r in Rows(act(VTi_inT[j])) ] : j in dVT ];
             mult := func<x,y|&+[x[i]*y[j]*VTi_VTj[i,j]:i,j in dVT]>; //x*y in VT
             pow:=function(x,n)
                 // x^n in VT

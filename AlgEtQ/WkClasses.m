@@ -19,7 +19,7 @@ declare attributes AlgEtQOrd:   WKICM,
                                 WKICM_bar;
 import "LowCohenMacaulayType.m" : wkicm_bar_CM_type2;
 import "OverOrders.m" : store_overorders;
-import "Lattices.m" : representation_matrix, crQZ, sum_of_lattices_hnf, lattice_hnf;
+import "Lattices.m" : sum_of_lattices_hnf, lattice_hnf;
 import "Quotients.m" : quotient_vs_data;
 import "Idl.m" : all_but_one;
 
@@ -144,18 +144,14 @@ wkicm_bar_with_P_P:=function(I,P,gensU)
     PI:=TP*I;
     zbPI:=ZBasis(PI);
     // Q=I/PI over k=S/P, computed from the T-ideals I and PI (no restriction to S needed), with
-    // q:I->Q, FW and Lq as in quotient_vs_data
-    Q,q,FW,Lq:=quotient_vs_data(I,PI,P);
+    // q:I->Q and act as in quotient_vs_data
+    Q,q,act:=quotient_vs_data(I,PI,P);
     dimQ:=Dimension(Q);
     k:=Field(Q);
     MS:=MatrixRing(k,dimQ);
     // mat(t) is the matrix in MS representing the multiplication by t in T on Q, acting on the
-    // right: q(v*t) = q(v)*mat(t). Its i-th row is q(l_i*t), for the lift l_i of Q.i whose
-    // coordinates in ZBasis(I) are the i-th row of Lq. The coordinates of the l_i*t are the rows
-    // of Lq times the matrix of t on ZBasis(I), which is integral since I is a T-ideal: so mat(t)
-    // is one product of integer matrices, reduced in k, times FW (no product of elements, no
-    // evaluation of q).
-    mat:=func< t | MS!(ChangeRing(Lq*crQZ(representation_matrix(t,I)),k)*FW) >;
+    // right: q(v*t) = q(v)*mat(t) (I is a T-ideal)
+    mat:=func< t | MS!act(t) >;
     zbT:=ZBasis(T);
     mats_zbT:=[ mat(t) : t in zbT ];
     assert2 forall{ t : t in zbT | mat(t) eq MS!Matrix([ q((Q.i@@q)*t) : i in [1..dimQ] ]) };

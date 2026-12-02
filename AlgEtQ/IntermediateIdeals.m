@@ -85,8 +85,7 @@ p_part:=function(I,J,n,p)
     if m eq 1 then
         return I;
     end if;
-    _:=inclusion_matrix(I); _:=inclusion_matrix(J); // they compute the Z-bases, if needed
-    dI,MI:=zb_dM(I);
+    dI,MI:=zb_dM(I); // it computes the Z-basis of I, if needed
     dJ,MJ:=zb_dM(J);
     d:=LCM(dI,dJ);
     return Ideal(Order(I),hnf(VerticalJoin((d div dJ)*MJ,(m*(d div dI))*MI)),d : ZSpan, HNF);
@@ -104,8 +103,7 @@ intermediate_ideals_at_p:=function(Ip,J,p,Rs)
 // lattice_hnf) of a K found from M, p times the one of M, divides D (as M c Ip), so it is (D/d)*H,
 // for H the HNF of d*K. It costs less than the hash of K (see hash_from_hnf), which normalizes d.
     S:=Order(J);
-    _:=inclusion_matrix(Ip); // it computes ZBasis(Ip), if needed
-    D:=p*zb_dM(Ip);
+    D:=p*zb_dM(Ip); // it computes the Z-basis of Ip, if needed
     out:=[ J ];
     level:=[ J ];
     while #level gt 0 do

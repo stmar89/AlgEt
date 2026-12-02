@@ -153,9 +153,10 @@ meets_coprime_indices:=function(S,Jss,Ns)
 // For more of them, step by step: if L is the meet of one ideal of each of some of the sequences,
 // and M the product of their Ns[i], then M*I c L c I, so L meet J = Ns[j]*L + M*J for J in another
 // sequence Jss[j] (M and Ns[j] are coprime). The L are kept as HNF matrices: only the final meets
-// become ideals (most of the time goes into their elements, see ideal_from_hnf). The sequences are
-// taken by increasing length, so that the earlier steps, whose meets are all met again, are the
-// shortest.
+// become ideals, since the next step needs only the matrix of an L (the HNF of the rows of n*L and
+// m*J), and creating an ideal costs a hash and the attributes of a new object (see ideal_from_hnf).
+// The sequences are taken by increasing length, so that the earlier steps, whose meets are all met
+// again, are the shortest.
 // The output has the HNF basis as Z-basis and generators, as the ideals of
 // _IntermediateIdealsOfIndex.
     assert #Jss ge 2 and #Jss eq #Ns and forall{ Js : Js in Jss | #Js gt 0 };

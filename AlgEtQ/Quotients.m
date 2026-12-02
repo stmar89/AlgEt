@@ -11,7 +11,7 @@
 
 freeze;
 
-import "Lattices.m" : MatrixAtoQ, MatrixQtoA, inclusion_matrix;
+import "Lattices.m" : MatrixAtoQ, MatrixQtoA, inclusion_matrix, zb_dM;
 
 declare verbose Quotients, 1;
 
@@ -243,12 +243,11 @@ end function;
 
 quotient_vs_data:=function(I,J,P)
 // Given fractional ideals J c I over an order containing S = Order(P), with P*I c J, returns the
-// K-vector space V = I/J, for the residue field K of P, the map I -> V (with preimages), as
-// QuotientVS does, and two matrices for the callers that evaluate the map on many elements:
-// - FW, over K, with q(x) = (the coordinates of x in ZBasis(I), reduced in K)*FW;
-// - Lq, over the integers, whose j-th row contains the coordinates in ZBasis(I) of the lift of the
-//   j-th basis vector of V that the preimage map returns.
-// I and J need not be ideals of S (e.g. ideals of (P:P), see wkicm_bar_with_P_P in WkClasses.m).
+// K-vector space V = I/J, for the residue field K of P, the map q: I -> V (with preimages), as
+// QuotientVS does, and the function act which gives the matrix over K of the multiplication on V
+// by an element t with t*I c I and t*J c J, acting on the right: q(x*t) = q(x)*act(t) (e.g. T/P as
+// an algebra in MinimalOverOrdersAtPrime, or the action of T on I/PI in wkicm_bar_with_P_P in
+// WkClasses.m). I and J need not be ideals of S (e.g. ideals of (P:P) in wkicm_bar_with_P_P).
     // I/J by linear algebra over F_p, with K = S/P = F_p[r], [K:F_p] = f, and r = k(a) for the
     // element a of S fixed by ResidueField (see its data pows and Rinv):
     // - p*I c J, since p is in P, so I/J = F_p^N/W, where N = #ZBasis(I) and W is spanned by the
@@ -288,7 +287,7 @@ quotient_vs_data:=function(I,J,P)
     V:=KModule(K,d);
     if d eq 0 then
         // J = I and V is the zero space: the maps below would form empty sums, which fail
-        return V, map<A->V | x:->Zero(V), y:->Zero(A) >, ZeroMatrix(K,N,0), ZeroMatrix(Integers(),0,N);
+        return V, map<A->V | x:->Zero(V), y:->Zero(A) >, func< t | ZeroMatrix(K,0,0) >;
     end if;
     // the K-basis and the change of basis C (rows a^i*b_j)
     if f eq 1 then
@@ -347,7 +346,24 @@ quotient_vs_data:=function(I,J,P)
         // the lift: the combination of the zbI[np[t]] with these coordinates, taken in [0..p-1]
         return MatrixQtoA(A,Matrix(Rationals(),1,df,[ Integers()!c : c in Eltseq(w) ])*Lnp)[1];
     end function;
-    return V, map<A->V | x:->mIV(x), y:->mVI(y) >, FW, Lq;
+    // The j-th row of act(t) is q(l_j*t), for the lift l_j of V.j whose coordinates in ZBasis(I)
+    // are the j-th row of Lq. The absolute coordinates of the l_j are the rows of LqA =
+    // (1/dI)*Lq*MI, computed once (MI as in zb_dM, for the Z-basis of Minv and zbI, which Lq refers
+    // to); those of the l_j*t are the rows of LqA*R, for the matrix R of t in the absolute basis
+    // (RepresentationMatrix), and their coordinates in ZBasis(I) are the rows of LqA*R*Minv,
+    // integral since t*I c I. Reduced in K and times FW they give act(t): two products with only
+    // #rows(Lq) rows for each t, no product of elements, no evaluation of q (measured 2026-12-02,
+    // per element, dimension 8, 16, 24, 40: 12.8, 25.8, 146, 150 microseconds with the square
+    // matrix of t on ZBasis(I) (see representation_matrix), against 8.0, 12.9, 52, 50). The same
+    // with integer matrices (int_rep_matrices, inclusion_matrix_int) was up to 7% slower in some
+    // timing tests.
+    dI,MI:=zb_dM(I);
+    LqA:=(1/dI)*ChangeRing(Lq*MI,Rationals());
+    act:=function(t)
+        X:=LqA*RepresentationMatrix(t)*Minv;
+        return ChangeRing(ChangeRing(X,Integers()),K)*FW; // ChangeRing fails if t*I is not in I
+    end function;
+    return V, map<A->V | x:->mIV(x), y:->mVI(y) >, act;
 end function;
 
 ///ditto

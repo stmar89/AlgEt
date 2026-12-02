@@ -210,17 +210,16 @@ end intrinsic;
 intrinsic myHash(I::AlgEtQMod)->SeqEnum[RngIntElt]
 {Hash function.}
     if not assigned I`Hash then
-        if not assigned I`ZBasis then
-            _:=ZBasis(I); // it computes the HNF and the hash
-        end if;
-    end if;
-    if not assigned I`Hash then
+        // zb_dM computes the Z-basis if it is not known: it is the HNF, and the hash is stored with
+        // it (see ZBasis)
         d,M:=zb_dM(I);
-        H:=hnf(M);
-        assert2 IsUpperTriangular(H);
-        I`Hash:=hash_from_hnf(H,d);
-        // the HNF is a Z-basis of I: it becomes the working one if it is smaller
-        _:=replace_zbasis_if_smaller(I,zb_from_dM(UniverseAlgebra(I),d,H : hnf:=true));
+        if not assigned I`Hash then
+            H:=hnf(M);
+            assert2 IsUpperTriangular(H);
+            I`Hash:=hash_from_hnf(H,d);
+            // the HNF is a Z-basis of I: it becomes the working one if it is smaller
+            _:=replace_zbasis_if_smaller(I,zb_from_dM(UniverseAlgebra(I),d,H : hnf:=true));
+        end if;
     end if;
     return I`Hash;
 end intrinsic;

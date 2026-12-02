@@ -50,11 +50,11 @@ declare attributes AlgEtQIdl : Index, //stores the index
                                                             // MultiplicatorRing(I): see '!!'
 
 import "Lattices.m" : crZQ, hnf, MatrixAtoQ, MatrixQtoA, meet_hnf, inclusion_matrix,
-                      lattice_hnf, hash_from_hnf, hnf_from_hash, all_in, zb_from_seq, zb_from_dM,
+                      lattice_hnf, hash_from_hnf, all_in, zb_from_seq, zb_from_dM,
                       zb_from_hnf, zb_seq, zb_dM, replace_zbasis_if_smaller, sum_of_lattices_hnf,
                       representation_matrix, products_hnf, int_matrix, hnf_of, copy_attributes,
                       lattice_invariants, ideal_lattice_invariants, inclusion_matrix_int,
-                      int_rep_matrices, colon_dM;
+                      int_rep_matrices, colon_dM, min_multiple_in;
 import "ShortEltSmallRep.m" : next_short_non_zero_divisor;
 import "Ord.m" : create_order;
 import "ComplexConj.m" : conjugates;
@@ -419,16 +419,16 @@ intrinsic '!!'(T::AlgEtQOrd,I::AlgEtQIdl) -> AlgEtQIdl
         out:=Ideal(T,Generators(I));
         if to_mr or (to_max and assigned I`MultiplicatorRing and I`MultiplicatorRing eq T) then
             // T is the multiplicator ring of I (e.g. the maximal order, for the conductor), so
-            // I*T = I. ZBasis(out) would compute the HNF of the products of the generators of I
-            // with ZBasis(T): when the hash of I is known, this HNF basis is read from it instead
-            // (see hnf_from_hash), so that out gets the same working Z-basis, for free (measured
-            // 2026-11-29: WkAbstract_5.4 -12%; some representatives computed later by PicardGroup
-            // and ICM are other ones). The working Z-basis of I is not copied: it changed more
-            // outputs. The data which depend only on the lattice are copied, as above: the hash
-            // only if I has one, and then out has a Z-basis. T is the multiplicator ring of out.
-            if assigned I`Hash then
-                H,d:=hnf_of(I); // read from the hash
-                out`ZBasis:=zb_from_dM(Algebra(I),d,H : hnf:=true);
+            // I*T = I: out is the lattice of I, and it gets the Z-basis record of I (with its
+            // integer and inclusion matrices, when they are known), as the restriction above does.
+            // Otherwise ZBasis(out) would compute the HNF of the products of the generators of I
+            // with ZBasis(T) (12% of the time of a multiplication table of weak equivalence
+            // classes, measured 2026-11-29). Copying the record takes the same time as building the
+            // HNF basis from the hash of I, done before (measured 2026-12-02: differences from
+            // -2.4% to +1.9%, within the noise), and it needs no hash. The data which depend only
+            // on the lattice are copied, as above. T is the multiplicator ring of out.
+            if assigned I`ZBasis then
+                out`ZBasis:=I`ZBasis;
             end if;
             copy_attributes(out,I,lattice_invariants);
             out`MultiplicatorRing:=T;
@@ -503,18 +503,17 @@ end intrinsic;
 intrinsic myHash(I::AlgEtQIdl)->SeqEnum[RngIntElt]
 {Hash function.}
     if not assigned I`Hash then
-        if not assigned I`ZBasis then
-            _:=ZBasis(I); // with two or more generators, it computes the HNF and the hash
-        end if;
-    end if;
-    if not assigned I`Hash then
+        // zb_dM computes the Z-basis if it is not known: from two or more generators it is the HNF,
+        // and the hash is stored with it (see ZBasis)
         d,M:=zb_dM(I);
-        H:=hnf(M);
-        assert2 IsUpperTriangular(H);
-        I`Hash:=hash_from_hnf(H,d);
-        // the HNF is a Z-basis of I: it becomes the working one if it is smaller (e.g. for x*I,
-        // whose Z-basis is the one of I times x, see '*')
-        _:=replace_zbasis_if_smaller(I,zb_from_dM(Algebra(I),d,H : hnf:=true));
+        if not assigned I`Hash then
+            H:=hnf(M);
+            assert2 IsUpperTriangular(H);
+            I`Hash:=hash_from_hnf(H,d);
+            // the HNF is a Z-basis of I: it becomes the working one if it is smaller (e.g. for
+            // x*I, whose Z-basis is the one of I times x, see '*')
+            _:=replace_zbasis_if_smaller(I,zb_from_dM(Algebra(I),d,H : hnf:=true));
+        end if;
     end if;
     return I`Hash;
 end intrinsic;
@@ -675,10 +674,22 @@ intrinsic 'subset'(I1 :: AlgEtQIdl, I2 :: AlgEtQIdl) -> BoolElt
   end if;
   if not assigned I1`Generators then
     // the generators of I1 are its Z-basis, not created yet (see ideal_from_hnf): the inclusion is
-    // tested on the integer matrix of the Z-basis, without its elements (as all_in does on their
-    // coordinates)
-    d,M:=zb_dM(I1);
-    is_in:=CanChangeRing((1/d)*crZQ(M)*inclusion_matrix(I2),Integers()); // first value
+    // tested on the integer matrix M1 of the Z-basis, without its elements. I1 c I2 if and only if
+    // the coordinates (1/d1)*M1*Minv2 of the Z-basis of I1 in the one of I2 are integers, where
+    // Minv2 is the inclusion matrix of I2 (as all_in does on the coordinates of elements).
+    d1,M1:=zb_dM(I1);
+    if assigned I2`ZBasis and assigned I2`ZBasis`Zinv then
+      // Minv2 = (1/e2)*W2 with W2 integral (see inclusion_matrix_int): the coordinates are
+      // integers if and only if d1*e2 divides every entry of M1*W2, an integer product (measured
+      // 2026-12-02, dimension 4 to 40: 1.5 to 8 times faster than the rational one). W2 is used
+      // only when it is known: computing it costs a Denominator of the rational matrix Minv2,
+      // which made the test 1.5 to 4 times slower than the rational one.
+      e2,W2:=inclusion_matrix_int(I2);
+      X:=M1*W2;
+      de:=d1*e2;
+      return X eq de*(X div de);
+    end if;
+    is_in:=CanChangeRing((1/d1)*crZQ(M1)*inclusion_matrix(I2),Integers()); // first value
     return is_in;
   end if;
   // The generators of I1 generate it over S1 = Order(I1): they suffice if S1 is contained in the
@@ -1391,12 +1402,8 @@ intrinsic IsCoprime(I::AlgEtQIdl,J::AlgEtQIdl) -> BoolElt
         end if;
     end if;
     require IsIntegral(I) and IsIntegral(J): "the ideals must be integral";
-    g:=GCD(MinimalInteger(I),MinimalInteger(J));
-    if g eq 1 then
-        return true;
-    else
-        return (One(S) in I+J); //here we generate a new ideal, which is expensive.
-    end if;
+    // from the minimal integers, or from the HNF of the sum, without creating the ideal I+J
+    return coprime_integral(I,J);
 end intrinsic;
 
 intrinsic IsIntegral(I::AlgEtQIdl) -> BoolElt
@@ -1427,8 +1434,7 @@ intrinsic MinimalInteger(I::AlgEtQIdl) -> RngIntElt
             _,min:=IsPrimePower(Integers()!Index(Order(I),I));
         else
             require IsIntegral(I): "the ideal must be integral";
-            coord:=AbsoluteCoordinates([One(Algebra(I))],I)[1];
-            min:=LCM([ Denominator(c) : c in Eltseq(coord)]);
+            min:=min_multiple_in(One(Algebra(I)),I);
         end if;
         assert2 min in I;
         I`MinimalInteger:=min;
@@ -1454,11 +1460,9 @@ coprime_rep_from_primes:=function(I,Iinv,zb,pp)
 // only on Iinv, the minimal integers and the HNF bases of the primes), so the output depends only
 // on I and pp.
     A:=Algebra(I);
-    // the smallest positive integer in a full lattice L: the lcm of the denominators of the
-    // coordinates of 1
-    min_int:=func< L | LCM([ Denominator(c) : c in AbsoluteCoordinates([One(A)],L)[1] ]) >;
     if #pp eq 0 then
-        return A!min_int(Iinv); // J = S: any non-zero-divisor of Iinv works, for example an integer
+        // J = S: any non-zero-divisor of Iinv works, for example its smallest positive integer
+        return A!min_multiple_in(One(A),Iinv);
     end if;
     gI:=Generators(I);
     // x is in Q*Iinv if and only if x*g is in Q for every generator g of I, since I is invertible
@@ -1471,12 +1475,7 @@ coprime_rep_from_primes:=function(I,Iinv,zb,pp)
     r:=#pp;
     ps:=[ MinimalInteger(P) : P in pp ];
     hnf_basis:=function(P)
-        if assigned P`Hash then
-            d:=P`Hash[1]; // the denominator of the lattice
-            H:=hnf_from_hash(P`Hash,d); // free
-        else
-            H,d:=lattice_hnf(ZBasis(P));
-        end if;
+        H,d:=hnf_of(P); // read from the hash of P, if it is known
         return MatrixQtoA(A,(1/d)*crZQ(H));
     end function;
     hnfs:=[ ps[j] in Remove(ps,j) select hnf_basis(pp[j]) else [] : j in [1..r] ]; // only if needed
@@ -1496,7 +1495,7 @@ coprime_rep_from_primes:=function(I,Iinv,zb,pp)
         // This can happen only if J has no prime in some component of A: then x is not determined
         // there modulo L. We add a multiple of the smallest positive integer y in L: x+t*y is a
         // zero-divisor for at most one t per component.
-        y:=min_int(L);
+        y:=min_multiple_in(One(A),L);
         t:=1;
         while IsZeroDivisor(x+t*y) do
             t+:=1;
@@ -1542,7 +1541,7 @@ intrinsic CoprimeRepresentative(I::AlgEtQIdl,J::AlgEtQIdl : MakeSmall:=false) ->
         if x eq one then
             return MinimalInteger(I);
         end if;
-        m:=LCM([ Denominator(c) : c in AbsoluteCoordinates([1/x],I)[1] ]);
+        m:=min_multiple_in(1/x,I);
         assert2 m eq MinimalInteger(x*I); // on a new ideal x*I
         return m;
     end function;
@@ -1861,6 +1860,14 @@ end intrinsic;
     assert IsCoprime(OneIdeal(S),OneIdeal(S));
     P:=PrimesAbove(Ideal(S,[A!2]))[1];
     assert not IsCoprime(P,P);
+    // IsCoprime from the HNF of the sum (see coprime_integral), on copies of the primes above 2
+    // and 3 and of their products, which are not marked prime: minimal integers not coprime
+    pp:=PrimesAbove(Ideal(S,[A!6]));
+    ids:=[ Ideal(S,Generators(Q)) : Q in pp ] cat [ Ideal(S,Generators(Q*R)) : Q, R in pp ];
+    assert #pp ge 3 and not exists{ I : I in ids | assigned I`IsPrime };
+    for I, J in ids do
+        assert IsCoprime(I,J) eq (I+J eq OneIdeal(S));
+    end for;
     idem:=OrthogonalIdempotents(A)[1];
     for gens in [ [], [idem], [idem,idem] ] do
         test:=false;
@@ -2313,9 +2320,8 @@ end intrinsic;
         assert IsIdentical(Order(C2),S2) and IsIdentical(Order(ColonIdeal(S,I)),S);
         printf ".";
     end for;
-    // T!!I for T the multiplicator ring of I: the same lattice, whose HNF basis is read from the
-    // hash of I: the same working Z-basis as computed from the generators, and T as multiplicator
-    // ring; also for the conductor, whose multiplicator ring is the maximal order
+    // T!!I for T the multiplicator ring of I: the same lattice, with the Z-basis record of I and T
+    // as multiplicator ring; also for the conductor, whose multiplicator ring is the maximal order
     for f in [ (x^2+5)*(x^2+7), x^4+16 ] do
         A:=EtaleAlgebra(f); E:=EquationOrder(A); O:=MaximalOrder(A); pi:=PrimitiveElement(A);
         F:=Conductor(E);
@@ -2325,8 +2331,8 @@ end intrinsic;
             if T ne E then
                 _:=myHash(I);
                 TI:=T!!I;
-                assert assigned TI`ZBasis and TI`ZBasis`hnf and myHash(TI) eq myHash(I);
-                assert ZBasis(TI) eq ZBasis(Ideal(T,Generators(I))) and TI eq Ideal(T,ZBasis(I));
+                assert assigned TI`ZBasis and ZBasis(TI) eq ZBasis(I) and myHash(TI) eq myHash(I);
+                assert TI eq Ideal(T,Generators(I)) and TI eq Ideal(T,ZBasis(I));
                 assert MultiplicatorRing(TI) eq T and IsIdentical(T!!I,TI);
                 if T ne O then
                     assert O!!TI eq O!!I;
@@ -2399,6 +2405,7 @@ end intrinsic;
             lazy:=[ I*J, (I*J)+K, I meet J, Ideal(S,ZBasis(J) cat [ pi^3 ]), (I*J)*(I+K), K*(I*J) ];
             lazy:=[ X : X in lazy | not assigned X`Generators ];
             assert #lazy ge 5;
+            incl:={ }; // the values of X subset I below
             for X in lazy do
                 assert assigned X`ZBasis and X`ZBasis`hnf;
                 assert [ AbsoluteCoordinates(z) : z in ZBasis(X) ] eq hnf_coords(ZBasis(X));
@@ -2411,6 +2418,11 @@ end intrinsic;
                 assert X subset I+J+K+X;
                 assert MultiplicatorRing(X) eq MultiplicatorRing(X0);
                 assert ZBasis(ColonIdeal(I,X)) eq ZBasis(ColonIdeal(I,X0));
+                // ColonIdeal(I,X) stored the inclusion matrix of I as an integer matrix: X subset I
+                // is then tested with integer matrices, X subset J with the rational one
+                assert assigned I`ZBasis`Zinv and not assigned J`ZBasis`Zinv;
+                assert (X subset I) eq (X0 subset I) and (X subset J) eq (X0 subset J);
+                Include(~incl,X subset I);
                 assert ZBasis(ColonIdeal(S,X)) eq ZBasis(ColonIdeal(S,Ideal(S,ZBasis(X))));
                 for Z in [ I, J, K, X0 ] do
                     assert myHash(X*Z) eq myHash(X0*Z) and myHash(Z*X) eq myHash(Z*X0);
@@ -2420,6 +2432,7 @@ end intrinsic;
                 ZBasisLLL(X);
                 assert Generators(X) eq ZBasis(X) and X`ZBasis`lll;
             end for;
+            assert incl eq { true, false };
             // ZBasisLLL replaces the Z-basis of an ideal without generators: Generators returns
             // the new one
             Z:=(I*J)*K;

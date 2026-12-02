@@ -378,8 +378,8 @@ inclusion_matrix:=function(X : att:="ZBasis")
 // stored in the record of the Z-basis (see zbasis_fmt), so that it always belongs to the current
 // Z-basis. As in zb_dM, the working Z-basis of an ideal or a module is computed first if it is not
 // known yet; another attribute must be assigned.
-// This allows to check if an element is in X by simply making one matrix multiplication, rather
-// then solving a system (as in AbsoluteCoordinates). It is much faster.
+// This allows checking whether an element is in X with one matrix multiplication, rather than
+// solving a system (as in AbsoluteCoordinates). It is much faster.
     if att eq "ZBasis" and not assigned X`ZBasis then
         _:=ZBasis(X);
     end if;

@@ -17,12 +17,12 @@ declare attributes AlgEtQ : HomsToC;
 
 import "Lattices.m" : MatrixAtoQ, MatrixQtoA;
 ///# Homomorphisms of étale algebras over $\mathbb{Q}$
-/// Let $A$ be an étale algebra over $\mathbb{Q}$. By a `homomorphism` from $A$ to some $\mathbb{Q}$-algbra, we mean a unital $\mathbb{Q}$-algbra homomorphisms.
+/// Let $A$ be an étale algebra over $\mathbb{Q}$. By a `homomorphism` from $A$ to some $\mathbb{Q}$-algebra, we mean a $\mathbb{Q}$-algebra homomorphism, that is, a $\mathbb{Q}$-linear multiplicative map. It need not be unital: for example, the inclusions returned by `DirectProduct` send the unit of a factor to an idempotent of the product. The intrinsic `Hom` checks multiplicativity and unitality only when asked to.
 
 ///## Homomorphisms to the complex numbers
-/// The set of homomorphisms from an étale algebra $A$ to the field of complex numbers consists of the homomorphisms acting as an embedding on a single component and zero on every other component. Such a homomorphism is injective if and only if $A$ has an unique component, that is, is a number field.
+/// The set of homomorphisms from an étale algebra $A$ to the field of complex numbers consists of the homomorphisms acting as an embedding on a single component and zero on every other component. Such a homomorphism is injective if and only if $A$ has a unique component, that is, is a number field.
 
-_Precision := Precision; // so we can use it when there is a optional parameter with the same name
+_Precision := Precision; // so we can use it when there is an optional parameter with the same name
 
 intrinsic HomsToC(A::AlgEtQ : Precision:=_Precision(GetDefaultRealField()))->SeqEnum[Map]
 {Returns the sequence of homomorphisms from the étale algebra to the complex field. The precision of the target can be set by the parameter "Precision".}
@@ -85,9 +85,9 @@ intrinsic Hom(A::AlgEtQ , B::AlgEtQ , img::SeqEnum[AlgEtQElt] : CheckMultiplicat
     return m;
 end intrinsic;
 
-/// Given an étale algebra $K$ of the form $K_1\times \cdots \times K_n$ and an ´étale algebra $V$ of the form $K_1^{s_1} \times \cdots \times K_n^{s_n}$, returns the natural component-wise diagonal embedding $K\to V$.
+/// Given an étale algebra $K$ of the form $K_1\times \cdots \times K_n$ and an étale algebra $V$ of the form $K_1^{s_1} \times \cdots \times K_n^{s_n}$, returns the natural component-wise diagonal embedding $K\to V$.
 intrinsic DiagonalEmbedding(K::AlgEtQ, V::AlgEtQ)->Map
-{Let K=K1x...Kn be a product of distinct number fields, and s1,...,sn be strinctly positive integers. Put V=K1^s1x...xKn^sn. It returns the natural action of K on V, that is, the componentwise diagonal.}
+{Let K=K1x...xKn be a product of distinct number fields, and s1,...,sn be strictly positive integers. Put V=K1^s1x...xKn^sn. It returns the natural action of K on V, that is, the componentwise diagonal.}
     return NaturalAction(K,V);
 end intrinsic;
 

@@ -15,6 +15,7 @@ Details
 --
 
 We introduce new types `AlgEtQ`, `AlgEtQElt`, `AlgEtQOrd` and `AlgEtQIdl` which correspond to étale algebras over the rationals, their elements, orders and ideals, respectively.
+We also introduce the types `AlgEtQWECM` and `AlgEtQWECMElt` for the abstract representation of the weak equivalence class monoid of an order and its classes, `AlgEtQICM` and `AlgEtQICMElt` for the abstract representation of the ideal class monoid of an order and its classes, and `AlgEtQCMType` for the CM-types of CM-étale algebras.
 We have functionalities to compute isomorphism classes of invertible and non-invertible ideals for orders.
 For an introduction to the underlying theory, complete descriptions of the intrinsics and examples, we refer to the [`User Manual for AlgEtQ`](https://github.com/stmar89/AlgEt/blob/main/doc/UserManualAlgEtQ.md).
 To use them, use the magma command `AttachSpec("spec")`, after opening magma in the folder where you have downloaded the repo.
@@ -25,7 +26,7 @@ To use them, use the magma command `AttachSpec("specMod")`, after opening magma 
 
 We also introduce the type `AlgEtQMtrx`, for matrices over `AlgEtQ`.
 For complete descriptions and more details we refer to the [`List of commands for AlgEtQMtrx`](https://github.com/stmar89/AlgEt/blob/main/doc/ListOfCommandsAlgEtQMtrx.md)
-To use them, use the magma command `AttachSpec("specMtrx")`, after opening magma in the folder where you have downloaded the repo.
+To use them, use the magma commands `AttachSpec("spec"); AttachSpec("specMtrx");` (AlgEtQMtrx uses AlgEtQ, so `spec` is attached first), after opening magma in the folder where you have downloaded the repo.
 
 Functionalities for p-adic etale algebras, including how to build completion at rational primes, are developed by Casper Putz. Available [`here`](https://github.com/CPutz/etale-algebra-family).
 

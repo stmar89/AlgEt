@@ -13,7 +13,7 @@ freeze;
 
 /// Given a prime $P$ of the maximal order of an étale algebra $A$, returns the $p$-adic field corresponding to the completion $A_P$ and the natural homomorphism $A\to A_P$ (with preimages). The parameter `MinPrecision` is passed to `Completion`.
 intrinsic Completion(P::AlgEtQIdl : MinPrecision:=20) -> FldPad,Map
-{Given a prime of the maximal order of an etale algebra A, returns the p-adic field corresponding to the completion A_P and the natural homormophism A->A_P (with preimages). The parameter MinPrecision is passed to Completion.}
+{Given a prime P of the maximal order of an étale algebra A, returns the p-adic field corresponding to the completion A_P and the natural homomorphism A->A_P (with preimages). The parameter MinPrecision is passed to Completion.}
     L:=Algebra(P);
     require IsMaximal(Order(P)) and IsPrime(P) : "the ideal must be a prime ideal of the maximal order";
     nfs,embs:=Components(L);
@@ -26,8 +26,8 @@ intrinsic Completion(P::AlgEtQIdl : MinPrecision:=20) -> FldPad,Map
     mK:=embs[ind]; // mK:=K->L
     PK:=PKs[ind];
     LP,mLP:=Completion(K,PK : Precision:=MinPrecision); // mLP:K->LP
-    // it seems that Magma Ignore the Parameter Precision and returns always a ring with Infinity
-    // precition. Workaround:
+    // it seems that Magma ignores the parameter Precision and always returns a ring with infinite
+    // precision. Workaround:
     LP1:=ChangePrecision(LP,MinPrecision);
     map:=hom< L->LP1 | x:->LP1!mLP(Components(x)[ind]) ,
                       y:->mK((LP!y)@@mLP) >;
@@ -40,7 +40,7 @@ end intrinsic;
 /// f:=(x^8+16)*(x^8+81);
 /// A:=EtaleAlgebra(f);
 /// O:=MaximalOrder(A);
-/// // Consider a bunch of prime of O and their uniformizers in O.
+/// // Consider a bunch of primes of O and their uniformizers in O.
 /// pp:=PrimesAbove(2*3*5*7*O);
 /// unifs:=Uniformizers(pp);
 /// // We now verify that each element is a uniformizer at the correct prime and a unit everywhere else
@@ -78,7 +78,7 @@ end intrinsic;
     f:=(x^8+16)*(x^8+81);
     A:=EtaleAlgebra(f);
     O:=MaximalOrder(A);
-    // Consider a bunch of prime of O and their uniformizers in O.
+    // Consider a bunch of primes of O and their uniformizers in O.
     pp:=PrimesAbove(2*3*5*7*O);
     unifs:=Uniformizers(pp);
     // We now verify that each element is a uniformizer at the correct prime and a unit everywhere

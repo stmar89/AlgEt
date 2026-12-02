@@ -30,10 +30,11 @@ declare attributes AlgEtQ : DefiningPolynomial,
 /// An `étale algebra` $A$ over a field $K$ is a finite product of finite separable extensions $K_1,\ldots,K_n$ of $K$.
 /// Typical examples are:
 /// - $A = K\times K$ where $K$ is a number field.
-/// - $A = \dfrac{K[x]}{f(x)}$ where $f(x)$ is a polynomial with in $K[x]$ and no repeated roots over $\overline{K}$.
-/// We will refer to the field $K$ as the `prime field` of $A$ and to the fields $K_1,\ldots,K_n$  as the `components` of $A$.
+/// - $A = \dfrac{K[x]}{f(x)}$ where $f(x)$ is a polynomial in $K[x]$ with no repeated roots over $\overline{K}$.
+/// We will refer to the field $K$ as the `prime field` of $A$ and to the fields $K_1,\ldots,K_n$ as the `components` of $A$.
 /// If $F$ is a finite extension of $K$ such that $K_1,\ldots,K_n$ are all defined as relative extensions of $F$, we call $F$ the `base field` of $A$.
-/// If the components $K_1,\ldots,K_n$ of $A$ have distinct defining polynomials, say $f_1(x),\ldots,f_n(x) \in F[x]$ then $A$ is isomorphic to the étale algebra $F[x]/(f(x))$ where $f(x) = f_1(x)\cdot \cdots \cdot f_n(x)$. The polynomial $f(x)$ is then referred to as the `defining polynomial` of $A$.
+/// If $A$ is created from a polynomial $f(x)$, that is, $A = F[x]/(f(x))$, then $f(x)$ is the `defining polynomial` of $A$. The components of $A$ are then the fields defined by the irreducible factors of $f(x)$, so the product of their defining polynomials can differ from $f(x)$ by a non-zero constant factor, for example when $f(x)$ is not monic.
+/// If $A$ is created from components $K_1,\ldots,K_n$ whose defining polynomials $f_1(x),\ldots,f_n(x) \in F[x]$ are pairwise coprime, then $A$ is isomorphic to the étale algebra $F[x]/(f(x))$ where $f(x) = f_1(x)\cdot \cdots \cdot f_n(x)$, and $f(x)$ is the defining polynomial of $A$.
 
 ///# Étale algebras over $\mathbb{Q}$
 /// Currently we have implemented in MAGMA the type `AlgEtQ` which corresponds to étale algebras over the rational field $\mathbb{Q}$.

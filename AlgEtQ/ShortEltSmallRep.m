@@ -15,10 +15,6 @@ declare verbose ShortEltSmallRep, 2;
 
 declare attributes AlgEtQIdl : ShortElement, SmallRepresentative;
 
-import "Lattices.m" : crQZ, crZQ, hnf, inclusion_matrix, zb_dM, zb_from_dM, abs_basis_rep_matrices,
-                      int_matrix;
-import "Idl.m" : num_gens, distinct, create_ideal, ideal_multiple;
-
 ///# Short Elements
 /// Let $I$ be a fractional ideal in an étale algebra $A$ over $\mathbb{Q}$.
 /// By LLL-reducing a $\mathbb{Z}$-basis of $I$, written in the coordinates of the absolute basis of $A$, and then picking an element with small coefficients with respect to that basis allows producing elements with small coefficients with respect to the absolute basis of $A$.
@@ -111,111 +107,19 @@ end intrinsic;
 // SmallRepresentative
 //------------
 
-colon_of_order:=function(J)
-// ColonIdeal(O,J) for the order O of J: the same output, and the same ideal (O:J) stored in J (see
-// ColonIdeal(O,J) in Idl.m), computed from integer matrices when J has more than one generator and
-// (O:J) is not stored yet. ColonIdeal computes the HNF of the matrix M of the conditions x*g in O,
-// for the generators g of J, from their representation matrices: it creates the generators (the
-// elements of the Z-basis of J, for an ideal created from an HNF), their representation matrices
-// and the denominators of these (Denominator of a rational matrix loops over its entries), and
-// creates the elements of the Z-basis of (O:J). Here the representation matrices of all the
-// generators are one product of integer matrices (see abs_basis_rep_matrices), and the Z-basis of
-// (O:J) is kept as an integer matrix: its elements are created only when they are asked for, as
-// for the ideals created from an HNF. M is the same matrix as in ColonIdeal, with the same rows in
-// the same order: the same HNF, and the same random numbers drawn by HermiteForm (they depend on
-// its input).
-    O:=Order(J);
-    if num_gens(J) eq 1 or (assigned J`ColonIdealOfOrder and IsIdentical(Order(J`ColonIdealOfOrder),O)) then
-        return ColonIdeal(O,J);
-    end if;
-    A:=Algebra(O);
-    N:=AbsoluteDimension(A);
-    // the generators of J, the rows of (1/dG)*MG: its working Z-basis if they are not stored (see
-    // num_gens in Idl.m)
-    if assigned J`Generators then
-        dG,MG:=int_matrix(Matrix(Rationals(),[ AbsoluteCoordinates(g) : g in J`Generators ]));
-    else
-        dG,MG:=zb_dM(J);
-    end if;
-    ng:=Nrows(MG);
-    dT,T:=abs_basis_rep_matrices(A);
-    D:=dG*dT;
-    G:=MG*T; // the k-th row: the entries of D*RepresentationMatrix(g_k), row by row
-    // ColonIdeal multiplies RepresentationMatrix(g_k) by l, the lcm of their denominators, which
-    // divides D: l*RepresentationMatrix(g_k) is the k-th block of G divided by e = D/l. GCD of a
-    // sequence starting with D: the gcds of huge entries with each other (e.g. in the timing test
-    // SmallRepresentative_2.4) would cost much more.
-    l:=LCM([ D div GCD([ D ] cat Eltseq(G[k])) : k in [1..ng] ]);
-    e:=D div l;
-    mIinv:=inclusion_matrix(OneIdeal(O));
-    dI,ZIinv:=int_matrix(mIinv);
-    // the products l*RepresentationMatrix(g_k)*ZIinv, one below the other
-    X:=Matrix(Integers(),ng*N,N,Eltseq(G))*ZIinv;
-    if e ne 1 then
-        X:=crQZ((1/e)*crZQ(X));
-    end if;
-    M:=VerticalJoin([ Transpose(RowSubmatrix(X,(k-1)*N+1,N)) : k in [1..ng] ]);
-    d:=dI*l;
-    H:=hnf(M); // N x N and upper triangular: M has rank N
-    assert Nrows(H) eq N;
-    // as in ColonIdeal: the rows of (d/det)*Transpose(Adjoint(H)) are a Z-basis of (O:J), for det
-    // the product of the diagonal entries of H (zb_from_dM divides by the gcd)
-    det:=&*[ H[i,i] : i in [1..N] ];
-    // created from its Z-basis, with no generators stored (in ColonIdeal they are the elements of
-    // the Z-basis): see create_ideal in Idl.m
-    C:=create_ideal(O : Z:=zb_from_dM(A,det,d*Transpose(Adjoint(H))));
-    assert2 C*J subset OneIdeal(O);
-    J`ColonIdealOfOrder:=C;
-    return C;
-end function;
-
-lll_multiple:=function(I,a)
-// Given a fractional ideal I and a non-zero-divisor a, returns a*I with an LLL-reduced Z-basis: the
-// same ideal, with the same attributes and the same Z-basis, as a*I followed by ZBasisLLL (see
-// '*' in Idl.m). When the Z-basis of I is known, a*ZBasis(I) is a Z-basis of a*I: '*' computes
-// the products of a with the generators and with the Z-basis of I, and ZBasisLLL the coordinates
-// of the latter and their denominator. Here the integer matrix of a*ZBasis(I) is the one of
-// ZBasis(I) times the representation matrix of a: the same matrix, from which ZBasisLLL computes
-// the HNF and the LLL reduction; the elements of the reduced basis are created only when they are
-// asked for (see the generators below).
-    if not assigned I`ZBasis then
-        aI:=a*I;
-        ZBasisLLL(aI);
-        return aI;
-    end if;
-    A:=Algebra(I);
-    N:=AbsoluteDimension(A);
-    // a*I has the generators a*g of I. With dim of them, ZBasisLLL replaces them with the reduced
-    // Z-basis (see replace_zbasis_if_smaller in Lattices.m): they are not stored, and Generators
-    // returns the working Z-basis (see num_gens in Idl.m), the reduced one.
-    gens:=num_gens(I) lt N select distinct([ g*a : g in Generators(I) ]) else [];
-    dI,MI:=zb_dM(I);
-    // Za = dT*da*RepresentationMatrix(a), from the coordinates of a (see abs_basis_rep_matrices),
-    // with da their denominator: for a with huge coordinates (e.g. in the timing test
-    // SmallRepresentative_2.4) RepresentationMatrix costs much more
-    ca:=AbsoluteCoordinates(a);
-    da:=LCM([ Denominator(q) : q in ca ]);
-    dT,T:=abs_basis_rep_matrices(A);
-    Za:=Matrix(Integers(),N,N,Eltseq(Matrix(Integers(),1,N,[ Integers()!(da*q) : q in ca ])*T));
-    // the k-th row of MI*Za is dI*da*dT times the coordinates of a*ZBasis(I)[k]; the attributes
-    // are those set by '*' (see ideal_multiple in Idl.m)
-    aI:=ideal_multiple(I,gens : Z:=zb_from_dM(A,dI*da*dT,MI*Za));
-    ZBasisLLL(aI);
-    return aI;
-end function;
-
 /// Given a fractional $R$-ideal $I$, returns the fractional $R$-ideal $a*I$, and the element $a$, where $a$ is a non-zero divisor chosen such that $a\cdot I \subseteq  R$, and the cardinality of $R/aI$ is small. More precisely, $a$ is the output of `ShortElement` when applied to $(R:I)$. Note that if $I$ is invertible then $R/aI$ is isomorphic to $(R:I)/aR$.
 intrinsic SmallRepresentative(I::AlgEtQIdl) ->AlgEtQIdl,AlgEtQElt
 {Given a fractional R-ideal I, returns the fractional R-ideal a*I, and the element a, where a is chosen so that a*I is a subset of R, and the cardinality of R/aI is small. More precisely, a is the output of ShortElement when applied to (R:I). Note that if I is invertible R/aI is isomorphic to (R:I)/aR.}
     if not assigned I`SmallRepresentative then
         R:=Order(I);
         // if I is invertible and its inverse is known, then the inverse is (R:I)
-        cRI:=assigned I`Inverse select I`Inverse else colon_of_order(I); // = ColonIdeal(R,I)
+        cRI:=assigned I`Inverse select I`Inverse else ColonIdeal(R,I);
         a:=ShortElement(cRI);
         // The ZBasis of aI might be very big. We make it smaller.
         // Since aI is contained in R with small index, its HNF has small entries even if ZBasis(I)
         // is huge, and ZBasisLLL will use it: this is much faster than the LLL of a*ZBasis(I).
-        aI:=lll_multiple(I,a); // = a*I, followed by ZBasisLLL
+        aI:=a*I;
+        ZBasisLLL(aI);
         // If I is known to be invertible, then the inverse of aI is free: (aI)^-1 = a^-1*I^-1, and
         // I^-1 = (R:I). We store a and (R:I), and Inverse(aI) forms a^-1*(R:I) only when it is
         // asked for (see the attribute InverseData in Idl.m): a can be huge, and computing a^-1

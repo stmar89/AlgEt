@@ -43,6 +43,8 @@ freeze;
 //   It depends only on the lattice (it is the smallest d with d*X in ZZ^n): it is the same for all
 //   the Z-bases of X, and it is X`Hash[1] when the hash is known;
 // - Minv: the inclusion matrix MatrixAtoQ(seq)^-1 = d*M^-1, see inclusion_matrix;
+// - Zinv: the pair <e,W> of the denominator e of Minv and the integer matrix W = e*Minv, see
+//   inclusion_matrix_int;
 // - lll: whether the basis is LLL-reduced;
 // - hnf: whether M is the HNF of d*X.
 // The records are written only by the functions below and by ZBasisLLL and ZBasisLLLFromHNF:
@@ -205,8 +207,8 @@ end function;
 // The Z-basis record (see the header)
 //----------
 
-zbasis_fmt:=recformat< A, seq : SeqEnum, d : RngIntElt, M : Mtrx, Minv : Mtrx, lll : BoolElt,
-                       hnf : BoolElt >;
+zbasis_fmt:=recformat< A, seq : SeqEnum, d : RngIntElt, M : Mtrx, Minv : Mtrx, Zinv : Tup,
+                       lll : BoolElt, hnf : BoolElt >;
 
 zb_from_seq:=function(A,seq : lll:=false, hnf:=false)
 // the record of the Z-basis seq of a lattice in A
@@ -390,6 +392,19 @@ inclusion_matrix:=function(X : att:="ZBasis")
     return Z`Minv;
 end function;
 
+inclusion_matrix_int:=function(X : att:="ZBasis")
+// The inclusion matrix of the Z-basis of X in the attribute att (see inclusion_matrix) as an
+// integer matrix: returns its denominator e and the integer matrix W = e*Minv. They are stored in
+// the record of the Z-basis: Denominator of a rational matrix loops over its entries, and the
+// colon ideals (I:J) of the same I with several J need them each time (see ColonIdeal).
+    Minv:=inclusion_matrix(X : att:=att);
+    if not assigned X``att`Zinv then
+        e,W:=int_matrix(Minv);
+        X``att`Zinv:=<e,W>;
+    end if;
+    return Explode(X``att`Zinv);
+end function;
+
 all_in:=function(seq,X)
 // Given a sequence of elements of the algebra of X, an order, a fractional ideal or a module
 // (anything with a ZBasis), returns whether all of them are in X: one matrix for all the elements,
@@ -480,15 +495,33 @@ abs_basis_rep_matrices:=function(A)
     return Explode(A`AbsoluteBasisRepresentationMatrices);
 end function;
 
-int_rep_matrices:=function(gens)
+int_rep_matrices:=function(gens : A:=0, d:=1)
 // Given a sequence gens of elements of an étale algebra, returns a positive integer l and the
 // sequence of the integer matrices l*RepresentationMatrix(g), for g in gens, where l is the lcm of
 // the denominators of the matrices RepresentationMatrix(g). The lattice operations below multiply
 // integer matrices of Z-bases by these, instead of multiplying elements and computing the
 // coordinates of the products.
-// The matrices RepresentationMatrix(g) are often integral (e.g. for elements of the equation
-// order), which CanChangeRing sees faster than Denominator: Denominator of a rational matrix loops
-// over its entries.
+// The elements can be given in two ways, and the matrices are computed accordingly:
+// - as elements: one RepresentationMatrix for each. These matrices are often integral (e.g. for
+//   elements of the equation order), which CanChangeRing sees faster than Denominator: Denominator
+//   of a rational matrix loops over its entries. This is the faster way for few elements;
+// - by their coordinates, when the algebra A is given: gens is then an integer matrix, and the
+//   elements are those whose absolute coordinates are the rows of (1/d)*gens, for the integer d>0
+//   (e.g. a Z-basis as in zb_dM). The matrices are one product with the matrices of the absolute
+//   basis (see abs_basis_rep_matrices): no element is created, which is faster for a whole
+//   Z-basis, and for elements with huge coordinates or with denominators.
+    if A cmpne 0 then
+        N:=Ncols(gens);
+        dT,T:=abs_basis_rep_matrices(A);
+        D:=d*dT;
+        G:=gens*T; // the k-th row: the entries of D*RepresentationMatrix of the k-th element
+        g:=gcd_with_entries(D,G);
+        if g ne 1 then
+            G:=G div g;
+        end if;
+        // D/g is the denominator of the rational matrix (1/D)*G: the lcm of the denominators
+        return D div g,[ Matrix(Integers(),N,N,Eltseq(G[k])) : k in [1..Nrows(G)] ];
+    end if;
     Zs:=[]; ds:=[ Integers() | ];
     for g in gens do
         R:=RepresentationMatrix(g);
@@ -634,4 +667,29 @@ is_closed:=function(A,H,d)
 // is the check at assertion level 2 of the creation of orders, see create_order in Ord.m.
     H2,d2:=closure_step_hnf(A,H,d);
     return hash_from_hnf(H2,d2) eq hash_from_hnf(H,d);
+end function;
+
+colon_dM:=function(l,Zs,e,W)
+// The colon (I:J) = { x : x*J c I } of two fractional ideals I and J over the same order O, from
+// integer matrices. Since I is an O-module, x is in (I:J) if and only if x*g is in I for every g in
+// a set of generators g_1, ..., g_m of J over O. Given
+// - l and Zs: the integer matrices Zs[k] = l*RepresentationMatrix(g_k), see int_rep_matrices;
+// - e and W: the inclusion matrix of a Z-basis of I as an integer matrix, see
+//   inclusion_matrix_int;
+// returns det and an integer matrix M such that the rows of (1/det)*M are a Z-basis of (I:J).
+// The coordinates of x*g_k in the Z-basis of I are the absolute coordinates of x, a row vector,
+// times (1/(l*e))*Zs[k]*W. So x is in (I:J) if and only if its coordinates are in the dual of the
+// lattice spanned by the columns of the matrices (1/(l*e))*Zs[k]*W, that is, by the rows of
+// (1/(l*e))*H, where H is the HNF of the matrix whose rows are, for k = 1, ..., m, the rows of
+// the transpose of Zs[k]*W. H is N x N and upper triangular, of rank N: the rows of
+// ((1/(l*e))*H)^-T = (l*e)*Transpose(H^-1) are a Z-basis of (I:J), and H^-1 = Adjoint(H)/det, for
+// det the product of the diagonal entries of H, which is faster than inverting a rational matrix.
+// The integers l and e need not be the smallest ones: the result does not change if l and the
+// matrices Zs, or e and W, are multiplied by a positive integer c, since the HNF is homogeneous
+// (HNF(c*X) = c*HNF(X)).
+    N:=Ncols(W);
+    H:=hnf(VerticalJoin([ Transpose(Z*W) : Z in Zs ]));
+    assert Nrows(H) eq N; // a degenerate J would fail later with an index error
+    det:=&*[ H[i,i] : i in [1..N] ];
+    return det,(l*e)*Transpose(Adjoint(H));
 end function;

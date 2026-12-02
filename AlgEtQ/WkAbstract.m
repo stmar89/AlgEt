@@ -59,14 +59,15 @@ end intrinsic;
 
 intrinsic IsCoercible(W::AlgEtQWECM, x::.) -> BoolElt, .
 {Returns whether the element is coercible into W and the result of the coercion if so.}
+    // the inclusions of the orders are tested by the conditions
     if Parent(x) cmpeq W then
         return true,x;
     elif Type(x) eq AlgEtQWECMElt and Order(W) subset Order(Parent(x)) then
-        return true,(Order(W)!!Ideal(x))@@RepresentativeMap(W);
+        return true,RestrictToSuborder(Ideal(x),Order(W) : Check:=false)@@RepresentativeMap(W);
     elif Type(x) eq AlgEtQIdl and Order(W) subset Order(x) then
-        return true,(Order(W)!!x)@@RepresentativeMap(W);
+        return true,RestrictToSuborder(x,Order(W) : Check:=false)@@RepresentativeMap(W);
     elif Type(x) eq AlgEtQOrd and Order(W) subset x then
-        return true,(Order(W)!!OneIdeal(x))@@RepresentativeMap(W);
+        return true,RestrictToSuborder(OneIdeal(x),Order(W) : Check:=false)@@RepresentativeMap(W);
     else
         return false,"";
     end if;
@@ -244,9 +245,10 @@ intrinsic WeakEquivalenceClassMonoidAbstract(R::AlgEtQOrd) -> AlgEtQWECM,Map
         unit:=AssociativeArray();
         for T in oo do
             wk:=WKICM_bar(T);
-            arr[T]:=[CreateAlgEtQWECMElt(W,R!!I) : I in wk];
+            arr[T]:=[CreateAlgEtQWECMElt(W,RestrictToSuborder(I,R : Check:=false)) : I in wk];
             if #wk ge 2 then
-                found:=exists(k){ k : k in [1..#wk] | IsInvertible(T!!wk[k]) };
+                // the classes of WKICM_bar(T) are T-ideals
+                found:=exists(k){ k : k in [1..#wk] | IsInvertible(wk[k]) };
                 assert found;
                 unit[T]:=k;
             end if;
@@ -269,7 +271,7 @@ intrinsic WeakEquivalenceClassMonoidAbstract(R::AlgEtQOrd) -> AlgEtQWECM,Map
             // to T if and only if (T:y)(y:T)=(T:y)y equals T, that is, iff T!!y is an invertible
             // T-ideal. IsInvertible needs one colon, IsWeaklyEquivalent two colons and a product.
             k:=unit[T];
-            if IsInvertible(T!!y) then
+            if IsInvertible(ExtendToMultiplicatorRing(y)) then
                 assert2 IsWeaklyEquivalent(Ideal(cands[k]),y);
                 return cands[k];
             end if;
@@ -457,8 +459,8 @@ end intrinsic;
     for P in SingularPrimes(E) cat [ PrimesAbove(11*E)[1] ] do
         k:=Valuation(Index(O,E),MinimalInteger(P));
         EP:=Order(Localization(W,P));
-        assert EP eq Order(ZBasis(E) cat ZBasis(O!!P^k) : CheckIsKnownOrder:=false);
-        assert [ OneIdeal(E) meet E!!Q : Q in SingularPrimes(EP) ] eq [ Q : Q in [ P ] | not IsInvertible(Q) ];
+        assert EP eq Order(ZBasis(E) cat ZBasis(ExtendToMaximalOrder(P)^k) : CheckIsKnownOrder:=false);
+        assert [ OneIdeal(E) meet RestrictToSuborder(Q,E) : Q in SingularPrimes(EP) ] eq [ Q : Q in [ P ] | not IsInvertible(Q) ];
     end for;
     _:=Random(W)*Random(W);
     assert assigned W`MultiplicationTable;

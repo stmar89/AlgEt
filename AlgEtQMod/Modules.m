@@ -546,7 +546,7 @@ end intrinsic;
     P,p:=PicardGroup(E);
     I:=p(P.1);
     vs:=[ ones[1], ones[2]+m(a)*ones[1] ];
-    for J in [ OneIdeal(E), I, E!!OneIdeal(O), 3*I ] do
+    for J in [ OneIdeal(E), I, RestrictToSuborder(OneIdeal(O),E), 3*I ] do
         seq:=[ <OneIdeal(E),vs[1]>, <J,vs[2]> ];
         M:=ModuleFromDirectSum(E,m,seq);
         N:=Module(E,m,&cat[ [ m(z)*s[2] : z in ZBasis(s[1]) ] : s in seq ]);

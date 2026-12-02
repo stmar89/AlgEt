@@ -150,8 +150,11 @@ intrinsic LoadWKICM(str::MonStgElt) -> AlgEtQOrd
             IS`ZBasis:=zb_from_seq(A,zbI);
             IS`IsInvertible:=iI eq 1; //only the first is invertible
             Append(~wkS,IS);
-            IR:=R!!IS;
-            Append(~wkR,IR); // R!!IS keeps the Z-basis, the multiplicator ring and the hash of IS
+            // R is contained in S (the index is required above, the inclusion is verified at
+            // assertion level 2): the restriction keeps the Z-basis, the multiplicator ring and the
+            // hash of IS.
+            IR:=RestrictToSuborder(IS,R : Check:=false);
+            Append(~wkR,IR);
         end for;
         S`WKICM_bar:=wkS;
     end for;
@@ -225,7 +228,7 @@ end intrinsic;
     end for;
     assert PrintWKICM(R1) eq str;
     assert #FindOverOrders(R1) eq #data[2] and #WKICM(R1) eq &+[ #wkS : wkS in data[2] ];
-    assert forall{ I : I in WKICM(R1) | Order(I) eq R1 and I in [ R1!!J : J in WKICM_bar(MultiplicatorRing(I)) ] };
+    assert forall{ I : I in WKICM(R1) | Order(I) eq R1 and I in [ RestrictToSuborder(J,R1) : J in WKICM_bar(MultiplicatorRing(I)) ] };
     for f in [ x^8+16, (x-1)*(x^2+5), x^4+6*x^2+25 ] do
         E:=EquationOrder(EtaleAlgebra(f));
         str2:=PrintWKICM(E);

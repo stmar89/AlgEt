@@ -164,7 +164,7 @@ intrinsic IsBassAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
     else
         O:=MaximalOrder(Algebra(S));
         k:=Integers() ! Index(S,P);
-        OS:=S!!OneIdeal(O);
+        OS:=RestrictToSuborder(OneIdeal(O),S : Check:=false);
         N:=Integers() ! Index(OS,P*OS);
         //N = k^(dim_P)
         assert N mod k eq 0;

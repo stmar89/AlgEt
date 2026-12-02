@@ -256,9 +256,9 @@ end intrinsic;
         fsing:=[ InertiaDegree(P) : P in sing ]; // also for the non-invertible primes
         assert not assigned A`MaximalOrder;
         O:=MaximalOrder(A);
-        regO:=[ O!!P : P in reg ]; // the primes of O above the regular primes
+        regO:=[ ExtendToMaximalOrder(P) : P in reg ]; // the primes of O above the regular primes
         assert forall{ P : P in regO | IsPrime(P) };
-        assert vals eq [ [ Valuation(O!!I,P) : P in regO ] : I in ids ];
+        assert vals eq [ [ Valuation(ExtendToMaximalOrder(I),P) : P in regO ] : I in ids ];
         assert evals eq [ [ Valuation(y,P) : P in regO ] : y in elts ];
         // e and f of an invertible prime are those of the prime of O above it
         assert efs eq [ <RamificationIndex(P),InertiaDegree(P)> : P in regO ];

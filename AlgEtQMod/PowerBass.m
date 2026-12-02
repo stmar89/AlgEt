@@ -279,7 +279,7 @@ bass_factor:=function(gens_input,Rg,mAgs,embs,projs)
     until tt; //tt=true if S eq T
     
     // We got our factor J. Need to find v and M0
-    Jinv:=ColonIdeal(S,S!!J);
+    Jinv:=ColonIdeal(S,ExtendToMultiplicatorRing(J)); // S is the multiplicator ring of J
     // generators of J^-1*M (not a ZBasis)
     gens_JinvM:=&cat[[ mAgs(j)*g :g in gens] : j in ZBasis(Jinv)];
     coeffsu_JinvM:=[ p_u(g) : g in gens_JinvM ]; // p_u(J^-1*M)
@@ -557,9 +557,10 @@ std_Bass_map:=function(bc,UA,isom,embs,projs)
         I1:=bc[i];
         I2:=bc[i+1];
         S:=MultiplicatorRing(I1);
-        c2I2,c2:=MakeIntegral(S!!I2);
+        // the ideals of bc are over the same order, which S contains
+        c2I2,c2:=MakeIntegral(ExtendToOverorder(I2,S : Check:=false));
         c2:=AR!c2;
-        c1,c1I1:=CoprimeRepresentative(S!!I1,c2I2);
+        c1,c1I1:=CoprimeRepresentative(ExtendToMultiplicatorRing(I1),c2I2);
         a2:=ChineseRemainderTheorem(c1I1,c2I2,AR!1,AR!0);
         a1:=1-a2;
         Mi:=InsertBlock(id,Matrix(2,2,[c1,-c2,a2/c2,a1/c1]),i,i); //acts on column vectors

@@ -110,7 +110,7 @@ is_P_overorder:=function(R, S, pp, ps)
     if #ks eq 1 then
         return ks[1];
     end if;
-    cS:=ColonIdeal(R,R!!OneIdeal(S));
+    cS:=ColonIdeal(R,RestrictToSuborder(OneIdeal(S),R : Check:=false));
     supp:=[ k : k in ks | cS subset pp[k] ];
     assert #supp ge 1;
     return #supp eq 1 select supp[1] else 0;
@@ -129,7 +129,7 @@ p_overorders_from_known:=function(R)
             if k gt 0 then
                 Append(~oo_at_Ps[k],S);
             end if;
-            assert2 k eq 0 or forall{ j : j in [1..#pp] | (j eq k) eq (ColonIdeal(R,R!!OneIdeal(S)) subset pp[j]) };
+            assert2 k eq 0 or forall{ j : j in [1..#pp] | (j eq k) eq (ColonIdeal(R,RestrictToSuborder(OneIdeal(S),R : Check:=false)) subset pp[j]) };
         end if;
     end for;
     for k in [1..#pp] do
@@ -175,7 +175,7 @@ p_overorders_from_minimal:=function(R,P)
     end while;
     output:=Setseq(output);
     sort_overorders(~output);
-    assert2 forall{S : S in output | S eq R or PrimesAbove(ColonIdeal(R,R!!OneIdeal(S))) eq [ P ]};
+    assert2 forall{S : S in output | S eq R or PrimesAbove(ColonIdeal(R,RestrictToSuborder(OneIdeal(S),R : Check:=false))) eq [ P ]};
     return output;
 end function;
 
@@ -467,7 +467,7 @@ intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrde
                 end if;
             end for;
         end if;
-        assert2 forall{S : S in output | ColonIdeal(R,R!!OneIdeal(S)) eq P};
+        assert2 forall{S : S in output | ColonIdeal(R,RestrictToSuborder(OneIdeal(S),R : Check:=false)) eq P};
     end if;
     // We store the output (also when it is empty, R being maximal at P) only if its orders have
     // been checked against the database of known orders. Otherwise, the attribute would contain
@@ -610,8 +610,8 @@ end intrinsic;
 /// ooP:=OverOrdersAtPrime(E,pp[1]);
 /// #ooP;
 /// for S in ooP do
-///     C:=ColonIdeal(E,E!!OneIdeal(S));
-///     [ IsInvertible(Ti!!Ci) where Ti:=MultiplicatorRing(Ci) where Ci:=C^i : i in [1..10]];
+///     C:=ColonIdeal(E,RestrictToSuborder(OneIdeal(S),E));
+///     [ IsInvertible(ExtendToMultiplicatorRing(C^i)) : i in [1..10]];
 /// end for;
 /// ```
 

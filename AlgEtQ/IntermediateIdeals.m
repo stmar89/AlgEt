@@ -267,12 +267,12 @@ trivial_extension_at_p:=function(Ip,J,O)
 // are found level by level from Ip, as maximal ideals: if O*K ne O*Ip, then the same holds for all
 // the ideals contained in K, which are not visited. An ideal is found only at the level of the
 // length of Ip/K (see intermediate_ideals_at_p).
-    IpO:=O!!Ip;
+    IpO:=ExtendToOverorder(Ip,O : Check:=false);
     out:={@ Ip @};
     level:={@ Ip @};
     while #level gt 0 do
         level:=&join[ maximal_intermediate_ideals(M,J,0) : M in level ];
-        level:={@ K : K in level | O!!K eq IpO @};
+        level:={@ K : K in level | ExtendToOverorder(K,O : Check:=false) eq IpO @};
         out join:=level;
     end while;
     return IndexedSetToSequence(out);
@@ -428,8 +428,8 @@ Note that the output always contains I. The output is produced by recursively co
     S:=Order(I);
     require S eq Order(J) : "The ideals must be over the same order";
     require S subset O : "O is not an overorder of Order(I)";
-    IO:=O!!I;
-    require S!!IO eq I : "I is not an O-ideal";
+    IO:=ExtendToOverorder(I,O : Check:=false);
+    require RestrictToSuborder(IO,S : Check:=false) eq I : "I is not an O-ideal";
     return trivial_extension(I,J,O,false);
 end intrinsic;
 /// Given fractional $S$-ideals $I$ and $J$ and an order $O$ such that
@@ -547,7 +547,7 @@ end intrinsic;
     K:=EtaleAlgebra(f);
     E:=EquationOrder(K);
     O:=MaximalOrder(K);
-    EO:=E!!OneIdeal(O);
+    EO:=RestrictToSuborder(OneIdeal(O),E);
     ff:=Conductor(E);
     // _MinimalIntermediateIdeals
     mm:=IntermediateIdeals(EO, ff : Minimal:=true);
@@ -565,9 +565,9 @@ end intrinsic;
     nn:=IntermediateIdeals(EO, ff : PrescribedMultiplicatorRing:=true);
     assert OneIdeal(E) in nn;
     printf ".";
-    nn:=IntermediateIdeals(OneIdeal(O),O!!ff : PrescribedMultiplicatorRing:=true);
+    nn:=IntermediateIdeals(OneIdeal(O),ExtendToMaximalOrder(ff) : PrescribedMultiplicatorRing:=true);
     assert OneIdeal(O) in nn;
-    assert O!!ff in nn;
+    assert ExtendToMaximalOrder(ff) in nn;
     printf ".";
     nn:=IntermediateIdeals(EO,OneIdeal(E) : PrescribedMultiplicatorRing:=true);
     assert OneIdeal(E) in nn;
@@ -591,14 +591,14 @@ end intrinsic;
     nn:=IntermediateIdeals(EO,OneIdeal(E),O : PrescribedMultiplicatorRing:=true);
     assert OneIdeal(E) in nn;
     printf ".";
-    nn:=IntermediateIdeals(OneIdeal(O),O!!ff,O : PrescribedMultiplicatorRing:=true);
+    nn:=IntermediateIdeals(OneIdeal(O),ExtendToMaximalOrder(ff),O : PrescribedMultiplicatorRing:=true);
     assert OneIdeal(O) in nn;
     printf ".";
     f:=x^4+291*x^3-988*x^2-1000*x-1000;
     K:=EtaleAlgebra(f);
     E:=EquationOrder(K);
     O:=MaximalOrder(K);
-    EO:=E!!OneIdeal(O);
+    EO:=RestrictToSuborder(OneIdeal(O),E);
     ff:=Conductor(E);
     // _MinimalIntermediateIdeals
     mm:=IntermediateIdeals(EO,ff : Minimal:=true);
@@ -627,9 +627,9 @@ end intrinsic;
     assert #nn eq 120;
     assert OneIdeal(E) in nn;
     printf ".";
-    nn:=IntermediateIdeals(OneIdeal(O),O!!ff : PrescribedMultiplicatorRing:=true);
+    nn:=IntermediateIdeals(OneIdeal(O),ExtendToMaximalOrder(ff) : PrescribedMultiplicatorRing:=true);
     assert OneIdeal(O) in nn;
-    assert O!!ff in nn;
+    assert ExtendToMaximalOrder(ff) in nn;
     printf ".";
     nn:=IntermediateIdeals(EO,OneIdeal(E) : PrescribedMultiplicatorRing:=true);
     assert OneIdeal(E) in nn;
@@ -651,7 +651,7 @@ end intrinsic;
     nn:=IntermediateIdeals(EO,OneIdeal(E),O : PrescribedMultiplicatorRing:=true);
     assert OneIdeal(E) in nn;
     printf ".";
-    nn:=IntermediateIdeals(OneIdeal(O),O!!ff,O : PrescribedMultiplicatorRing:=true);
+    nn:=IntermediateIdeals(OneIdeal(O),ExtendToMaximalOrder(ff),O : PrescribedMultiplicatorRing:=true);
     assert OneIdeal(O) in nn;
     printf ".";
     // The variants against their definitions, on fresh copies of the ideals (the outputs of the
@@ -663,7 +663,7 @@ end intrinsic;
     A:=EtaleAlgebra(f);
     E:=EquationOrder(A);
     O:=MaximalOrder(A);
-    EO:=E!!OneIdeal(O);
+    EO:=RestrictToSuborder(OneIdeal(O),E);
     for J in [ Conductor(E), 2*EO, 3*EO, 6*EO ] do
         nn:=IntermediateIdeals(EO,J);
         fresh:=[ Ideal(E,ZBasis(K)) : K in nn ];
@@ -686,7 +686,7 @@ end intrinsic;
         mr:=IntermediateIdeals(EO,J : PrescribedMultiplicatorRing:=true);
         assert hs(mr) eq hs([ K : K in fresh | MultiplicatorRing(K) eq E ]);
         assert (#mr eq 0) eq (J ne Conductor(E));
-        te:=[ K : K in fresh | O!!K eq O!!EO ];
+        te:=[ K : K in fresh | ExtendToMaximalOrder(K) eq ExtendToMaximalOrder(EO) ];
         assert hs(IntermediateIdeals(EO,J,O)) eq hs(te);
         assert hs(IntermediateIdeals(EO,J,O : PrescribedMultiplicatorRing:=true)) eq hs([ K : K in te | MultiplicatorRing(K) eq E ]);
     end for;
@@ -696,7 +696,7 @@ end intrinsic;
     A:=EtaleAlgebra(x^2+16);
     E:=EquationOrder(A);
     O:=MaximalOrder(A);
-    EO:=E!!OneIdeal(O);
+    EO:=RestrictToSuborder(OneIdeal(O),E);
     assert #IntermediateIdeals(EO,2*EO) eq 5;
     assert #IntermediateIdeals(EO,2*EO : PrescribedMultiplicatorRing:=true) eq 0;
     assert #IntermediateIdeals(EO,2*EO,O : PrescribedMultiplicatorRing:=true) eq 0;
@@ -704,7 +704,7 @@ end intrinsic;
     // the order O must be contained in (I:I) (the check was the other way round)
     _<x>:=PolynomialRing(Integers());
     A:=EtaleAlgebra(x^2+1); O:=MaximalOrder(A); i:=PrimitiveElement(A); E:=Order([3*i]);
-    I:=E!!OneIdeal(O);
+    I:=RestrictToSuborder(OneIdeal(O),E);
     _:=IntermediateIdeals(I,3*I,E : PrescribedMultiplicatorRing:=true); // E c (I:I) = O: valid
     failed:=false; try _:=IntermediateIdeals(OneIdeal(E),Conductor(E),O : PrescribedMultiplicatorRing:=true); catch e failed:=true; end try; assert failed;
     printf ".";

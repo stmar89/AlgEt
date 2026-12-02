@@ -1022,7 +1022,7 @@ end intrinsic;
         assert not assigned J`Hash;
         ZBasisLLL(J);
         assert assigned J`Hash and myHash(J) eq myHash(fresh_ideal(J)) and J eq I;
-        K:=E!!(oo[#oo]!!I); // the restriction keeps the hash
+        K:=RestrictToSuborder(ExtendToOverorder(I,oo[#oo]),E); // the restriction keeps the hash
         assert myHash(K) eq myHash(fresh_ideal(K));
     end for;
     for S in oo do

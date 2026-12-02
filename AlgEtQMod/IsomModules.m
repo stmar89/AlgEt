@@ -185,7 +185,7 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/" (the ".so
     mat:=RepresentationMatrix(pi,MO);
     min_poly:=MinimalPolynomial(mat);
     char_poly:=CharacteristicPolynomial(mat);
-    ff:=O!!Conductor(R);
+    ff:=ExtendToMaximalOrder(Conductor(R));
     test,ff_prod:=IsProductOfIdeals(ff);
     assert test;
     // last occurence of each number field from the dec of K

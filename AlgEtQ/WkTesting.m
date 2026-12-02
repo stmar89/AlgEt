@@ -35,8 +35,8 @@ intrinsic IsWeakEquivalent(I::AlgEtQIdl,J::AlgEtQIdl)->BoolElt,AlgEtQIdl,AlgEtQI
     if MultiplicatorRing(J) ne S then
         return false,_,_;
     else
-        IS:=S!!I;
-        JS:=S!!J;
+        IS:=ExtendToMultiplicatorRing(I);
+        JS:=ExtendToMultiplicatorRing(J); // over the multiplicator ring of J, equal to S
         CIJ:=ColonIdeal(IS,JS);
         CJI:=ColonIdeal(JS,IS);
         id:=(CIJ*CJI);
@@ -116,7 +116,7 @@ end intrinsic;
     assert not t;
     assert not IsWeakEquivalent(OneIdeal(E),ff);
     assert not IsWeakEquivalent(E,O);
-    assert t and C1*O!!ff eq OneIdeal(O) and C2 eq O!!ff where t,C1,C2:=IsWeakEquivalent(O,ff);
+    assert t and C1*ExtendToMaximalOrder(ff) eq OneIdeal(O) and C2 eq ExtendToMaximalOrder(ff) where t,C1,C2:=IsWeakEquivalent(O,ff);
     SetAssertions(1);
     printf " all good!";
 */

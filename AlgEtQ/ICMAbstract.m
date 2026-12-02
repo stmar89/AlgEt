@@ -67,15 +67,16 @@ intrinsic IsCoercible(icm::AlgEtQICM, x::.) -> BoolElt, .
 {Return whether the element is coercible into icm and the result of the coercion if so.}
     // IsIdentical: a class of another monoid of the same order (e.g. one computed with another GRH)
     // is an element of other Picard groups (see pinned_picard_group): it goes through its
-    // representative, as for an overorder
+    // representative, as for an overorder. The inclusions of the orders are tested by the
+    // conditions.
     if Type(x) eq AlgEtQICMElt and IsIdentical(Parent(x),icm) then
         return true,x;
     elif Type(x) eq AlgEtQICMElt and Order(icm) subset Order(Parent(x)) then
-        return true,(Order(icm)!!RepresentativeMap(Parent(x))(x))@@RepresentativeMap(icm);
+        return true,RestrictToSuborder(RepresentativeMap(Parent(x))(x),Order(icm) : Check:=false)@@RepresentativeMap(icm);
     elif Type(x) eq AlgEtQIdl and Order(icm) subset Order(x) then
-        return true,(Order(icm)!!x)@@RepresentativeMap(icm);
+        return true,RestrictToSuborder(x,Order(icm) : Check:=false)@@RepresentativeMap(icm);
     elif Type(x) eq AlgEtQOrd and Order(icm) subset x then
-        return true,(Order(icm)!!OneIdeal(x))@@RepresentativeMap(icm);
+        return true,RestrictToSuborder(OneIdeal(x),Order(icm) : Check:=false)@@RepresentativeMap(icm);
     else
         return false,"";
     end if;
@@ -191,7 +192,7 @@ ext_map_Pic:=function(icm,S)
         if S eq R then
             icm`ExtensionMapsPics[S]:=IdentityHomomorphism(PR);
         else
-            icm`ExtensionMapsPics[S]:=hom<PR->PS|[(S!!(PR.i@pR))@@pS : i in [1..Ngens(PR)]]>;
+            icm`ExtensionMapsPics[S]:=hom<PR->PS|[ExtendToOverorder(PR.i@pR,S : Check:=false)@@pS : i in [1..Ngens(PR)]]>;
         end if;
     end if;
     return icm`ExtensionMapsPics[S];
@@ -214,7 +215,8 @@ intrinsic '*'(x::AlgEtQICMElt,y::AlgEtQICMElt)->AlgEtQICMElt
     ext_y:=ext_map_Pic(icm,Sy);
     ext_xy:=ext_map_Pic(icm,Sxy);
     M := ColonIdeal(Ideal(WEClass(x))*Ideal(WEClass(y)), Ideal(wxy));
-    pic_xy:=(Sxy!!M)@@pxy + PicClass(x)@@ext_x@ext_xy + PicClass(y)@@ext_y@ext_xy;
+    // M is an ideal of R = Order(icm), and Sxy is an overorder of R
+    pic_xy:=ExtendToOverorder(M,Sxy : Check:=false)@@pxy + PicClass(x)@@ext_x@ext_xy + PicClass(y)@@ext_y@ext_xy;
     return CreateAlgEtQICMElt(icm,wxy,pic_xy,pxy);
 end intrinsic;
 
@@ -255,8 +257,8 @@ intrinsic IdealClassMonoidAbstract(R::AlgEtQOrd : GRH:=false) -> AlgEtQICM,Map
 
         img:=function(x)
             xw:=WEClass(x);
-            xinv,pT:=PicClass(x);
-            return w(xw)*(R!!pT(xinv));
+            xinv,pT:=PicClass(x); // an element of Pic(T), for an overorder T of R
+            return w(xw)*RestrictToSuborder(pT(xinv),R : Check:=false);
         end function;
         preimg:=function(y)
             assert Order(y) eq R;
@@ -264,7 +266,7 @@ intrinsic IdealClassMonoidAbstract(R::AlgEtQOrd : GRH:=false) -> AlgEtQICM,Map
             y_inv:=ColonIdeal(y,Ideal(yw)); // Ideal(yw)*y_inv = y
             T:=MultiplicatorRing(y);
             _,pT:=pinned_picard_group(icm,T);
-            y_inv:=(T!!y_inv)@@pT;
+            y_inv:=ExtendToOverorder(y_inv,T : Check:=false)@@pT; // y_inv is an R-ideal
             return CreateAlgEtQICMElt(icm,yw,y_inv,pT);
         end function;
         m:=map<icm->PowerStructure(AlgEtQIdl)|x:->img(x) ,

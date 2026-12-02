@@ -452,9 +452,9 @@ intrinsic PrimeBelow(S::AlgEtQOrd, P::AlgEtQIdl) -> AlgEtQIdl
         cands:=[ Q : Q in S`PrimesAboveRationalPrime[p] | all_in(Generators(Q),P) ];
         assert #cands eq 1;
         Q:=cands[1];
-        assert2 Q eq OneIdeal(S) meet S!!P;
+        assert2 Q eq OneIdeal(S) meet RestrictToSuborder(P,S : Check:=false);
     else
-        Q:=OneIdeal(S) meet S!!P;
+        Q:=OneIdeal(S) meet RestrictToSuborder(P,S : Check:=false); // S c T, required above
         Q`IsPrime:=true;
         Q`MinimalInteger:=p; // Q meet Z = P meet Z = pZ
         // Distinct primes, also of different orders, can be above the same prime of S: if it is
@@ -821,9 +821,9 @@ end intrinsic;
     T:=[ S : S in OverOrders(E) | S ne E and S ne O ][1];
     for P in PrimesAbove(Conductor(E)) do
         for U in [ O, T ] do
-            for Q in PrimesAbove(U!!P) do
+            for Q in PrimesAbove(ExtendToOverorder(P,U)) do
                 Q2:=PrimeBelow(E,Q);
-                assert Order(Q2) eq E and IsPrime(Q2) and Q2 eq OneIdeal(E) meet E!!Q;
+                assert Order(Q2) eq E and IsPrime(Q2) and Q2 eq OneIdeal(E) meet RestrictToSuborder(Q,E);
                 assert Q2 eq P; // E has a unique prime below Q, and P is a prime of E below Q
                 assert IsIdentical(PrimeBelow(E,Q),Q2);
                 Q3:=Ideal(U,ZBasis(Q)); // equal to Q, a different object
@@ -835,7 +835,7 @@ end intrinsic;
     // the same prime P of E are all the same object, which is P itself (PrimesAbove uses
     // PrimeBelow)
     for P in PrimesAbove(Conductor(E)) do
-        below:=[ PrimeBelow(E,Q) : Q in PrimesAbove(O!!P) cat PrimesAbove(T!!P) ];
+        below:=[ PrimeBelow(E,Q) : Q in PrimesAbove(ExtendToMaximalOrder(P)) cat PrimesAbove(ExtendToOverorder(P,T)) ];
         assert forall{ Q2 : Q2 in below | IsIdentical(Q2,P) };
     end for;
     // P of T itself
@@ -1022,7 +1022,7 @@ end intrinsic;
         assert not assigned A`MaximalOrder;
         O:=MaximalOrder(A);
         for k in [1..#ids] do
-            facO:=Factorization(O!!ids[k]);
+            facO:=Factorization(ExtendToMaximalOrder(ids[k]));
             assert { <myHash(t[1]),t[2]> : t in facs[k] } eq { <myHash(PrimeBelow(E,t[1])),t[2]> : t in facO };
             // with the maximal order known: the same, on a fresh copy
             J:=Ideal(E,ZBasis(ids[k]));

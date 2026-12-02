@@ -122,10 +122,11 @@ intrinsic ResidueRingUnits(S::AlgEtQOrd,I::AlgEtQIdl) -> GrpAb,Map
             I`ResidueRingUnits:=<D,map>;
         else
             OO:=MaximalOrder(Algebra(S));
-            IOO:=OO!!I;
+            IOO:=ExtendToMaximalOrder(I);
             // (OO/IOO)^* from the intrinsic, which stores it in IOO = I`ExtensionToMaximalOrder
-            // (see '!!'): for the conductor F, PicardGroup and IsPrincipal ask for the same group,
-            // ResidueRingUnits(O,FO) with FO = O!!F, so RayResidueRing is computed once
+            // (see ExtendToMaximalOrder): for the conductor F, PicardGroup and IsPrincipal ask for
+            // the same group, ResidueRingUnits(O,FO) with FO = O!!F, so RayResidueRing is computed
+            // once
             O_I,map:=ResidueRingUnits(OO,IOO);
             gens:=ResidueRingUnitsSubgroupGenerators(I);
             assert2 forall{ g : g in gens | map(g@@map)-g in IOO };
@@ -156,7 +157,7 @@ intrinsic ResidueRingUnitsSubgroupGenerators(F::AlgEtQIdl) -> SeqEnum[AlgEtQElt]
         // (see IsMaximal)
         O:=MaximalOrder(A);
         require F subset OneIdeal(S) and IsMaximal(MultiplicatorRing(F)) : "F must be an integral ideal of S which is also an ideal of the maximal order.";
-        Fm:=O!!F;
+        Fm:=ExtendToMaximalOrder(F);
         l:=Factorization(Fm);
         // the primes of S below the primes of O in the factorization: PrimeBelow returns the stored
         // primes of S, already marked as prime, so their residue fields are computed once (and
@@ -588,7 +589,7 @@ conductor_sequence:=function(S, GRH)
         O:=MaximalOrder(A);
         UO,uO:=UnitGroup(O : GRH:=GRH );
         F:=Conductor(S);
-        FO:=O!!F;
+        FO:=ExtendToMaximalOrder(F);
         R,r:=ResidueRingUnits(O,FO);
         Sgens:=ResidueRingUnitsSubgroupGenerators(F);
         B,b:=quo<R | [ a@@r : a in Sgens ]>;
@@ -630,9 +631,9 @@ is_principal_non_maximal:=function(I1, GRH)
     A:=Algebra(S);
     O:=MaximalOrder(A);
     F:=Conductor(S);
-    FO:=O!!F;
+    FO:=ExtendToMaximalOrder(F);
     cop,I:=CoprimeRepresentative(I1,F);
-    IO:=O!!I;
+    IO:=ExtendToMaximalOrder(I);
     is_princ_IO,gen_IO:=is_principal_maximal(IO,GRH);
     if not is_princ_IO then
         return false,_;
@@ -748,7 +749,7 @@ picard_glue_generators:=function(S, O, FO, GO, gO)
     for i in [1..#Generators(GO)] do
         I:=gO(GO.i); //already made small in picard_group_maximal
         c,cI:=CoprimeRepresentative(I,FO);
-        Append(~gens_GO_in_S,two_generated_invertible((S!!cI) meet S,S));
+        Append(~gens_GO_in_S,two_generated_invertible(RestrictToSuborder(cI,S : Check:=false) meet S,S));
         Append(~gens_GO_in_O,cI); //used in the glue relations
     end for;
     return gens_GO_in_S,gens_GO_in_O;
@@ -934,14 +935,14 @@ picard_discrete_log:=function(data, id)
     id:=SmallRepresentative(id);
     crep:=1/(CoprimeRepresentative(id^-1,F)); // here we check if id is invertible; (crep*id)^-1 is
                                               // coprime with F
-    idO:=O!!(crep*id); //idO is coprime with FO
+    idO:=ExtendToMaximalOrder(crep*id); //idO is coprime with FO
     if #data`GO eq 1 then
         // Pic(O) is trivial: O!!id is not needed
         GOrep:=Zero(data`GO);
     else
         // idO and O!!id have the same class, and O!!id is small: its class is computed without the
         // SmallRepresentative of the inverse of gO
-        GOrep:=data`gO_small_log(O!!id);
+        GOrep:=data`gO_small_log(ExtendToMaximalOrder(id));
         assert2 GOrep eq idO@@data`gO;
     end if;
     // prod = idO^-1 * &*[ gens_GO_in_O[i]^GOrep[i] ] is principal and coprime to FO (no negative
@@ -965,7 +966,7 @@ picard_group_non_maximal:=function(S, GRH)
     // the discrete logarithm of gO for small ideals, stored with gO (see PicardGroup)
     gO_small_log:=O`PicardGroup[4];
     F:=Conductor(S);
-    FO:=O!!F;
+    FO:=ExtendToMaximalOrder(F);
     if #GO gt 1 then
         gens_GO_in_S,gens_GO_in_O:=picard_glue_generators(S,O,FO,GO,gO);
     else
@@ -1028,7 +1029,7 @@ picard_group_non_maximal:=function(S, GRH)
     generators_ideals:=[];
     for igen->gen in gens_P_in_D do
         vprintf AlgEtQPicardGroup, 2: "PicardGroup: gens_P_in_D[%o] = %o...\n",igen,gen;
-        id1:=(S!!( O*(r(mDR(gen))) )) meet S;
+        id1:=RestrictToSuborder(O*(r(mDR(gen))),S : Check:=false) meet S;
         // only the ideal class matters
         id2:=small_prod_of_powers(S, gens_GO_in_S, Eltseq(mDH(gen)));
         // a small representative, which is invertible, hence 2-generated
@@ -1102,7 +1103,7 @@ intrinsic ExtensionHomPicardGroups(S::AlgEtQOrd,T::AlgEtQOrd : GRH:=false)->Map
     if S eq T then
         return IdentityHomomorphism(PS);
     else
-        return hom<PS->PT|[(T!!(PS.i@pS))@@pT : i in [1..Ngens(PS)]]>;
+        return hom<PS->PT|[ExtendToOverorder(PS.i@pS,T : Check:=false)@@pT : i in [1..Ngens(PS)]]>;
     end if;
 end intrinsic;
 
@@ -1281,7 +1282,7 @@ end intrinsic;
     K7:=EtaleAlgebra(z^2-z+2);
     O7:=MaximalOrder(K7);
     S7:=Order([ One(K7) ] cat [ 2*b : b in ZBasis(O7) ]);
-    assert #ResidueRingUnits(O7,O7!!Conductor(S7)) eq 1;
+    assert #ResidueRingUnits(O7,ExtendToMaximalOrder(Conductor(S7))) eq 1;
     for S in [ S7, O7, EquationOrder(EtaleAlgebra(z^3-2000)), MaximalOrder(EtaleAlgebra(z^3-2000)) ] do
         s:=1;
         for k in [1..8] do
@@ -1351,11 +1352,11 @@ end intrinsic;
     A:=EtaleAlgebra(x^2+1); O:=MaximalOrder(A); i:=PrimitiveElement(A); S:=Order([3*i]);
     F:=Conductor(S); _:=ResidueRingUnits(S,F);
     failed:=false; try _:=ResidueRingUnits(O,F); catch e failed:=true; end try; assert failed;
-    assert #ResidueRingUnits(O,O!!F) eq 8;
+    assert #ResidueRingUnits(O,ExtendToMaximalOrder(F)) eq 8;
     printf ".";
     // ResidueRingUnits(E,F) stores (O/FO)^* in FO = O!!F, where PicardGroup finds it.
     A:=EtaleAlgebra((x^2+5)*(x^2+20)); E:=EquationOrder(A); O:=MaximalOrder(A);
-    F:=Conductor(E); FO:=O!!F;
+    F:=Conductor(E); FO:=ExtendToMaximalOrder(F);
     D,m:=ResidueRingUnits(E,F);
     assert assigned FO`ResidueRingUnits and IsIdentical(m,FO`ResidueRingUnits[2]);
     P,p:=PicardGroup(E : GRH:=true);
@@ -1364,7 +1365,7 @@ end intrinsic;
     // memberships: the same outputs as with a copy of FO without the primes (in a fresh algebra,
     // where FO has no primes before).
     A:=EtaleAlgebra((x^2+5)*(x^2+20)); E:=EquationOrder(A); O:=MaximalOrder(A);
-    F:=Conductor(E); FO:=O!!F;
+    F:=Conductor(E); FO:=ExtendToMaximalOrder(F);
     assert not assigned FO`PrimesAbove and not assigned FO`Factorization;
     P,p:=PicardGroup(E : GRH:=true);
     assert assigned FO`PrimesAbove;

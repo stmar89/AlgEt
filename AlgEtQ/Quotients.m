@@ -481,7 +481,7 @@ end intrinsic;
     // the elements of I go to 0, and the preimage of 0 is in I (it used to fail with an empty sum)
     A:=EtaleAlgebra(x^4+16);
     E:=EquationOrder(A);
-    I:=E!!OneIdeal(MaximalOrder(A)); // an E-ideal which is not invertible
+    I:=RestrictToSuborder(OneIdeal(MaximalOrder(A)),E); // an E-ideal which is not invertible
     for P in SingularPrimes(E) cat PrimesAbove(3*OneIdeal(E)) do
         for pair in [* <I,I>, <E,E>, <E,OneIdeal(E)>, <OneIdeal(E),E> *] do
             V,v:=QuotientVS(pair[1],pair[2],P);

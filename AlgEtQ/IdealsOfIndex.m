@@ -314,7 +314,7 @@ end intrinsic;
     // one of (I:I)
     _<x>:=PolynomialRing(Integers());
     A:=EtaleAlgebra(x^2+1); O:=MaximalOrder(A); i:=PrimitiveElement(A); E:=Order([2*i]);
-    I:=E!!OneIdeal(O);
+    I:=RestrictToSuborder(OneIdeal(O),E);
     assert #IdealsOfIndex(I,2) eq 3 and #IdealsOfIndex(I,2 : Method:="Slow") eq 3;
     printf ".";
     // If N is coprime to the conductor of S = Order(I), the ideals are built from the primes of S

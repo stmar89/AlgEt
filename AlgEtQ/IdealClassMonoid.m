@@ -45,7 +45,7 @@ intrinsic ICM(S::AlgEtQOrd : GRH:=false ) -> SeqEnum
         seqICM:=[];
         used_GRH:=false; // whether some Picard group was computed under GRH
         for T in seqOO do
-            ICM_barT := [(S!!I) : I in ICM_bar(T: GRH:=GRH )];
+            ICM_barT := [RestrictToSuborder(I,S : Check:=false) : I in ICM_bar(T: GRH:=GRH )];
             used_GRH:=used_GRH or T`ICM_bar[2];
             seqICM:=seqICM cat ICM_barT;
         end for;
@@ -109,7 +109,8 @@ end intrinsic;
     A:=EtaleAlgebra((x^2+5)*(x^2+7)); E:=EquationOrder(A);
     L1:=ICM_bar(E : GRH:=true); assert E`ICM_bar[2];
     L2:=ICM_bar(E); assert not E`ICM_bar[2] and not E`PicardGroup[3] and #L1 eq #L2;
-    L3:=ICM_bar(E : GRH:=true); assert IsIdentical(L2,L3); // an unconditional result is valid under GRH
+    // an unconditional result is valid under GRH
+    L3:=ICM_bar(E : GRH:=true); assert IsIdentical(L2,L3);
     printf ".";
     SetAssertions(1);
     printf " all good!";

@@ -104,7 +104,7 @@ intrinsic LoadWKICM(str::MonStgElt) -> AlgEtQOrd
         require #zbS eq dim : "the first ideal of each overorder must be given by a Z-basis";
         H,d:=lattice_hnf(zbS);
         require Nrows(H) eq dim : "the first ideal of each overorder must be given by a Z-basis";
-        Append(~ooR,create_order(A : H:=H, d:=d, zb:=zbS, Reduce:=false));
+        Append(~ooR,create_order(A : H:=H, d:=d, Z:=zb_from_seq(A,zbS), Reduce:=false));
     end for;
     require #{@ S : S in ooR @} eq #ooR : "the string contains repeated overorders";
     indices:=[ Index(S,ooR[1]) : S in ooR ];

@@ -20,8 +20,7 @@ declare attributes AlgEtQ : InverseTraceForm; // the inverse of the matrix (Tr(b
                                               // b_1,...,b_n. Written by inverse_trace_form, for
                                               // TraceDualIdeal.
 
-import "Lattices.m" : inclusion_matrix, MatrixQtoA, copy_attributes;
-import "Idl.m" : ideal_with_zbasis;
+import "Lattices.m" : inclusion_matrix, int_matrix, copy_attributes;
 
 ///# Trace and norm
 /// Let $A$ be an étale algebra over $\mathbb{Q}$, with components $K_1\times\cdots\times K_n$.
@@ -109,10 +108,10 @@ intrinsic TraceDualIdeal(I::AlgEtQIdl) -> AlgEtQIdl
         // and T^-1 is computed once for A: one matrix product, instead of the n^2 products of
         // elements and their traces needed for Q.
         Minv:=inclusion_matrix(I); // it computes the Z-basis of I, if needed
-        BB:=MatrixQtoA(A,Transpose(Minv)*inverse_trace_form(A));
-        assert2 Matrix(Rationals(),[ [ AbsoluteTrace(b*c) : c in BB ] : b in ZBasis(I) ]) eq
-                IdentityMatrix(Rationals(),#BB);
-        It:=ideal_with_zbasis(S,BB); //we know that BB is a ZBasis
+        d,M:=int_matrix(Transpose(Minv)*inverse_trace_form(A));
+        It:=Ideal(S,M,d : ZSpan); // the rows of (1/d)*M are a Z-basis of It
+        assert2 Matrix(Rationals(),[ [ AbsoluteTrace(b*c) : c in ZBasis(It) ] : b in ZBasis(I) ]) eq
+                IdentityMatrix(Rationals(),Nrows(M));
         // the multiplicator ring of I is the same of its trace dual
         copy_attributes(It,I,[ "MultiplicatorRing" ]);
         ZBasisLLL(It);

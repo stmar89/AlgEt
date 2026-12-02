@@ -15,7 +15,7 @@ freeze;
 // TwoGeneratingSet
 //------------
 import "ShortEltSmallRep.m" : next_short_non_zero_divisor;
-import "Idl.m" : ideal_with_zbasis;
+import "Lattices.m" : int_matrix, MatrixAtoQ;
 
 ///## Two-generating set
 
@@ -31,7 +31,8 @@ intrinsic TwoGeneratingSet(I::AlgEtQIdl : Short:=false)
         if IsTrivial(Q) then
             I`Generators:=[a]; //the ideal is principal
         else
-            aS:=ideal_with_zbasis(S,zbaS); // a*S, with the Z-basis a*ZBasis(S)
+            d,M:=int_matrix(MatrixAtoQ(zbaS));
+            aS:=Ideal(S,M,d : ZSpan); // a*S, with the Z-basis a*ZBasis(S)
             // a and b generate I if and only if the images of b*ZBasis(S) generate Q
             generates:=func< b | Q eq sub<Q|[q(b*z):z in ZBasis(S)]> >;
             // We try elements of I in a fixed order: the LLL-reduced ZBasis of I (computed by

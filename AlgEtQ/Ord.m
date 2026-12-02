@@ -15,10 +15,10 @@ declare verbose AlgEtQOrd, 3;
 
 declare type AlgEtQOrd;
 
-import "Lattices.m" : crZQ, hnf, MatrixAtoQ, lattice_hnf, hash_from_hnf, zb_from_seq, zb_from_dM,
-                      zb_from_hnf, zb_seq, zb_dM, replace_zbasis_if_smaller, inclusion_matrix,
-                      all_in, representation_matrix, sum_of_lattices_hnf, meet_hnf,
-                      closure_step_hnf, is_closed;
+import "Lattices.m" : crZQ, hnf, MatrixAtoQ, MatrixQtoA, lattice_hnf, hash_from_hnf, zb_from_seq,
+                      zb_from_dM, zb_from_hnf, zb_seq, zb_dM, replace_zbasis_if_smaller,
+                      inclusion_matrix, all_in, representation_matrix,
+                      meet_hnf, closure_step_hnf, is_closed, gcd_with_entries;
 import "ComplexConj.m" : conjugates;
 
 declare attributes AlgEtQ : MaximalOrder,
@@ -77,57 +77,66 @@ end intrinsic;
 
 ///## Creation
 /// Whenever we create an order, we populate the attributes `Generators` and `ZBasis`.
-/// The `ZBasis` is put in a canonical form (we use the Hermite normal form of the numerators and divide by the denominators), unless the parameter `Check` is set to $0$ and the given elements are as many as the dimension of the algebra: then they are taken as the `ZBasis`. The entries of the corresponding upper triangular matrix uniquely determine the order and are used for hashing it.
+/// The stored $\mathbb{Z}$-basis of a new order (the working one, see `ZBasis`) is LLL-reduced (see `ZBasisLLL`): it is the LLL reduction of the Hermite normal form of the lattice or, when `Order` is given a $\mathbb{Z}$-basis (as many elements as the dimension of the algebra with `Check:=0`, or a square matrix), of this basis, whichever has the smaller entries. A square matrix declared LLL-reduced with the parameter `LLL` (or `Canonical`) is kept as it is. If the order is already known (see the attribute `KnownOrders` below), the known order is returned as it is, with its own stored $\mathbb{Z}$-basis. The complex conjugate of an order (see `ComplexConjugate`) and the orders loaded with `LoadWKICM` keep the conjugate and the saved $\mathbb{Z}$-basis, respectively, as they are.
+/// The Hermite normal form of the numerators of the coordinates of a $\mathbb{Z}$-basis, divided by their common denominator, uniquely determines the order, and it is used for hashing it (see below).
 
 //----------
 // The creation of orders
 //----------
 // Every order is created by create_order, which has the only New(AlgEtQOrd) of the packages. The
-// intrinsics, and the other files, call it, or the two functions after it: order_from_sum and
-// conjugate_order.
+// intrinsics call it, or conjugate_order. The other files create orders with the intrinsics (e.g.
+// Order(A,M,d) from an integer matrix), except for the complex conjugate of an order
+// (conjugate_order, see ComplexConj.m) and LoadWKICM (PrintSave.m), which keeps the saved Z-basis
+// as it is (create_order with Reduce:=false).
 
-create_order:=function(A : H:=false, d:=1, zb:=[], gens:=[], Reduce:=true, CheckIsKnownOrder:=true)
+create_order:=function(A : H:=false, d:=1, Z:=false, gens:=[], Reduce:=true, CheckIsKnownOrder:=true)
 // The order of A with the given lattice, which is assumed to be an order, that is, to contain 1
 // and to be closed under multiplication: this is verified only at assertion level 2, here, for
 // every order which is created. The lattice is given in at least one of two ways:
 // - H, d: its HNF, as in lattice_hnf (H is square: the lattice has full rank). The hash of the
 //   order is then stored, for free (see hash_from_hnf);
-// - zb: a Z-basis of it, a sequence of elements of A, which becomes the working Z-basis of the
-//   order. If zb is not given, the working Z-basis is the HNF basis, the rows of (1/d)*H: its
-//   elements are created only when they are asked for (see zbasis_fmt). This avoids converting the
-//   HNF basis to elements and back (MatrixQtoA, MatrixAtoQ and the denominator of the matrix can
-//   cost more than the LLL reduction itself).
+// - Z: a record of format zbasis_fmt (see Lattices.m) with a Z-basis of it, which becomes the
+//   working Z-basis of the order. If Z is not given, the working Z-basis is the HNF basis, the
+//   rows of (1/d)*H: its elements are created only when they are asked for (see zbasis_fmt). This
+//   avoids converting the HNF basis to elements and back (MatrixQtoA, MatrixAtoQ and the
+//   denominator of the matrix can cost more than the LLL reduction itself).
 // The other parameters:
 // - gens: generators of the order as a Z-algebra, stored if they are at most dim; otherwise
 //   Generators returns the working Z-basis;
 // - Reduce: whether the working Z-basis is then replaced by an LLL-reduced one (see ZBasisLLL and
 //   lll_zbasis: the LLL reduction of the working Z-basis or of the HNF, whichever has the smaller
-//   entries; the HNF is read from the hash when it is known). With Reduce:=false, and both H, d
-//   and zb given, the working Z-basis is zb as it is given (with zb alone, the HNF computed for
-//   the hash would replace it if it is smaller, see myHash);
+//   entries; the HNF is read from the hash when it is known), unless it is marked as LLL-reduced.
+//   With Reduce:=false, and both H, d and Z given, the working Z-basis is Z as it is given (with Z
+//   alone, the HNF computed for the hash would replace it if it is smaller, see myHash);
 // - CheckIsKnownOrder: if it is true and the order is already known (see IsKnownOrder), the known
-//   one is returned, as it is: zb, gens and Reduce are not used.
+//   one is returned, as it is: Z, gens and Reduce are not used.
     dim:=AbsoluteDimension(A);
     from_hnf:=Type(H) ne BoolElt;
+    has_Z:=Type(Z) eq Rec;
     R:=New(AlgEtQOrd);
     R`Algebra:=A;
-    if IsEmpty(zb) then
+    if not has_Z then
         assert from_hnf;
         Z,hash:=zb_from_hnf(A,H,d);
         R`ZBasis:=Z;
         R`Hash:=hash;
     else
-        assert #zb eq dim;
-        R`ZBasis:=zb_from_seq(A,zb);
+        assert (assigned Z`M select Nrows(Z`M) else #Z`seq) eq dim;
+        R`ZBasis:=Z;
         if from_hnf then
             R`Hash:=hash_from_hnf(H,d);
         end if;
     end if;
     if GetAssertions() ge 2 then
-        // the lattice is closed under multiplication (it contains 1: see below), and zb is a
+        // the lattice is closed under multiplication (it contains 1: see below), and Z is a
         // Z-basis of it
-        if not IsEmpty(zb) then
-            Hzb,dzb:=lattice_hnf(zb);
+        if has_Z then
+            if assigned Z`M then
+                Hzb:=hnf(Z`M); dzb:=Z`d;
+            else
+                Hzb,dzb:=lattice_hnf(Z`seq);
+            end if;
+            assert Nrows(Hzb) eq dim; // Z is a Z-basis of a lattice of full rank
             if from_hnf then
                 assert hash_from_hnf(Hzb,dzb) eq R`Hash;
             else
@@ -153,15 +162,6 @@ create_order:=function(A : H:=false, d:=1, zb:=[], gens:=[], Reduce:=true, Check
     return R;
 end function;
 
-order_from_sum:=function(Xs)
-// The order spanned as a Z-module by the orders and fractional ideals in Xs, whose sum is assumed
-// to be closed under multiplication, as Order(&cat[ ZBasis(X) : X in Xs ] : Check:=0) (the same
-// order), but from the integer matrices of the Z-bases (see sum_of_lattices_hnf). Examples: S+T for
-// overorders S and T of R which differ from R at distinct primes, S+P^kO.
-    H,d:=sum_of_lattices_hnf(Xs);
-    return create_order(Algebra(Xs[1]) : H:=H, d:=d);
-end function;
-
 conjugate_order:=function(O)
 // The complex conjugate of the order O, in an étale algebra with complex conjugation (see
 // HasComplexConjugate): O itself if O is conjugate stable. See the intrinsics IsConjugateStable and
@@ -184,7 +184,49 @@ conjugate_order:=function(O)
         return O;
     end if;
     gens:=assigned O`Generators select conjugates(O`Generators) else [];
-    return create_order(Algebra(O) : H:=H, d:=d, zb:=zb, gens:=gens, Reduce:=false);
+    return create_order(Algebra(O) : H:=H, d:=d, Z:=zb_from_seq(Algebra(O),zb), gens:=gens,
+                        Reduce:=false);
+end function;
+
+closure_hnf:=function(A,H,d,Check,integral)
+// The closure loop of Order: the order generated by a lattice L in A which contains 1. Given H and
+// d as in lattice_hnf for L, the lattice is replaced by the lattice spanned by it and the products
+// of the elements of its Z-basis (see closure_step_hnf; the algebra is commutative: the products
+// b_i*b_j with i le j suffice), until it does not change, at most Check+1 times. The lattices are
+// kept as H and d (see lattice_hnf), which depend only on the lattice: so they do not change if and
+// only if the lattice does not change. The elements are not needed: the order is created from H and
+// d.
+// integral is a function without arguments which returns whether the generators of L are integral:
+// it is called only if the first step changes L (see below). Returns 0, H and d of the order, or a
+// reason why there is no order (and H and d of the last lattice): 1 if the generators are not
+// integral, 2 if the lattice is not of full rank, 3 if the lattice did not stop growing.
+    dim:=AbsoluteDimension(A);
+    fail:=0;
+    repeat
+        H_old:=H; d_old:=d;
+        H,d:=closure_step_hnf(A,H,d);
+        fail +:=1;
+        if d eq d_old and H cmpeq H_old then
+            // The rank of the lattice is Nrows(H), since H has no zero rows. We compute the Rank of
+            // the rational matrix of its Z-basis all the same, as the closure computed with the
+            // products of elements did.
+            return (Rank((1/d)*crZQ(H)) eq dim select 0 else 2),H,d;
+        elif fail eq 1 then
+            // The generators must be integral. A lattice which contains 1 and is closed under
+            // multiplication is a ring which is finitely generated as a Z-module: its elements are
+            // integral. So if the first step finds L again (e.g. when the generators are a Z-basis
+            // of an order), the generators are integral and the test is not needed: for Z-bases
+            // with denominators (IsIntegral then computes the characteristic polynomials of the
+            // components) it took 10% to 75% of the time of Order (2026-11-30). Otherwise we test
+            // them now, after the first step and not later: for generators which are not integral
+            // the lattices never stop growing (and their denominators grow at each step), so the
+            // loop would only stop after Check+1 steps, with another error.
+            if not integral() then
+                return 1,H,d;
+            end if;
+        end if;
+    until fail gt Check;
+    return 3,H,d;
 end function;
 
 /// Returns the order generated as an algebra over $\mathbb{Z}$ by a given sequence of elements. The parameter `Check` (default $100$) determines how many times the program tries to obtain a multiplicatively closed lattice by adding the product of the given generators. If `Check` is $0$ then this step is skipped: the $\mathbb{Z}$-span of the given elements is assumed to be closed under multiplication, which is not verified, and it is returned as an order. The parameter `CheckIsKnownOrder` determines whether the program checks if the order is already known, i.e. in the attribute `KnownOrders` of the algebra. The default value is true. The stored $\mathbb{Z}$-basis is LLL reduced.
@@ -209,43 +251,13 @@ intrinsic Order( gens::SeqEnum[AlgEtQElt] : Check:=100 , CheckIsKnownOrder:=true
         if not One(A) in gens then
             gens0:=[One(A)] cat gens0;
         end if;
-        // The lattice spanned by gens0 is replaced by the lattice spanned by it and the products of
-        // the elements of its Z-basis, until it does not change. The lattices are kept as H and d
-        // (see lattice_hnf), which depend only on the lattice: so they do not change if and only if
-        // the lattice does not change. The elements are not needed: the order is created from H
-        // and d.
+        // the order generated by the lattice spanned by gens0
         H,d:=lattice_hnf(gens0);
-        fail:=0;
-        go:=false;
-        repeat
-            H_old:=H; d_old:=d;
-            // the algebra is commutative: the products b_i*b_j with i le j suffice
-            H,d:=closure_step_hnf(A,H,d);
-            fail +:=1;
-            if d eq d_old and H cmpeq H_old then
-                // The rank of the lattice is Nrows(H), since H has no zero rows. We compute the
-                // Rank of the rational matrix of its Z-basis all the same, as the closure computed
-                // with the products of elements did.
-                if Rank((1/d)*crZQ(H)) eq dim then
-                    go:=true;
-                else
-                    error "The algebra over ZZ generated by the given set is not a full ZZ-lattice in the étale algebra.";
-                end if;
-            elif fail eq 1 then
-                // The generators must be integral. A lattice which contains 1 and is closed under
-                // multiplication is a ring which is finitely generated as a Z-module: its elements
-                // are integral. So if the first step finds the lattice spanned by gens0 again (e.g.
-                // when gens is a Z-basis of an order), the generators are integral and the test is
-                // not needed: for Z-bases with denominators (IsIntegral then computes the
-                // characteristic polynomials of the components) it took 10% to 75% of the time of
-                // Order (2026-11-30). Otherwise we test them now, after the first step and not
-                // later: for generators which are not integral the lattices never stop growing (and
-                // their denominators grow at each step), so the loop would only stop after Check
-                // steps, with another error.
-                require forall{g : g in gens | IsIntegral(g) } : "The elements are not all integral, hence do not generate an order.";
-            end if;
-        until go or fail gt Check;
-        if not go then
+        code,H,d:=closure_hnf(A,H,d,Check,func< | forall{g : g in gens | IsIntegral(g) } >);
+        require code ne 1 : "The elements are not all integral, hence do not generate an order.";
+        if code eq 2 then
+            error "The algebra over ZZ generated by the given set is not a full ZZ-lattice in the étale algebra.";
+        elif code eq 3 then
             error "The program failed to compute the Z-algebra generated by the given set. Try to increase the parameter Check.";
         end if;
         // the working Z-basis is the LLL reduction of the HNF, see create_order
@@ -263,8 +275,79 @@ intrinsic Order( gens::SeqEnum[AlgEtQElt] : Check:=100 , CheckIsKnownOrder:=true
     // We assume that gens is a Z-basis of a multiplicatively closed lattice: it is the working
     // Z-basis, which create_order LLL-reduces.
         require #gens eq dim : "with Check:=0 at least as many elements as the dimension are needed";
-        return create_order(A : zb:=gens, gens:=gens, CheckIsKnownOrder:=CheckIsKnownOrder);
+        return create_order(A : Z:=zb_from_seq(A,gens), gens:=gens, CheckIsKnownOrder:=CheckIsKnownOrder);
     end if;
+end intrinsic;
+
+/// Given an étale algebra $A$, an integer matrix $M$ with as many columns as the absolute dimension of $A$, and a positive integer $d$, returns the order whose underlying lattice is spanned over $\mathbb{Z}$ by the elements whose absolute coordinates are the rows of $\frac{1}{d}M$, which must span a lattice of full rank. The parameter `Check` (default $100$) is as for `Order` of a sequence of elements: if it is positive, the output is the order generated by the lattice as an algebra over $\mathbb{Z}$, computed with at most `Check` steps; if it is $0$, the lattice is assumed to be an order, which is not verified (except at assertion level 2). As for `Order` of a sequence of elements, the stored $\mathbb{Z}$-basis is LLL-reduced (see `ZBasisLLL`): it is the LLL reduction of the rows of $\frac{1}{d}M$, if $M$ is square and the lattice is an order, or of the Hermite normal form, whichever has the smaller entries. The parameters `HNF`, `LLL` and `Canonical` (default false) describe a square $M$, and are not verified: with `HNF:=true`, $M$ is in Hermite normal form (as returned by `HermiteForm`), and the hash of the order is read from it; with `LLL:=true`, its rows are LLL-reduced: they are kept as the stored $\mathbb{Z}$-basis, which `ZBasisLLL` does not reduce again (so `ZBasisMatrix` gives back $M$, divided by the greatest common divisor of $d$ and of the entries of $M$); with `Canonical:=true`, the rows of $\frac{1}{d}M$ are the $\mathbb{Z}$-basis returned by `ZBasisLLLFromHNF`, the LLL reduction of the Hermite normal form (this implies `LLL:=true`). A wrong claim gives wrong results later: for example, a matrix which is not in Hermite normal form gives a wrong hash, with which equality of orders is silently wrong. The parameter `CheckIsKnownOrder` is as for `Order` of a sequence of elements: an order which is already known is returned as it is, with its own stored $\mathbb{Z}$-basis. The generators of the order are its $\mathbb{Z}$-basis.
+intrinsic Order(A::AlgEtQ, M::Mtrx, d::RngIntElt : HNF:=false, LLL:=false, Canonical:=false, Check:=100, CheckIsKnownOrder:=true) -> AlgEtQOrd
+{Given an étale algebra A, an integer matrix M with as many columns as the absolute dimension of A, and a positive integer d, returns the order whose underlying lattice is spanned over ZZ by the elements whose absolute coordinates are the rows of (1/d)*M, which must span a lattice of full rank. The parameter Check (default 100) is as for Order of a sequence of elements: if it is positive, the output is the order generated by the lattice as an algebra over ZZ, computed with at most Check steps; if it is 0, the lattice is assumed to be an order, which is not verified (except at assertion level 2). As for Order of a sequence of elements, the stored ZBasis is LLL-reduced (see ZBasisLLL): it is the LLL reduction of the rows of (1/d)*M, if M is square and the lattice is an order, or of the Hermite normal form, whichever has the smaller entries. The parameters HNF, LLL and Canonical (default false) describe a square M, and are not verified: with HNF:=true, M is in Hermite normal form (as returned by HermiteForm, with integer entries), and the hash of the order is read from it; with LLL:=true, its rows are LLL-reduced: they are kept as the stored ZBasis, which ZBasisLLL does not reduce again (so ZBasisMatrix gives back M, divided by the greatest common divisor of d and of the entries of M); with Canonical:=true, the rows of (1/d)*M are the ZBasis returned by ZBasisLLLFromHNF, the LLL reduction of the Hermite normal form (this implies LLL:=true). A wrong claim gives wrong results later: for example, a matrix which is not in Hermite normal form gives a wrong hash, with which equality of orders is silently wrong. The parameter CheckIsKnownOrder is as for Order of a sequence of elements: an order which is already known is returned as it is, with its own stored ZBasis. The generators of the order are its ZBasis.}
+    dim:=assigned A`AbsoluteDimension select A`AbsoluteDimension else AbsoluteDimension(A);
+    if HNF and Check eq 0 and not (LLL or Canonical) then
+        // An order created from its HNF, which is assumed to be an order: what the package does
+        // most often, in the fewest steps (each step of an intrinsic costs about 0.1-0.4
+        // microseconds, against about 20 for the creation of an order in dimension 4). The entries
+        // of an HNF are integers: like the rest of the claim, this is verified only at assertion
+        // level 2 (BaseRing costs about 0.4 microseconds).
+        require Nrows(M) eq dim and Ncols(M) eq dim and d gt 0 : "the parameters HNF, LLL and Canonical describe a square matrix with as many columns as the absolute dimension of the algebra, and the denominator must be positive";
+        assert2 BaseRing(M) cmpeq Integers();
+        return create_order(A : H:=M, d:=d, CheckIsKnownOrder:=CheckIsKnownOrder);
+    end if;
+    require Ncols(M) eq dim and BaseRing(M) cmpeq Integers() and d gt 0 : "the matrix must have integer entries and as many columns as the absolute dimension of the algebra, and the denominator must be positive";
+    LLL:=LLL or Canonical;
+    square:=Nrows(M) eq dim;
+    require square or not (HNF or LLL) : "the parameters HNF, LLL and Canonical describe a square matrix";
+    // H, d as in lattice_hnf (d is not necessarily the denominator of the lattice): for the hash
+    if HNF then
+        // A square HNF without zero rows has full rank. That M is in HNF is not verified: a
+        // second HNF would cost as much as the creation of the order.
+        H:=M;
+    else
+        H:=hnf(M);
+        require Nrows(H) eq dim : "the rows of the matrix must span a lattice of full rank";
+    end if;
+    if Check gt 0 then
+        // the order generated by the lattice, which contains 1 (see closure_hnf): the row of the
+        // coordinates of 1 is added
+        one:=Matrix(Integers(),1,dim,[ d*c : c in AbsoluteCoordinates(One(A)) ]);
+        // the generators are integral if and only if the elements of a Z-basis of their lattice
+        // are: the integral elements of A form a ring
+        integral:=func< | forall{ g : g in MatrixQtoA(A,(1/d)*crZQ(H)) | IsIntegral(g) } >;
+        // H1 and d1 as in lattice_hnf, with d1 the denominator: otherwise the first step of the
+        // closure would find another d1 for the same lattice, and take one more step
+        H1:=hnf(VerticalJoin(H,one));
+        g:=gcd_with_entries(d,H1);
+        d1:=d div g;
+        if g ne 1 then
+            H1:=H1 div g;
+        end if;
+        code,H1,d1:=closure_hnf(A,H1,d1,Check,integral);
+        require code ne 1 : "The rows are not all integral, hence do not generate an order.";
+        if code eq 3 then
+            error "The program failed to compute the Z-algebra generated by the rows. Try to increase the parameter Check.";
+        end if;
+        assert code eq 0; // the lattice of H has full rank
+        if hash_from_hnf(H1,d1) ne hash_from_hnf(H,d) then
+            // the lattice is not an order: the order it generates, with the LLL reduction of the
+            // HNF as working Z-basis (see create_order)
+            return create_order(A : H:=H1, d:=d1, CheckIsKnownOrder:=CheckIsKnownOrder);
+        end if;
+    end if;
+    // The working Z-basis is LLL-reduced by create_order, as for Order(gens), unless M is declared
+    // LLL-reduced: then it is kept, marked as reduced.
+    if not square or (HNF and not LLL) then
+        // the LLL reduction of the HNF (the record of the HNF basis comes with the hash, see
+        // zb_from_hnf)
+        return create_order(A : H:=H, d:=d, CheckIsKnownOrder:=CheckIsKnownOrder);
+    end if;
+    // the LLL reduction of M or of the HNF (see lll_zbasis), or M itself
+    Z:=zb_from_dM(A,d,M : lll:=LLL, hnf:=HNF);
+    S:=create_order(A : H:=H, d:=d, Z:=Z, CheckIsKnownOrder:=CheckIsKnownOrder);
+    if Canonical and not assigned S`CanonicalZBasis then
+        // the canonical Z-basis depends only on the lattice: it is also the one of a known order
+        S`CanonicalZBasis:=Z;
+    end if;
+    return S;
 end intrinsic;
 
 intrinsic Order(A::AlgEtQ , orders::Tup) -> AlgEtQOrd
@@ -436,8 +519,21 @@ intrinsic 'eq'(O1::AlgEtQOrd,O2::AlgEtQOrd)->BoolElt
 end intrinsic;
 
 ///## Inclusion and coordinates
-/// Inclusion testing of elements, orders and ideals in a fixed order is performed by multiplying by the `inclusion matrix`. This matrix, which is stored in an attribute, is the inverse of the matrix with coefficients the $\mathbb{Z}$-basis of the order. If the output of the multiplication has integer coefficients then we have an inclusion.
+/// Inclusion testing of elements, orders and ideals in a fixed order is performed by multiplying by the `inclusion matrix`, returned by `InclusionMatrix`. This matrix, which is stored in an attribute, is the inverse of the matrix with coefficients the $\mathbb{Z}$-basis of the order. If the output of the multiplication has integer coefficients then we have an inclusion.
 /// The same matrix can be used to obtain the coordinates of a sequence of elements with respect to the $\mathbb{Z}$-basis.
+
+/// Returns an integer matrix $M$ and a positive integer $d$ such that the rows of $\frac{1}{d}M$ are the absolute coordinates of the elements of the stored $\mathbb{Z}$-basis of the order $S$ (see `ZBasis`), where $d$ is the smallest such integer. So `Order(Algebra(S),M,d)` returns $S$ (see `Order`), and if the stored $\mathbb{Z}$-basis of $S$ is LLL-reduced (see `ZBasisLLL`), `Order(Algebra(S),M,d : LLL, CheckIsKnownOrder:=false)` returns a new order equal to $S$, with the same stored $\mathbb{Z}$-basis.
+intrinsic ZBasisMatrix(S::AlgEtQOrd) -> Mtrx, RngIntElt
+{Returns an integer matrix M and a positive integer d such that the rows of (1/d)*M are the absolute coordinates of the elements of the stored ZBasis of the order S, where d is the smallest such integer. So Order(Algebra(S),M,d) returns S (see Order), and if the stored ZBasis of S is LLL-reduced (see ZBasisLLL), Order(Algebra(S),M,d : LLL, CheckIsKnownOrder:=false) returns a new order equal to S, with the same stored ZBasis.}
+    d,M:=zb_dM(S);
+    return M,d;
+end intrinsic;
+
+/// Returns the inclusion matrix of the order $S$: the inverse of the matrix whose rows are the absolute coordinates of the elements of the stored $\mathbb{Z}$-basis of $S$ (see `ZBasis`). The absolute coordinates of an element, a row vector, times this matrix are its coordinates with respect to the stored $\mathbb{Z}$-basis (see `AbsoluteCoordinates`): they are integers if and only if the element is in $S$. The matrix is stored, and it refers to the stored $\mathbb{Z}$-basis at the time of the call (see `ReplaceZBasis`).
+intrinsic InclusionMatrix(S::AlgEtQOrd) -> Mtrx
+{Returns the inclusion matrix of the order S: the inverse of the matrix whose rows are the absolute coordinates of the elements of the stored ZBasis of S. The absolute coordinates of an element, a row vector, times this matrix are its coordinates with respect to the stored ZBasis (see AbsoluteCoordinates): they are integers if and only if the element is in S. The matrix is stored, and it refers to the stored ZBasis at the time of the call (see ReplaceZBasis).}
+    return inclusion_matrix(S);
+end intrinsic;
 
 intrinsic 'in'(x::AlgEtQElt,O::AlgEtQOrd) -> BoolElt
 {Inclusion of an element in the order.}
@@ -1105,6 +1201,111 @@ end intrinsic;
         // same lattice: the same error with Check 1, and with integral generators besides a/2
         failed:=false; try _:=Order([a/2] : Check:=1); catch e failed:="not all integral" in words(e); end try; assert failed;
         failed:=false; try _:=Order(zb cat [a/2]); catch e failed:="not all integral" in words(e); end try; assert failed;
+    end for;
+    printf ".";
+
+    // Order(A,M,d) from an integer matrix, and the accessors ZBasisMatrix and InclusionMatrix
+    // the integer matrix d*(coordinates of zb), for a d which makes it integral
+    int_mat:=func< zb, d | Matrix(Integers(),[ [ Integers()!(d*c) : c in AbsoluteCoordinates(z) ] : z in zb ]) >;
+    // whether f() fails with an error whose message contains msg
+    fails:=function(f,msg)
+        try
+            _:=f();
+        catch e
+            return msg in words(e);
+        end try;
+        return false;
+    end function;
+    for f in [ x^4+6*x^2+25, (x^2+5)*(x^3-2), x^6+3*x^5+99*x^2+2997 ] do
+        A:=EtaleAlgebra(f);
+        dim:=AbsoluteDimension(A);
+        E:=EquationOrder(A);
+        O:=MaximalOrder(A);
+        a:=PrimitiveElement(A);
+        T:=Order([ One(A), 2*a ]); // a non-maximal overorder of E, often
+        for S in [ E, O, T ] do
+            M,d:=ZBasisMatrix(S);
+            assert d eq Denominator(Matrix([ AbsoluteCoordinates(z) : z in ZBasis(S) ]));
+            assert M eq int_mat(ZBasis(S),d);
+            // the coordinates: the matrix of the Z-basis times the inclusion matrix is the
+            // identity, and the coordinates of elements are read with it
+            Minv:=InclusionMatrix(S);
+            assert (1/d)*ChangeRing(M,Rationals())*Minv eq IdentityMatrix(Rationals(),dim);
+            for x in [ Random(S,3), Random(O,3)/2 ] do
+                c:=Eltseq(Vector(AbsoluteCoordinates(x))*Minv);
+                assert c eq AbsoluteCoordinates(x,S) and (x in S) eq forall{ t : t in c | IsIntegral(t) };
+            end for;
+            // the round trip: the known order itself, or a new one with the LLL-reduced Z-basis
+            assert IsIdentical(Order(A,M,d),S) and IsIdentical(Order(A,M,d : Check:=0),S);
+            for k in [ 0, 100 ] do
+                S1:=Order(A,M,d : Check:=k, CheckIsKnownOrder:=false);
+                assert not IsIdentical(S1,S) and S1 eq S and S1`ZBasis`lll and S1`Hash eq myHash(S);
+            end for;
+            // the same Z-basis, when it is LLL-reduced, also with another denominator
+            ZBasisLLL(S);
+            M,d:=ZBasisMatrix(S);
+            for k in [ 1, 3 ] do
+                S1:=Order(A,k*M,k*d : LLL, Check:=0, CheckIsKnownOrder:=false);
+                assert ZBasis(S1) eq ZBasis(S) and ZBasisMatrix(S1) eq M and S1`ZBasis`lll;
+            end for;
+            // HNF: the hash is read from it, and the working Z-basis is LLL-reduced
+            H:=HermiteForm(M);
+            S1:=Order(A,H,d : HNF, Check:=0, CheckIsKnownOrder:=false);
+            assert S1`ZBasis`lll and S1 eq S and S1`Hash eq myHash(S);
+            // a square matrix which is not LLL-reduced: reduced
+            U:=Matrix(Integers(),dim,dim,[ i eq j select 1 else (j eq i+1 select 5 else 0) : i,j in [1..dim] ]);
+            S1:=Order(A,U*M,d : Check:=0, CheckIsKnownOrder:=false); // the same lattice
+            assert ZBasisMatrix(S1) ne U*M;
+            assert S1`ZBasis`lll and S1 eq S;
+            // LLL: kept, and not reduced again
+            L:=LLL(M);
+            S1:=Order(A,L,d : LLL, Check:=0, CheckIsKnownOrder:=false);
+            assert S1`ZBasis`lll and not S1`ZBasis`hnf and ZBasisMatrix(S1) eq L;
+            ZBasisLLL(S1);
+            assert ZBasisMatrix(S1) eq L and S1 eq S;
+            // HNF and LLL together
+            S1:=Order(A,H,d : HNF, LLL, Check:=0, CheckIsKnownOrder:=false);
+            assert S1`ZBasis`lll and S1`ZBasis`hnf and ZBasisMatrix(S1) eq H;
+            // Canonical: also the canonical Z-basis
+            zbc:=ZBasisLLLFromHNF(S);
+            C:=int_mat(zbc,d);
+            S1:=Order(A,C,d : Canonical, Check:=0, CheckIsKnownOrder:=false);
+            assert assigned S1`CanonicalZBasis and S1`ZBasis`lll and ZBasisMatrix(S1) eq C;
+            assert ZBasisLLLFromHNF(S1) eq zbc and ZBasis(S1) eq zbc and S1 eq S;
+            // a longer matrix: the HNF is computed, and the working Z-basis is LLL-reduced
+            S1:=Order(A,VerticalJoin(M,2*M),d : Check:=0, CheckIsKnownOrder:=false);
+            assert S1 eq S and S1`ZBasis`lll;
+            assert IsIdentical(Order(A,VerticalJoin(M,2*M),d),S);
+        end for;
+        // a lattice which is not an order: with Check > 0 the order it generates (with at most
+        // Check+1 steps), with Check:=0 it is assumed to be an order, which fails at assertion
+        // level 2. The lattice spanned by 1, a, 4a^2, 4a^3, ... needs 3 steps: the products with
+        // a give 4a^3, 4a^4, ..., then a^2, and then a^3, ...
+        gens:=[ One(A), a ] cat [ 4*a^i : i in [2..dim-1] ];
+        M:=int_mat(gens,1);
+        assert Order(A,M,1) eq E and Order(A,3*M,3) eq E;
+        assert fails(func< | Order(A,M,1 : Check:=1) >,"increase the parameter Check");
+        // the same number of steps as Order(gens)
+        for k in [1..4] do
+            assert fails(func< | Order(gens : Check:=k) >,"increase the parameter Check") eq
+                   fails(func< | Order(A,M,1 : Check:=k) >,"increase the parameter Check");
+            assert fails(func< | Order(gens : Check:=k) >,"increase the parameter Check") eq
+                   fails(func< | Order(A,3*M,3 : Check:=k) >,"increase the parameter Check");
+        end for;
+        assert fails(func< | Order(A,M,1 : Check:=0) >,"Assertion failed");
+        // the lattice of (1/2)E is not in an order
+        M,d:=ZBasisMatrix(E);
+        assert fails(func< | Order(A,M,2*d) >,"not all integral");
+        // the requires
+        assert fails(func< | Order(A,ZeroMatrix(Integers(),dim,dim+1),1) >,"as many columns");
+        assert fails(func< | Order(A,ChangeRing(M,Rationals()),d) >,"integer entries");
+        assert fails(func< | Order(A,M,-d) >,"integer entries");
+        assert fails(func< | Order(A,RowSubmatrix(M,dim-1),d) >,"full rank");
+        M0:=M; M0[dim]:=M0[1];
+        assert fails(func< | Order(A,M0,d) >,"full rank");
+        assert fails(func< | Order(A,VerticalJoin(M0,M0),d) >,"full rank");
+        assert fails(func< | Order(A,VerticalJoin(M,M),d : HNF) >,"square matrix");
+        assert fails(func< | Order(A,VerticalJoin(M,M),d : Canonical) >,"square matrix");
     end for;
     printf ".";
     SetAssertions(1);

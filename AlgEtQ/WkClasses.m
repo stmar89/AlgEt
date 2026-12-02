@@ -19,10 +19,9 @@ declare attributes AlgEtQOrd:   WKICM,
                                 WKICM_bar;
 import "LowCohenMacaulayType.m" : wkicm_bar_CM_type2;
 import "OverOrders.m" : store_overorders;
-import "Lattices.m" : representation_matrix, crQZ, sum_of_lattices_hnf;
-import "Ord.m" : order_from_sum;
+import "Lattices.m" : representation_matrix, crQZ, sum_of_lattices_hnf, lattice_hnf;
 import "Quotients.m" : quotient_vs_data;
-import "Idl.m" : CreateAlgEtQIdl, ideal_from_hnf, all_but_one;
+import "Idl.m" : all_but_one;
 
 
 ///# Weak equivalence class monoid
@@ -241,8 +240,9 @@ wkicm_bar_with_P_P:=function(I,P,gensU)
                 if is_mult_ring_S(Q,k,A_basis,M) then
                     // J = PI + the lifts of W: a Z-basis of PI and the lifts of an F_p-basis of
                     // W span J over Z (p*I c PI)
-                    J:=CreateAlgEtQIdl(S,[ ((k.1^e)*(Q!b))@@q : e in [0..Degree(k)-1],
-                                                    b in Basis(M) ] cat zbPI : ZSpan:=true);
+                    H,d:=lattice_hnf([ ((k.1^e)*(Q!b))@@q : e in [0..Degree(k)-1],
+                                                    b in Basis(M) ] cat zbPI);
+                    J:=Ideal(S,H,d : ZSpan, HNF);
                     // J is not invertible (IsInvertible would cost two HNFs, and J is often
                     // tested later, e.g. as an ideal of the order T of a smaller order). The
                     // invertible ideals with multiplicator ring S form the weak class of S. If I is
@@ -332,7 +332,8 @@ local_orders:=function(S, pp)
         // O!!P (TwoGeneratingSet) and was 2-4 times slower on the singular primes of the orders of
         // WKICM_4.16 (2026-11-30). The powers of P are also stored in P, and patch_local_parts
         // computes P^k' again, for another k'.
-        Append(~SPs,order_from_sum([* S,O!!(P^k) *]));
+        H,d:=sum_of_lattices_hnf([* S,O!!(P^k) *]);
+        Append(~SPs,Order(Algebra(S),H,d : HNF, Check:=0));
     end for;
     return SPs,ps;
 end function;
@@ -429,7 +430,7 @@ patch_local_parts:=function(S, pp, ps, wk_pp, flag)
         // &+ would keep the generators of the summand, and the LLL reduction below would then start
         // from them, and not from the HNF
         H,d:=sum_of_lattices_hnf(I_Ps);
-        J:=ideal_from_hnf(S,H,d);
+        J:=Ideal(S,H,d : ZSpan, HNF);
         // J satisfies: J = I_Ps[ip] locally at pp[ip] for every ip.
         assert2 forall{ ip : ip in [1..n] |
                                         (J+I_Ps[ip]) eq I_Ps[ip]+pp[ip]*(J+I_Ps[ip]) and

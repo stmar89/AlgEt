@@ -14,7 +14,6 @@ freeze;
 declare verbose FactPrimes, 3;
 
 import "Lattices.m" : all_in, zb_dM, inclusion_matrix, hnf, MatrixAtoQ;
-import "Idl.m" : ideal_from_hnf;
 
 declare attributes AlgEtQOrd :
             SingularPrimes,
@@ -242,7 +241,7 @@ primes_above_p_fp:=function(S,p)
     //    the lattice spanned by p*zb and the lifts of U, i.e. the rows of p*Id and of U in the
     //    coordinates of zb. Its HNF Hc, times MS (= dS times the absolute coordinates of zb), gives
     //    dS times the absolute coordinates of a Z-basis of the prime: one more HNF, and the ideal
-    //    is created from it with its hash (ideal_from_hnf in Idl.m), without any product of
+    //    is created from it with its hash (Ideal(S,H,d : ZSpan, HNF)), without any product of
     //    elements.
     // 7. Few generators for each prime, instead of the n elements of its Z-basis: the operations
     //    on an ideal, e.g. the colon (P:P) (one multiplication matrix per generator) or P*P, cost
@@ -269,7 +268,7 @@ primes_above_p_fp:=function(S,p)
         L:=VerticalJoin(p*IdentityMatrix(Integers(),n),
                         Matrix(Integers(),#U,n,&cat[ [ Integers()!c : c in Eltseq(u) ] : u in U ]));
         Hc:=hnf(L); // the prime in the coordinates of zb
-        P:=ideal_from_hnf(S,hnf(Hc*MS),dS);
+        P:=Ideal(S,hnf(Hc*MS),dS : ZSpan, HNF);
         P`IsPrime:=true;
         P`MinimalInteger:=p; // P meet Z = pZ
         // the generators, see 7.

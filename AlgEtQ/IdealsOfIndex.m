@@ -14,7 +14,6 @@ freeze;
 declare verbose IdealsOfIndex, 2;
 
 import "Lattices.m" : hnf, zb_dM;
-import "Idl.m" : ideal_from_hnf;
 
 ///# Ideals with prescribed index
 /// Let $I$ be a fractional ideal or an order in an étale algebra over $\mathbb{Q}$.
@@ -186,7 +185,7 @@ meets_coprime_indices:=function(S,Jss,Ns)
         Ls:=new;
         m*:=n;
     end for;
-    return [ Universe(Jss[1]) | ideal_from_hnf(S,t[2],t[1]) : t in Ls ];
+    return [ Universe(Jss[1]) | Ideal(S,t[2],t[1] : ZSpan, HNF) : t in Ls ];
 end function;
 
 /// Given a fractional $O$-ideal $I$ and a positive integer $N$, returns all the fractional $O$-ideals $J$ satisfying $J \subseteq I$ and $[I:J]=N$. Write $N=N_1N_2$, where $N_2$ is the product of the prime powers $p^e$ exactly dividing $N$ such that the primes of $O$ above $p$ are invertible, that is, the largest divisor of $N$ coprime to the conductor of $O$. The ideals of index $N_2$ in $I$ are the products of $I$ and of the powers of these primes, which is very fast. For each prime power $p^e$ exactly dividing $N_1$, the ideals of index $p^e$ in $I$ are computed with a slower algorithm, which enumerates the intermediate ideals between $p^eI$ and $I$. The ideals $J$ are the intersections of one ideal of index $N_2$ and one ideal of index $p^e$ for each $p^e$ exactly dividing $N_1$. So the intrinsic is very fast if $N$ is coprime to the conductor of $O$, and otherwise the slower algorithm is used only for the prime powers exactly dividing $N_1$, one at a time. The maximal order is not computed. One can force the slower algorithm for the whole $N$, on the intermediate ideals between $NI$ and $I$, by setting the parameter `Method:="Slow"`.

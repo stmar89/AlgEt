@@ -15,14 +15,16 @@ import "Lattices.m" : MatrixAtoQ, hash_from_hnf, lattice_hnf, zb_from_seq, zb_se
                       replace_zbasis_if_smaller, lll_zbasis, canonical_zbasis;
 
 ///# LLL-reduction of $\mathbb{Z}$-bases
-/// Whenever we call the intrinsic `ZBasis` for an order or a fractional ideal, we are computing a $\mathbb{Z}$-basis. This is produced directly from the known generators. This elements might have large coefficients making certain operation considerable slower. One can then reduce the given basis using the LLL algorithm to get better coefficients. While this procedure might cost some time, it is often convenient to perform this reduction if the ideal or the order are supposed to be used further.
+/// The intrinsic `ZBasis` returns the stored $\mathbb{Z}$-basis of an order or of a fractional ideal. The stored $\mathbb{Z}$-basis of a new order is LLL-reduced at its creation (see the creation of orders). The one of a new fractional ideal is not: it is the given one, or the Hermite normal form, or it is computed from the generators when it is first needed (see the creation of ideals). Its elements might have large coefficients, making certain operations considerably slower. One can then reduce it with the LLL algorithm to get better coefficients. While this procedure might cost some time, it is often convenient to perform this reduction if the ideal is supposed to be used further: the package does it, for example, for the prime ideals returned by `PrimesAbove` and for the representatives of the weak equivalence classes and of the ideal classes.
 /// We provide the intrinsic `ZBasisLLL` which is a procedure changing the stored $\mathbb{Z}$-basis to an LLL-reduced one, if this has not been done before.
 /// The running time of the LLL algorithm grows with the size of the coefficients of the input basis. If the Hermite normal form of the basis has smaller coefficients, which happens for example when the stored basis has very large coefficients but the lattice has small index, then the LLL algorithm is applied to the Hermite normal form instead.
 /// The output of `ZBasisLLL` depends on the stored $\mathbb{Z}$-basis. The intrinsic `ZBasisLLLFromHNF` returns instead the LLL reduction of the Hermite normal form, which depends only on the lattice.
 /// The stored $\mathbb{Z}$-basis is also replaced when a smaller $\mathbb{Z}$-basis of the same lattice becomes known, for example the Hermite normal form computed for the hash: see `ReplaceZBasis`.
 
 //------------
-// LLL - Reduce ZBasis. This should be called whenever we are storing some orders or ideals.
+// LLL - Reduce ZBasis. Called by create_order (Ord.m) for every new order whose Z-basis is not
+// kept as it is, and by the package for the ideals which it stores or returns (e.g. the primes of
+// PrimesAbove, the representatives of WKICM and ICM, TraceDualIdeal).
 //------------
 
 /// A procedure that replaces the stored $\mathbb{Z}$-basis with an LLL-reduced one, if this has not been done before.

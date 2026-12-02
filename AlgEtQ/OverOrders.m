@@ -12,8 +12,8 @@ freeze;
 
 declare verbose OverOrders, 1;
 
-import "Lattices.m" : all_in, hnf, crQZ, MatrixAtoQ, representation_matrix, int_matrix;
-import "Ord.m" : order_from_sum, create_order;
+import "Lattices.m" : all_in, crQZ, MatrixAtoQ, representation_matrix, int_matrix,
+                      sum_of_lattices_hnf, hnf;
 import "Quotients.m" : quotient_vs_data;
 import "FactPrimes.m" : store_as_maximal;
 
@@ -189,7 +189,9 @@ sum_of_two_overorders:=function(R,S,T)
     elif S eq R then
         return T;
     end if;
-    return order_from_sum([S,T]); // as Order(ZBasis(S) cat ZBasis(T) : Check:=0)
+    // as Order(ZBasis(S) cat ZBasis(T) : Check:=0), from the integer matrices of the Z-bases
+    H,d:=sum_of_lattices_hnf([S,T]);
+    return Order(Algebra(R),H,d : HNF, Check:=0);
 end function;
 
 op_over_product:=function(lists, op)
@@ -399,7 +401,7 @@ intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrde
             // matrix of ZBasis(R) times the representation matrix of l_im, and S is created from
             // the HNF of these rows and of ZBasis(R), as Order(gens : Check:=0) does for more than
             // dim elements (the same HNF, hash and order, without the elements; the closure is
-            // verified at assertion level 2 by create_order, and the rows below).
+            // verified at assertion level 2 by Order(A,M,d : Check:=0), and the rows below).
             pows,Rinv:=Explode(P`ResidueField[3]); // set by ResidueField (called by QuotientVS)
             Fp:=BaseRing(Rinv);
             f:=Nrows(Rinv); // [F:F_p]
@@ -417,7 +419,10 @@ intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrde
             order_from_rows:=function(blocks)
                 // the order spanned over Z by ZBasis(R) and the rows of the matrices in blocks
                 d,M:=int_matrix(VerticalJoin([ mRB ] cat blocks));
-                return create_order(Algebra(R) : H:=hnf(M), d:=d, CheckIsKnownOrder:=CheckIsKnownOrder);
+                // M has more rows than the dimension: its HNF is computed here, so that Order
+                // takes its short path for an HNF; the working Z-basis is the LLL reduction of the
+                // HNF
+                return Order(Algebra(R),hnf(M),d : HNF, Check:=0, CheckIsKnownOrder:=CheckIsKnownOrder);
             end function;
             // Type 1: the minimal overorders S with dim_F(S/R)=1, i.e. the invariant lines Fw (the
             // eigenvectors of qpow) such that F+Fw is closed under multiplication.

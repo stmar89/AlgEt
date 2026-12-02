@@ -10,9 +10,8 @@ freeze;
 declare verbose IntermediateIdeals, 2;
 
 import "Lattices.m" : MatrixAtoQ, MatrixQtoA, representation_matrix, crQZ, crZQ, zb_dM,
-                      inclusion_matrix, hnf, sum_of_lattices_hnf;
+                      inclusion_matrix, hnf, sum_of_lattices_hnf, lattice_hnf;
 import "Quotients.m" : fp_quotient_data;
-import "Idl.m" : CreateAlgEtQIdl, ideal_from_hnf;
 
 minimal_intermediate_hnfs:=function(I,J,Rs : primes:=[])
 // Given fractional S-ideals J c I and the matrices Rs (in the basis of the algebra, see
@@ -90,7 +89,7 @@ p_part:=function(I,J,n,p)
     dI,MI:=zb_dM(I);
     dJ,MJ:=zb_dM(J);
     d:=LCM(dI,dJ);
-    return ideal_from_hnf(Order(I),hnf(VerticalJoin((d div dJ)*MJ,(m*(d div dI))*MI)),d);
+    return Ideal(Order(I),hnf(VerticalJoin((d div dJ)*MJ,(m*(d div dI))*MI)),d : ZSpan, HNF);
 end function;
 
 intermediate_ideals_at_p:=function(Ip,J,p,Rs)
@@ -119,7 +118,7 @@ intermediate_ideals_at_p:=function(Ip,J,p,Rs)
                 h:=Eltseq(ds[i] eq D select Hs[i] else (D div ds[i])*Hs[i]);
                 if not IsDefined(seen,h) then
                     seen[h]:=true;
-                    Append(~next,ideal_from_hnf(S,Hs[i],ds[i]));
+                    Append(~next,Ideal(S,Hs[i],ds[i] : ZSpan, HNF));
                 end if;
             end for;
         end for;
@@ -143,7 +142,7 @@ combine_p_parts:=function(J,parts)
             return K1;
         end if;
         H,d:=sum_of_lattices_hnf([K1,K2]);
-        return ideal_from_hnf(Order(J),H,d);
+        return Ideal(Order(J),H,d : ZSpan, HNF);
     end function;
     out:=[ J ];
     for part in parts do
@@ -208,7 +207,8 @@ maximal_intermediate_ideals:=function(I,J,n)
         for max in max_Rmod do
             f:=rk-Dimension(max);
             if f le e then
-                K:=CreateAlgEtQIdl(S, mp_in_I cat lift([ Qp_Rmod!b : b in Basis(max) ]) : ZSpan:=true);
+                H,d:=lattice_hnf(mp_in_I cat lift([ Qp_Rmod!b : b in Basis(max) ]));
+                K:=Ideal(S,H,d : ZSpan, HNF);
                 if assigned I`Index then
                     assert2 Index(K) eq I`Index*p^f; // computed from the Z-basis of K
                     K`Index:=I`Index*p^f;
@@ -342,7 +342,7 @@ intrinsic _MinimalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQI
         // the sub-S-modules of an S-module over F_p are those over F_p[ai], for ring generators ai
         // of S (see minimal_intermediate_hnfs)
         Hs,ds:=minimal_intermediate_hnfs(I,J,[ RepresentationMatrix(a) : a in Generators(S) ]);
-        min_ideals:={@ ideal_from_hnf(S,Hs[i],ds[i]) : i in [1..#ds] @};
+        min_ideals:={@ Ideal(S,Hs[i],ds[i] : ZSpan, HNF) : i in [1..#ds] @};
         // each K is an S-ideal: the ring generators of S have integral matrices on its Z-basis
         assert2 forall{ K : K in min_ideals | J subset K and K subset I and
                         forall{ a : a in Generators(S) | CanChangeRing(representation_matrix(a,K),Integers()) } };

@@ -589,12 +589,15 @@ meet_hnf:=function(X1,X2)
     return Matrix(N,N,[M[i,j] : i,j in [N+1..2*N]]),d;
 end function;
 
-products_hnf:=function(gens,X : Exact:=false)
+products_hnf:=function(gens,X : Exact:=false, A:=0, dg:=1)
 // Given elements gens of an étale algebra A and a lattice X in A, returns H and d as in lattice_hnf
 // for the lattice spanned by the products g*z, for g in gens and z in ZBasis(X). They are computed
 // from the integer matrix of ZBasis(X) (see zb_dM) and the representation matrices of the elements
 // of gens, without products of elements and their coordinates. Here d is a common denominator of
 // the products, not necessarily the smallest one: H is then the HNF of d times their matrix.
+// The elements can also be given by their coordinates, as in int_rep_matrices: when the algebra A
+// is given, gens is an integer matrix, and the elements are those whose absolute coordinates are
+// the rows of (1/dg)*gens (Exact is then not used).
 // With Exact:=true, the HNF is computed from the matrix that lattice_hnf builds from the products
 // [ g*z : g in gens, z in ZBasis(X) ]: the same rows, in the same order (g changes fastest), and d
 // is their denominator (the matrix and d are divided by their gcd). So H and d are the ones of
@@ -602,9 +605,9 @@ products_hnf:=function(gens,X : Exact:=false)
 // input; this was also measured a little faster (2026-11-30, dimension 4: about 5%) than the HNF of
 // the matrix with the common denominator.
     dX,MX:=zb_dM(X);
-    l,Zs:=int_rep_matrices(gens); // Zs[k] = l*RepresentationMatrix(gens[k])
+    l,Zs:=int_rep_matrices(gens : A:=A, d:=dg); // Zs[k] = l*RepresentationMatrix(gens[k])
     d:=dX*l;
-    if not Exact then
+    if not Exact or A cmpne 0 then
         M:=VerticalJoin([ MX*Z : Z in Zs ]);
     else
         // the j-th row of MX*HorizontalJoin(Zs) is d times the coordinates of z_j*g_1, ...,

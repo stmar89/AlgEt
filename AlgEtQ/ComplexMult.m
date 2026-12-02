@@ -17,8 +17,7 @@ declare verbose ComplexMult, 1;
 // CMType for AlgEtQ
 /////////////////////////////////////////////////////
 
-declare attributes AlgEtQ : AllCMTypes,
-                            IsCMEtaleAlgebra;
+declare attributes AlgEtQ : AllCMTypes;
 declare type AlgEtQCMType;
 declare attributes AlgEtQCMType : Homs, // homs from Q(Frob) of the isogeny class to CC
                                  CMPositiveElement; // a totally imaginary element b in Q(Frob),
@@ -38,17 +37,6 @@ _Precision := Precision; // so we can use it when there is a optional parameter 
 /////////////////////////////////////////////////////
 // Creation, print, access and equality testing for AlgEtQCMType
 /////////////////////////////////////////////////////
-
-/// Returns whether $A$ is a CM-étale algebra, that is, whether every component is a CM-field.
-intrinsic IsCMEtaleAlgebra(A::AlgEtQ) -> BoolElt
-{Returns whether A is a CM-étale algebra, that is, whether every component is a CM-field.}
-    if not assigned A`IsCMEtaleAlgebra then
-        // Magma's HasComplexConjugate holds for the CM-fields and for the totally real fields: a
-        // CM-field is a field with complex conjugation and without real embeddings
-        A`IsCMEtaleAlgebra:=HasComplexConjugate(A) and forall{ L : L in Components(A) | Signature(L) eq 0 };
-    end if;
-    return A`IsCMEtaleAlgebra;
-end intrinsic;
 
 /// Given a sequence of homomorphisms from a CM-algebra to CC, one per conjugate pair, it returns the corresponding CMType.
 intrinsic CMType(seq::SeqEnum[Map]) -> AlgEtQCMType
@@ -335,14 +323,6 @@ end intrinsic;
     assert Precision(Codomain(Homs(PHI)[1])) eq 80; // the default keeps the stored precision
     printf ".";
     SetAssertions(1);
-    // A36: HasComplexConjugate holds for CM-fields and for totally real fields; IsCMEtaleAlgebra
-    // only when every component is a CM-field
-    for t in [ <x^2+1,true,true>, <x^2-2,true,false>, <(x^2+1)*(x^2-2),true,false>, <x^3-2,false,false>, <x^4+2,false,false>,
-               <(x^4+6*x^2+1)*(x^2+3),true,true> ] do
-        A:=EtaleAlgebra(t[1]);
-        assert HasComplexConjugate(A) eq t[2] and IsCMEtaleAlgebra(A) eq t[3];
-    end for;
-    printf ".";
     // A36: no CM types for algebras with real embeddings (totally real or mixed components)
     for f in [ x^2-2, (x^2+1)*(x^2-2), x^3-2 ] do
         A:=EtaleAlgebra(f);

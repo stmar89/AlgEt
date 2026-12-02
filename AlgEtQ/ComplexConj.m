@@ -13,14 +13,42 @@ freeze;
 
 declare verbose ComplexConj, 1;
 
-declare attributes AlgEtQ : HasComplexConjugate,
-                           ComplexConjugationMatrix; // see conjugates
+declare attributes AlgEtQ : ComplexConjugationMatrix, // see conjugates
+                           ComponentsRealOrCM; // for each component: "real" if it is a totally
+                                               // real field, "CM" if it is a CM-field, "neither"
+                                               // otherwise. Written only by component_types
 declare attributes AlgEtQOrd : IsConjugateStable;
 declare attributes AlgEtQIdl : IsConjugateStable;
 
 import "Lattices.m" : MatrixAtoQ, MatrixQtoA;
 import "Ord.m" : conjugate_order;
 import "Idl.m" : conjugate_ideal;
+
+component_types:=function(A)
+// Returns, for each component L of the étale algebra A, "real" if L is totally real, "CM" if L is
+// a CM-field and "neither" otherwise, computed once per algebra. In a totally real field every
+// element is totally real; in a CM-field the totally real elements are the ones fixed by complex
+// conjugation; in the other fields they are recognized by their minimal polynomials. Magma's
+// HasComplexConjugate(L) is asked only for the fields without real embeddings; it is slow when
+// the answer is no, and Magma does not remember it (x^24+2: 0.12 s the first time, 2.5 ms at
+// every later call): this is why the types are stored. They answer HasComplexConjugate(A) and
+// IsCMEtaleAlgebra(A), and the tests on elements in TotRealTotPos.m.
+    if not assigned A`ComponentsRealOrCM then
+        types:=[];
+        for L in Components(A) do
+            r1,r2:=Signature(L);
+            if r2 eq 0 then
+                Append(~types,"real");
+            elif r1 eq 0 and HasComplexConjugate(L) then
+                Append(~types,"CM");
+            else
+                Append(~types,"neither");
+            end if;
+        end for;
+        A`ComponentsRealOrCM:=types;
+    end if;
+    return A`ComponentsRealOrCM;
+end function;
 
 conjugates:=function(seq)
 // The complex conjugates of the elements of the sequence seq (not empty), in an étale algebra A
@@ -39,20 +67,45 @@ conjugates:=function(seq)
     return MatrixQtoA(A,MatrixAtoQ(seq)*A`ComplexConjugationMatrix);
 end function;
 
-///# Complex Conjugation and CM-étale algebras
+///# Totally real, CM and complex conjugation of étale algebras
 /// Let $A$ be an étale algebra over $\mathbb{Q}$ with components $K_1\times\cdots\times K_n$.
+/// We say that $A$ is `totally real` if $\varphi(A)\subseteq\mathbb{R}$ for every homomorphism $\varphi:A\to\mathbb{C}$, that is, if every component $K_i$ is a totally real field (see `IsTotallyReal`). A `CM-field` is a totally imaginary quadratic extension of a totally real field.
 /// We say that $A$ `has complex conjugation` if it has an involution $\overline{\cdot}$ such that $\varphi(\overline{a})=\overline{\varphi(a)}$ for every $a\in A$ and every homomorphism $\varphi:A\to\mathbb{C}$. This happens if and only if every component $K_i$ is a CM-field or a totally real field, on which the involution is the identity (see `HasComplexConjugate`). We say that $A$ is a `CM-étale algebra` if every component $K_i$ is a CM-field (see `IsCMEtaleAlgebra`).
 ///
 /// Let $A$ be an étale algebra with complex conjugation. Given an element of $A$, an order or a fractional ideal in $A$, we say that it is `conjugate stable` if it equals its complex conjugate.
 /// An element $a$ of $A$ is called `totally imaginary` if $a=-\overline{a}$. An element $a$ of $A$ is totally real, that is, $\varphi(a)$ is real for every homomorphism $\varphi:A\to\mathbb{C}$, if and only if $a=\overline{a}$. Totally real and totally positive elements are defined in every étale algebra, also when it has no complex conjugation: see the section on them below.
 
+/// Returns whether the étale algebra $A$ is totally real, that is, whether every component is a totally real field.
+intrinsic IsTotallyReal(A::AlgEtQ) -> BoolElt
+{Returns whether the étale algebra A is totally real, that is, whether every component is a totally real field.}
+    if assigned A`ComponentsRealOrCM then
+        return forall{ t : t in A`ComponentsRealOrCM | t eq "real" };
+    end if;
+    // The signatures decide it: the types (see component_types) would also ask Magma's
+    // HasComplexConjugate for the fields without real embeddings, which costs up to a few tenths
+    // of a second in degree 40 or 50.
+    return forall{ L : L in Components(A) | IsTotallyReal(L) };
+end intrinsic;
+
 /// Returns whether $A$ has a complex conjugation, that is, whether every component is a CM-field or a totally real field (on which complex conjugation is the identity). The CM-étale algebras are the ones whose components are all CM-fields (see `IsCMEtaleAlgebra`).
 intrinsic HasComplexConjugate(A::AlgEtQ) -> BoolElt
 {Returns whether A has a complex conjugation, that is, whether every component is a CM-field or a totally real field (on which complex conjugation is the identity). The CM-étale algebras are the ones whose components are all CM-fields (see IsCMEtaleAlgebra).}
-    if not assigned A`HasComplexConjugate then
-        A`HasComplexConjugate:=forall{L : L in A`Components[1] | HasComplexConjugate(L)};
+    // A field with real and non-real embeddings has no complex conjugation: the signatures answer
+    // without the types, which ask Magma's HasComplexConjugate (slow) for the other components.
+    if not assigned A`ComponentsRealOrCM and exists{ L : L in Components(A) | r1 gt 0 and r2 gt 0 where r1,r2:=Signature(L) } then
+        return false;
     end if;
-    return A`HasComplexConjugate;
+    return forall{ t : t in component_types(A) | t ne "neither" };
+end intrinsic;
+
+/// Returns whether $A$ is a CM-étale algebra, that is, whether every component is a CM-field.
+intrinsic IsCMEtaleAlgebra(A::AlgEtQ) -> BoolElt
+{Returns whether A is a CM-étale algebra, that is, whether every component is a CM-field.}
+    // A CM-field has no real embeddings: as in HasComplexConjugate, the signatures answer first.
+    if not assigned A`ComponentsRealOrCM and exists{ L : L in Components(A) | Signature(L) gt 0 } then
+        return false;
+    end if;
+    return forall{ t : t in component_types(A) | t eq "CM" };
 end intrinsic;
 
 intrinsic ComplexConjugate(x::AlgEtQElt) -> AlgEtQElt
@@ -291,6 +344,35 @@ end intrinsic;
         assert not stable2 and IsIdentical(Order(I2),Order(I)) and I2 eq I;
     end for;
     assert ComplexConjugate(pi*O) eq pib*O;
+    printf ".";
+    // IsTotallyReal, HasComplexConjugate and IsCMEtaleAlgebra of algebras: totally real, CM, mixed
+    // signature and totally imaginary non-CM components (x^6+108 is the Galois closure of x^3-2),
+    // a component of degree 1 and non-monic polynomials. Each predicate is asked first on a fresh
+    // algebra (where the signatures may answer without the types) and again once the types are
+    // known, and agrees with Magma's predicates on the components. HasComplexConjugate holds also
+    // for totally real components (conjugation is the identity).
+    _<y>:=PolynomialRing(Rationals());
+    tests:=[* <[y^2+1],true,true,false>, <[y^2-2],true,false,true>, <[y^2+1,y^2-2],true,false,false>,
+              <[y^3-2],false,false,false>, <[y^4+2],false,false,false>, <[y^4+6*y^2+1,y^2+3],true,true,false>,
+              <[y^6+108],false,false,false>, <[y^3-2,y^8+16],false,false,false>, <[y^8+16,y^6+108],false,false,false>,
+              <[y^3-3*y+1,y-1/2],true,false,true>, <[2*y^2+1,3*y^4+1,y^2-5],false,false,false>,
+              <[2*y^2+1,2*y^4+6*y^2+3,y-1/2],true,false,false>, <[2*y^2+1,2*y^4+6*y^2+3],true,true,false> *];
+    preds:=[ HasComplexConjugate, IsCMEtaleAlgebra, IsTotallyReal ];
+    for t in tests do
+        comps:=[ NumberField(f : DoLinearExtension) : f in t[1] ];
+        assert [ t[2], t[3], t[4] ] eq [ forall{ L : L in comps | HasComplexConjugate(L) },
+                                        forall{ L : L in comps | HasComplexConjugate(L) and Signature(L) eq 0 },
+                                        forall{ L : L in comps | IsTotallyReal(L) } ];
+        for i in [1..3] do
+            A:=EtaleAlgebra(comps);
+            assert preds[i](A) eq t[i+1];
+            assert [ p(A) : p in preds ] eq [ t[2], t[3], t[4] ];
+            // the types are computed unless a component with real and non-real embeddings answers
+            assert assigned A`ComponentsRealOrCM eq forall{ L : L in comps | r1 eq 0 or r2 eq 0 where r1,r2:=Signature(L) };
+            _:=IsTotallyReal(One(A)); // computes the types
+            assert [ p(A) : p in preds ] eq [ t[2], t[3], t[4] ];
+        end for;
+    end for;
     printf ".";
     SetAssertions(1);
     printf " all good!";

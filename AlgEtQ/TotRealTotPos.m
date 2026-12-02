@@ -12,13 +12,11 @@
 freeze;
 
 declare attributes AlgEtQ:TotallyRealSubAlgebra;
-declare attributes AlgEtQ:ComponentsRealOrCM; // for each component: "real" if it is a totally real
-                                              // field, "CM" if it is a CM-field, "neither"
-                                              // otherwise. Written only by component_types
 declare attributes AlgEtQOrd:TotallyRealUnitGroup;
 declare attributes AlgEtQOrd:TotallyRealPositiveUnitGroup;
 
 import "PicardGroup.m" : conductor_sequence;
+import "ComplexConj.m" : component_types;
 
 units_of_S_in_units_of_O:=function(S)
 // Given an order S, returns US,uS:=UnitGroup(S) and the unit group UK,uK of the maximal order, such
@@ -54,31 +52,6 @@ meet_in_US:=function(H, US, UK)
 // in UK, and written in US by coercion: no unit of S is computed.
     H_meet_US:=H meet US;
     return sub<US| [ US!(UK!H_meet_US.i) : i in [1..Ngens(H_meet_US)] ]>;
-end function;
-
-component_types:=function(A)
-// Returns, for each component L of the étale algebra A, "real" if L is totally real, "CM" if L is
-// a CM-field and "neither" otherwise, computed once per algebra. In a totally real field every
-// element is totally real; in a CM-field the totally real elements are the ones fixed by complex
-// conjugation; in the other fields they are recognized by their minimal polynomials. Magma's
-// HasComplexConjugate(L) is asked only for the fields without real embeddings; it is slow when
-// the answer is no, and Magma does not remember it (x^24+2: 0.12 s the first time, 2.5 ms at
-// every later call): this is why the types are stored.
-    if not assigned A`ComponentsRealOrCM then
-        types:=[];
-        for L in Components(A) do
-            r1,r2:=Signature(L);
-            if r2 eq 0 then
-                Append(~types,"real");
-            elif r1 eq 0 and HasComplexConjugate(L) then
-                Append(~types,"CM");
-            else
-                Append(~types,"neither");
-            end if;
-        end for;
-        A`ComponentsRealOrCM:=types;
-    end if;
-    return A`ComponentsRealOrCM;
 end function;
 
 has_only_real_roots:=function(m)
@@ -184,7 +157,7 @@ end function;
 
 ///## Totally real and totally positive elements and units
 /// Let $A$ be an étale algebra over $\mathbb{Q}$. An element $a$ of $A$ is called `totally real` if $\varphi(a)$ is a real number for every homomorphism $\varphi:A\to\mathbb{C}$, and `totally positive` if moreover $\varphi(a)>0$ for every such $\varphi$. In particular, a totally positive element is not a zero-divisor. Both properties are decided exactly, from the minimal polynomials of the components of $a$, and not from approximations of the complex numbers $\varphi(a)$.
-/// The totally real elements of $A$ form a subalgebra $F$, called the `totally real subalgebra` of $A$: it is the product of the largest totally real subfields of the components of $A$ (see `TotallyRealSubAlgebra`). If $A$ has complex conjugation (see `HasComplexConjugate`), then $F$ consists of the elements fixed by it. No complex conjugation is needed in this section: for example, in $\mathbb{Q}(\sqrt[3]{2})$ the totally real elements are the rational numbers.
+/// The totally real elements of $A$ form a subalgebra $F$, called the `totally real subalgebra` of $A$: it is the product of the largest totally real subfields of the components of $A$ (see `TotallyRealSubAlgebra`). If $A$ has complex conjugation (see the section on totally real, CM and complex conjugation of étale algebras, with `IsTotallyReal`, `HasComplexConjugate` and `IsCMEtaleAlgebra`), then $F$ consists of the elements fixed by it. No complex conjugation is needed in this section: for example, in $\mathbb{Q}(\sqrt[3]{2})$ the totally real elements are the rational numbers.
 /// For an order $S$ in $A$, the totally real units of $S$ and the totally positive ones are returned as subgroups of the group $S^*$ given by `UnitGroup(S)`. They are computed without writing down the units of $S$, so they work also when $S^*$ has a huge index in the unit group of the maximal order.
 
 /// Returns whether $a$ is totally real, that is, whether $\varphi(a)$ is real for every homomorphism $\varphi$ from the algebra of $a$ to $\mathbb{C}$. The test is exact.
@@ -202,12 +175,6 @@ intrinsic IsTotallyReal(a::AlgEtQElt) -> BoolElt
         end if;
     end for;
     return true;
-end intrinsic;
-
-/// Returns whether the étale algebra $A$ is totally real, that is, whether every component is a totally real field.
-intrinsic IsTotallyReal(A::AlgEtQ) -> BoolElt
-{Returns whether the étale algebra A is totally real, that is, whether every component is a totally real field.}
-    return forall{ L : L in Components(A) | IsTotallyReal(L) };
 end intrinsic;
 
 /// Returns whether $a$ is totally positive, that is, whether $\varphi(a)$ is real and positive for every homomorphism $\varphi$ from the algebra of $a$ to $\mathbb{C}$. The test is exact.

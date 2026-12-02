@@ -397,43 +397,48 @@ intrinsic '!!'(T::AlgEtQOrd,I::AlgEtQIdl) -> AlgEtQIdl
         // to be integral over its order, which I might be over Order(I) and not over T.
         copy_attributes(id,I,ideal_lattice_invariants);
         return id;
-    else //in this case Order(I) is strictly contained in T
+    else //in this case T is not contained in Order(I)
         // The extensions of I to the maximal order and to the multiplicator ring of I are computed
         // often: we store them in I. The extensions to other orders are not stored, to keep the
         // memory bounded. We check that the cached order is identical to the passed one with
         // IsIdentical. It has an effect only when CheckIsKnownOrder:=false. It is very cheap since
         // it is only a pointer check.
         to_max:=assigned T`IsMaximal and T`IsMaximal;
-        to_mr:=(not to_max) and assigned I`MultiplicatorRing and T eq I`MultiplicatorRing;
         if to_max and assigned I`ExtensionToMaximalOrder and IsIdentical(Order(I`ExtensionToMaximalOrder),T) then
             return I`ExtensionToMaximalOrder;
-        elif to_mr and assigned I`ExtensionToMultiplicatorRing and IsIdentical(Order(I`ExtensionToMultiplicatorRing),T) then
+        end if;
+        // after the cache of the maximal order: there, the comparison of the orders is not needed
+        to_mr:=assigned I`MultiplicatorRing and T eq I`MultiplicatorRing;
+        if to_mr and assigned I`ExtensionToMultiplicatorRing and IsIdentical(Order(I`ExtensionToMultiplicatorRing),T) then
             return I`ExtensionToMultiplicatorRing;
         end if;
-        if not (to_max or to_mr or Order(I) subset T) then
+        if to_mr then
+            // T is the multiplicator ring of I (e.g. the maximal order, for the conductor), so
+            // I*T = I: out has the lattice of I, and it gets what describes I, without any
+            // computation: the generators of I, if they are stored (they generate I over
+            // Order(I), hence over T, since I*T = I), and the Z-basis record of I (with its
+            // integer and inclusion matrices, when they are known), if it is known. At least one
+            // of the two is, and an ideal with a hash has a Z-basis, so the hash of I can be
+            // copied with the other data which depend only on the lattice. Ideal(T,Generators(I))
+            // would create the elements of the Z-basis of I, for an ideal created from an HNF,
+            // and then coerce and check them.
+            gens:=assigned I`Generators select I`Generators else [];
+            if assigned I`ZBasis then
+                out:=create_ideal(T : gens:=gens, Z:=I`ZBasis);
+            else
+                out:=create_ideal(T : gens:=gens);
+            end if;
+            copy_attributes(out,I,lattice_invariants);
+            out`MultiplicatorRing:=T;
+        elif to_max or Order(I) subset T then
+            out:=Ideal(T,Generators(I));
+        else
             // Order(I) and T are not contained in each other: the generators of I over Order(I) do
             // not generate I*T over T, while a Z-basis of I does. I*T is an Order(I)*T-module, so
             // it is not invertible over T: no attributes are set.
             return Ideal(T,ZBasis(I));
         end if;
-        out:=Ideal(T,Generators(I));
-        if to_mr or (to_max and assigned I`MultiplicatorRing and I`MultiplicatorRing eq T) then
-            // T is the multiplicator ring of I (e.g. the maximal order, for the conductor), so
-            // I*T = I: out is the lattice of I, and it gets the Z-basis record of I (with its
-            // integer and inclusion matrices, when they are known), as the restriction above does.
-            // Otherwise ZBasis(out) would compute the HNF of the products of the generators of I
-            // with ZBasis(T) (12% of the time of a multiplication table of weak equivalence
-            // classes, measured 2026-11-29). Copying the record takes the same time as building the
-            // HNF basis from the hash of I, done before (measured 2026-12-02: differences from
-            // -2.4% to +1.9%, within the noise), and it needs no hash. The data which depend only
-            // on the lattice are copied, as above. T is the multiplicator ring of out.
-            if assigned I`ZBasis then
-                out`ZBasis:=I`ZBasis;
-            end if;
-            copy_attributes(out,I,lattice_invariants);
-            out`MultiplicatorRing:=T;
-        end if;
-        if (assigned T`IsMaximal and IsMaximal(T)) or (assigned I`IsInvertible and IsInvertible(I)) then
+        if to_max or (assigned I`IsInvertible and IsInvertible(I)) then
             out`IsInvertible:=true;
             out`MultiplicatorRing:=T;
         end if;
@@ -2337,6 +2342,15 @@ end intrinsic;
                 if T ne O then
                     assert O!!TI eq O!!I;
                 end if;
+                // the stored generators of I are kept; an ideal created from a matrix has none,
+                // and none are created for it or for the extension
+                assert Generators(TI) eq Generators(I);
+                M,d:=ZBasisMatrix(I);
+                J:=Ideal(E,M,d : ZSpan);
+                assert MultiplicatorRing(J) eq T and not assigned J`Generators;
+                TJ:=T!!J;
+                assert not assigned J`Generators and not assigned TJ`Generators;
+                assert TJ eq TI and ZBasis(TJ) eq ZBasis(J) and MultiplicatorRing(TJ) eq T;
             end if;
         end for;
         printf ".";

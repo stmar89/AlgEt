@@ -243,6 +243,13 @@ end function;
 // if [(J:J):S] is coprime to n and, for every p dividing n, the p-part of [(Kp:Kp):S] is trivial,
 // for Kp = K meet Ip: only the multiplicator rings of the intermediate ideals of the Ip are needed.
 // The output ideals get S as their multiplicator ring.
+// Possible future improvement: the p-part of [(Kp:Kp):S] is nontrivial if and only if t*Kp c Kp
+// for some minimal overorder S[t] of S whose conductor (S:S[t]) is a prime above p (an overorder of
+// S with nontrivial p-part, such as the p-part of (Kp:Kp), contains one). That is one product and
+// one inclusion per minimal overorder instead of (Kp:Kp), here and in trivial_extension: the
+// multiplicator rings take about 13% of the timing test IntermediateIdeals_7.3 (2026-12-03). It
+// pays only when the minimal overorders of S at p are known (attribute S`MinimalOverOrders, see
+// MinimalOverOrdersAtPrime): the intrinsics of this file do not compute them.
 
 intermediate_ideals:=function(I,J,mr)
 // Given fractional S-ideals J c I, returns all the S-ideals K with J c K c I (_IntermediateIdeals)

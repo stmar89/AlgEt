@@ -36,7 +36,7 @@ declare attributes AlgEtQOrd:   WKICM,
                                 WKICM_bar;
 import "LowCohenMacaulayType.m" : wkicm_bar_CM_type2;
 import "OverOrders.m" : store_overorders;
-import "Lattices.m" : sum_of_lattices_hnf, lattice_hnf, hnf_of, meet_hnf_dM;
+import "Lattices.m" : sum_of_lattices_hnf, lattice_hnf, hnf_of, meet_hnf_dM, sum_hnf_dM;
 import "Quotients.m" : quotient_vs_data;
 import "Idl.m" : all_but_one;
 
@@ -360,16 +360,17 @@ patch_local_parts:=function(S, pp, ps, wk_pp, flag)
 // classes, and trivial at the other primes. Either pp are all the singular primes (WKICM), or S is
 // Gorenstein at the other ones (WKICM_bar). flag is the name of the verbose flag of the caller
 // ("WKICM" or "WKICM_bar").
+// The primes are taken in the order perm (returned as the third output): pp[perm[1]],...,
+// pp[perm[n]], sorted by the number of local classes, the largest last (see the gluing below).
 // Returns also, for each output ideal, the sequence [i_1,...,i_n] of the positions of its local
-// parts I_P = wk_pp[k][i_k] (the output follows the order of CartesianProduct: the last index
-// changes fastest).
+// parts I_P = wk_pp[perm[m]][i_m] (the output follows the order of CartesianProduct on the sorted
+// primes: the last index changes fastest).
     verb:=GetVerbose(flag);
     // We make all the local parts integral, and Pk[i] = pp[i]^k_i is contained in each of them
     // locally at pp[i].
     wk_pp_idls:=[];
     pp_pows:=[];
-    t1:=Cputime();
-    if verb ge 2 then printf "We make all the local parts integral\n"; end if;
+    if verb ge 2 then t1:=Cputime(); printf "We make all the local parts integral\n"; end if;
     for ip->wk in wk_pp do
         wk_exps:=[];
         wk_idls:=[];
@@ -402,10 +403,9 @@ patch_local_parts:=function(S, pp, ps, wk_pp, flag)
         Append(~wk_pp_idls,wk_idls);
     end for;
     if verb ge 2 then printf "...Done in %o secs.\n",Cputime(t1); end if;
-
+    
     n:=#pp;
-    t0:=Cputime();
-    if verb ge 2 then printf "We compute the \\prod_{j \\ne i} P_j^k_j\n"; end if;
+    if verb ge 2 then t0:=Cputime(); printf "We compute the \\prod_{j \\ne i} P_j^k_j\n"; end if;
     // the intersection of the pp_pows[j] with j ne i (coprime ideals, so we can use meet instead of
     // *, which is faster), from the prefixes and the suffixes: see all_but_one
     prod_j_ne_i:=all_but_one(pp_pows,func< I,J | I meet J >,OneIdeal(S));
@@ -415,57 +415,86 @@ patch_local_parts:=function(S, pp, ps, wk_pp, flag)
     if verb ge 2 then printf "\t...Done in %o secs.\n",Cputime(t0); end if;
 
     // I_P is replaced by (I_P+Pk)*prod_j_ne_i: it is equal to I_P at P, and to S at the other
-    // primes.
-    t0:=Cputime();
-    if verb ge 2 then printf "We modify each entry of the cartesian product\n"; end if;
+    // primes. Only the HNF of its lattice is used below: its Z-basis is not LLL-reduced.
+    
+    if verb ge 2 then t0:=Cputime(); printf "We modify each entry of the cartesian product\n"; end if;
     for ip in [1..n] do
         for i in [1..#wk_pp_idls[ip]] do
             I:=(wk_pp_idls[ip][i]+pp_pows[ip])*prod_j_ne_i[ip];
-            ZBasisLLL(I);
             wk_pp_idls[ip][i]:=I;
         end for;
     end for;
     if verb ge 2 then printf "\t...Done in %o secs.\n",Cputime(t0); end if;
 
+    // The glued ideal J is the sum of its n modified local parts, one for each prime. The tuples of
+    // local parts follow the order of CartesianProduct (the last prime changes fastest), so
+    // consecutive tuples share the parts of the first primes: the HNF of the sum of the first m
+    // parts of the last tuple is kept in pref[m], and a new tuple needs the HNFs of the sums of two
+    // lattices (pref[m-1] and the m-th part) only from the first prime where it differs from the
+    // last one; a glued ideal costs about one such HNF, instead of the HNF of the n parts. The
+    // primes are sorted by the number of their local parts, the largest last, so that the sums of
+    // the first primes are computed least often: with 8 primes having 2,2,2,2,2,2,17,22 parts, the
+    // sums took 0.032 ms per glued ideal, against 0.08 ms in the order of pp and 0.18 ms without
+    // the prefixes (2026-12-03). The parts enter the sums with the HNFs of their lattices, which
+    // made the sums faster than their LLL-reduced Z-bases (0.08 against 0.096 ms).
+    sizes:=[ #x : x in wk_pp_idls ];
+    perm:=[ 1..n ];
+    ParallelSort(~sizes,~perm);
+    wk_s:=[ wk_pp_idls[ip] : ip in perm ]; // the modified local parts, in the order perm
+    pp_s:=[ pp[ip] : ip in perm ];
+    parts_hnf:=[ [ <H,d> where H,d:=hnf_of(I) : I in x ] : x in wk_s ];
     t0:=Cputime();
-    tot:=&*[#x : x in wk_pp_idls]; perc_old:=0; iI:=0;
-    if verb ge 2 then printf "We start patching together the local parts\n"; end if;
+    if verb ge 2 then 
+        printf "We start patching together the local parts\n"; 
+        if verb ge 3 then tot:=&*sizes; perc_old:=0; iI:=0; end if;
+    end if;
     wk:=[];
     positions:=[];
-    for pos in CartesianProduct([ [1..#x] : x in wk_pp_idls ]) do
+    last:=[]; // the last tuple
+    pref:=[* *]; // pref[m]: <H,d> of the sum of the first m parts of last
+    for pos in CartesianProduct([ [1..#x] : x in wk_s ]) do
         if verb ge 3 then
             iI +:=100; perc:=Truncate(iI/tot);
             if perc gt perc_old then perc_old:=perc; printf "\t%o%% in %o secs\n",perc,Cputime(t0); end if;
         end if;
-        I_Ps:=[ wk_pp_idls[ip][pos[ip]] : ip in [1..n] ];
-        // the HNF of the sum of the lattices, as &+ computes it when the summands have more than
-        // dim generators in total, as here with at least 2 primes: with a single prime (WKICM_bar)
-        // &+ would keep the generators of the summand, and the LLL reduction below would then start
-        // from them, and not from the HNF
-        H,d:=sum_of_lattices_hnf(I_Ps);
-        J:=Ideal(S,H,d : ZSpan, HNF);
-        // J satisfies: J = I_Ps[ip] locally at pp[ip] for every ip.
-        assert2 forall{ ip : ip in [1..n] |
-                                        (J+I_Ps[ip]) eq I_Ps[ip]+pp[ip]*(J+I_Ps[ip]) and
-                                        (J+I_Ps[ip]) eq J+pp[ip]*(J+I_Ps[ip])};
+        // m0: the first prime where pos differs from last; pref[1..m0-1] hold for pos too
+        m0:=1;
+        while m0 le #last and pos[m0] eq last[m0] do
+            m0+:=1;
+        end while;
+        for m in [m0..n] do
+            part:=parts_hnf[m][pos[m]];
+            if m eq 1 then
+                pref[1]:=part;
+            else
+                H,d:=sum_hnf_dM(pref[m-1][1],pref[m-1][2],part[1],part[2]);
+                pref[m]:=<H,d>;
+            end if;
+        end for;
+        last:=pos;
+        J:=Ideal(S,pref[n][1],pref[n][2] : ZSpan, HNF);
+        // J satisfies: J = I locally at P, for each prime P and its local part I.
+        assert2 forall{ m : m in [1..n] | (J+I) eq I+P*(J+I) and (J+I) eq J+P*(J+I)
+                                          where I:=wk_s[m][pos[m]] where P:=pp_s[m] };
         Append(~wk,J);
-        Append(~positions,[ pos[ip] : ip in [1..n] ]);
+        Append(~positions,[ pos[m] : m in [1..n] ]);
     end for;
-    if verb ge 2 then printf "\t...Done in %o secs.\n",Cputime(t0); end if;
-
-    t0:=Cputime();
-    if verb ge 2 then printf "We LLL all the ZBasis\n"; end if;
+    if verb ge 2 then 
+        printf "\t...Done in %o secs.\n",Cputime(t0); 
+        t0:=Cputime(); 
+        printf "We LLL all the ZBasis\n"; 
+    end if;
     for I in wk do
         ZBasisLLL(I);
     end for;
-    if verb ge 2 then printf "\t...Done in %o secs\n",Cputime(t0); end if;
-
-    t0:=Cputime();
-    if verb ge 2 then printf "Checking assert2 ...\n"; end if;
+    if verb ge 2 then 
+        printf "\t...Done in %o secs\n",Cputime(t0); 
+        t0:=Cputime(); printf "Checking assert2 ...\n"; 
+    end if;
     assert2 forall{ J : J in wk | Order(J) eq S };
     // that the classes are pairwise distinct is checked by the callers (WKICM_bar, WKICM)
     if verb ge 2 then printf "\t...Done in %o secs\n",Cputime(t0); end if;
-    return wk,positions;
+    return wk,positions,perm;
 end function;
 
 /// Given an order $S$, returns representatives $I$ of all weak equivalence classes of fractional $S$-ideals satisfying $(I:I)=S$.
@@ -613,7 +642,10 @@ intrinsic WKICM(E::AlgEtQOrd)->SeqEnum[AlgEtQIdl]
                 vprintf WKICM,2 : "...Done in %o secs.\n",Cputime(t0);
             end for;
             // We now reconstruct W(E) using the P-local parts W_P(E) = W(E+P^kO)
-            wk,positions:=patch_local_parts(E,pp,ps,wk_pp,"WKICM");
+            wk,positions,perm:=patch_local_parts(E,pp,ps,wk_pp,"WKICM");
+            // the primes in the order of positions (see patch_local_parts)
+            pp:=[ pp[ip] : ip in perm ];
+            wk_pp:=[ wk_pp[ip] : ip in perm ];
             // pairwise distinct classes: all the pairs, at level 3 only (the classes have different
             // multiplicator rings, and the test is quadratic in #wk)
             assert3 forall{ J : J in wk | not exists{ I : I in wk | I ne J and IsWeakEquivalent(I,J) } };

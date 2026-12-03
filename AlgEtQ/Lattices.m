@@ -595,6 +595,15 @@ sum_of_lattices_hnf:=function(Xs : extra:=[])
     return hnf(M),d;
 end function;
 
+sum_hnf_dM:=function(M1,d1,M2,d2)
+// Given integer matrices M1 and M2 with the same number of columns and positive integers d1 and d2,
+// returns H and d as in lattice_hnf for the sum of the lattices spanned by the rows of (1/d1)*M1
+// and of (1/d2)*M2, with d = LCM(d1,d2), not necessarily the denominator of the sum. For a chain
+// of sums whose intermediate lattices are not needed as objects (see patch_local_parts).
+    d:=LCM(d1,d2);
+    return hnf(VerticalJoin((d div d1)*M1,(d div d2)*M2)),d;
+end function;
+
 meet_hnf_dM:=function(M1,d1,M2,d2)
 // Given square integer matrices M1 and M2 of full rank and positive integers d1 and d2, returns H
 // and d as in lattice_hnf for the intersection of the lattices spanned by the rows of (1/d1)*M1 and

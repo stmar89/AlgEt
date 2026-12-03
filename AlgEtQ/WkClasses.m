@@ -33,7 +33,13 @@ declare verbose WKICM, 3;
 declare verbose WKICM_bar, 2;
 
 declare attributes AlgEtQOrd:   WKICM,
-                                WKICM_bar;
+                                WKICM_bar,
+                                WKICM_barPopulated; // true: R`OverOrders is stored and every
+                                                    // overorder of R has the attribute WKICM_bar.
+                                                    // Set at the end of PopulateWKICM_bar (also
+                                                    // called by WKICM) and by LoadWKICM. R`WKICM
+                                                    // need not be assigned: it is built by WKICM
+                                                    // only when asked for.
 import "LowCohenMacaulayType.m" : wkicm_bar_CM_type2;
 import "OverOrders.m" : store_overorders;
 import "Lattices.m" : sum_of_lattices_hnf, lattice_hnf, hnf_of, meet_hnf_dM, sum_hnf_dM;
@@ -596,195 +602,216 @@ end intrinsic;
 intrinsic WKICM(E::AlgEtQOrd)->SeqEnum[AlgEtQIdl]
 { " } // "
     if not assigned E`WKICM then
-        pp:=SingularPrimes(E);
-        if #pp eq 0 then
-            store_overorders(E,[E]);
-            E`WKICM:=[OneIdeal(E)]; // the order is maximal
-            E`WKICM_bar:=[OneIdeal(E)]; // the order is maximal
-        elif #pp eq 1 then // 1 singular prime: go for the recursion
-            vprintf WKICM,2 : "There is only one singular prime.\n";
-            // W(E) = union_{ S in MinimalOverOrders(E)} W(S) disjoint_union WKICM_bar(E);
-            // The first union should be made in a smart way!
-            min:=MinimalOverOrders(E);
-            for S in min do
-                _:=$$(S); // recursion to populate
-            end for;
-            // We want to put in oo_E the strict overorders of E, from the overorders of the minimal
-            // overorders. There will be a lot of overlap. So we try to do it in a smart way.
-            t0:=Cputime();
-            vprintf WKICM,2 : "\tWe merge the overorders of the minimal overorders.";
-            oo_E:={@ @}; // the repetitions are removed using the intrinsic Hash for orders
-            for S in min do
-                for T in OverOrders(S) do
-                    Include(~oo_E,T);
-                end for;
-            end for;
-            oo_E:=IndexedSetToSequence(oo_E); // does not contain E.
-            vprintf WKICM,2 : "...Done in %o secs.\n",Cputime(t0);
-            assert2 forall{ S : S in oo_E | assigned S`WKICM_bar };
-            wk_mins:=&cat[ [ RestrictToSuborder(I,E : Check:=false) : I in WKICM_bar(S)] : S in oo_E ];
-            store_overorders(E,[E] cat oo_E); // sorted as in OverOrders; kept if already known
-            E`WKICM:=WKICM_bar(E) cat wk_mins;
-        else //more then 1 singular prime: divide and patch
-            vprintf WKICM,2 : "There are %o singular primes.\n",#pp;
-            // We have W(E) = \prod_P W_P(E), where:
-            //     - P runs over the singular primes of E,
-            //     - W(E) is the monoid of weak equivalence classes, and
-            //     - W_P(E) is monoid of local P-equivalence classes.
-            // We also have W_P(E) = W(E+P^kO), see local_orders.
-            EPs,ps:=local_orders(E,pp);
-            wk_pp:=[];
-            for iP->EP in EPs do
-                t0:=Cputime();
-                vprintf WKICM,2 : "We start the local computation at the %o-th singular prime.",iP;
-                wk_P:=$$(EP); // recursion
-                Append(~wk_pp,wk_P); // ideals of EP: see patch_local_parts
-                vprintf WKICM,2 : "...Done in %o secs.\n",Cputime(t0);
-            end for;
-            // We now reconstruct W(E) using the P-local parts W_P(E) = W(E+P^kO)
-            wk,positions,perm:=patch_local_parts(E,pp,ps,wk_pp,"WKICM");
-            // the primes in the order of positions (see patch_local_parts)
-            pp:=[ pp[ip] : ip in perm ];
-            wk_pp:=[ wk_pp[ip] : ip in perm ];
-            // pairwise distinct classes: all the pairs, at level 3 only (the classes have different
-            // multiplicator rings, and the test is quadratic in #wk)
-            assert3 forall{ J : J in wk | not exists{ I : I in wk | I ne J and IsWeakEquivalent(I,J) } };
-            E`WKICM:=wk;
-
-            // We populate the attributes S`WKICM_bar for each overorder S of E, and E`OverOrders.
-            // This is needed for the recursion step.
-            // The overorders of E are the multiplicator rings of the classes in wk:
-            // we collect them in an indexed set and sort them as in OverOrders using
-            // sort_overorders. Some of the overorders have already the vararg WKICM_bar populated,
-            // because, for example, they were coming from the recursive-1-single-singular-prime
-            // part.
-            // For the ones without WKICM_bar, we collect the classes with that multiplicator ring
-            // in an AssociativeArray, keyed by the order. Both use the intrinsic Hash for orders.
-            // If E`OverOrders is already assigned, for example because OverOrders(E) was called
-            // before WKICM(E), we keep it, and we assign WKICM_bar to the orders in it: they are
-            // the objects returned by OverOrders(E), which is where the attribute is read, for
-            // example by ICM.
-            t0:=Cputime();
-            vprintf WKICM,2 : "We start populating the varargs OverOrders and WKICM_bar.\n";
-            oo_known:=assigned E`OverOrders;
-            if oo_known then
-                oo_E_known:={@ S : S in E`OverOrders @};
-            else
-                oo_E:={@ @};
-            end if;
-            wk_bar:=AssociativeArray();
-            // The multiplicator ring of a class J in wk depends only on the multiplicator rings of
-            // its local parts: J is locally equal at each P in pp to its local part, an ideal
-            // whose multiplicator ring R_P contains E+P^kO, and E is maximal at the primes not in
-            // pp; so R_P is equal to the maximal order O away from P, and (J:J) is the
-            // intersection of the R_P. We compute it once for each combination (key) of R_P's,
-            // which gives a new overorder of E each time, and assign it to the other J with the
-            // same key. The intersection is computed on the HNFs of the lattices (see
-            // meet_hnf_dM), and only the final one is made an order (Order, which looks it up
-            // among the known orders): it was the colon (J:J), about 5 times slower per key in
-            // dimension 8 (2026-12-03). The keys follow the order of CartesianProduct in
-            // patch_local_parts (the last prime changes fastest): the intersections of the first
-            // m local rings of the last computed key are kept in pref[m], so that a new key costs
-            // about one intersection, instead of #pp-1. The R_P equal to O are skipped
-            // (pref[m] is false while all the local rings up to m are O).
-            // mr_pos[ip][i] is the position of the multiplicator ring of wk_pp[ip][i] among the
-            // distinct ones of wk_pp[ip] (the classes of WKICM(EP) carry it: WKICM_bar and WKICM
-            // set it), mr_hnf[ip] contains their HNFs <H,d> (false for O), and positions[j] gives
-            // the local parts of wk[j] (see patch_local_parts).
-            A:=Algebra(E);
-            O:=MaximalOrder(A); // already computed by local_orders
-            // For each singular prime pp[ip]: the distinct local multiplicator rings, the position
-            // of the ring of each local class among them, and the HNF of each ring.
-            mr_pos:=[];
-            mr_hnf:=[];
-            for wk_P in wk_pp do
-                mr_P:={@ MultiplicatorRing(I) : I in wk_P @}; // the distinct local rings
-                Append(~mr_pos,[ Index(mr_P,MultiplicatorRing(I)) : I in wk_P ]);
-                hnfs:=[* *]; // a list: false for O, <H,d> for the others
-                for R in mr_P do
-                    if R eq O then
-                        Append(~hnfs,false); // the intersection with O changes nothing
-                    else
-                        H,d:=hnf_of(R);
-                        Append(~hnfs,<H,d>);
-                    end if;
-                end for;
-                Append(~mr_hnf,hnfs);
-            end for;
-            mr_of_key:=AssociativeArray(); // key -> (J:J) of the classes J with that key
-            last_key:=[]; // the last key whose intersection was computed
-            pref:=[* *]; // pref[m]: intersection of the first m local rings of last_key (false: O)
-            for j->I in wk do
-                // key[ip]: the position of the local multiplicator ring of I at pp[ip]
-                key:=[ mr_pos[ip][positions[j][ip]] : ip in [1..#pp] ];
-                is_def,S:=IsDefined(mr_of_key,key);
-                if not is_def then
-                    // m0: the first prime where key differs from last_key; pref[1..m0-1] hold
-                    // for key too, and are reused
-                    m0:=1;
-                    while m0 le #last_key and key[m0] eq last_key[m0] do
-                        m0+:=1;
-                    end while;
-                    // the intersections of the first m local rings of key, for m from m0 on
-                    for m in [m0..#pp] do
-                        loc:=mr_hnf[m][key[m]]; // the local ring at pp[m] (false: O)
-                        prev:=m eq 1 select false else pref[m-1]; // first m-1 rings (false: O)
-                        if loc cmpeq false then
-                            cur:=prev; // the intersection with O changes nothing
-                        elif prev cmpeq false then
-                            cur:=loc; // the rings before were all O
-                        else
-                            H,d:=meet_hnf_dM(prev[1],prev[2],loc[1],loc[2]);
-                            cur:=<H,d>;
-                        end if;
-                        pref[m]:=cur;
-                    end for;
-                    last_key:=key;
-                    cur:=pref[#pp]; // the intersection of all the local rings, that is, (J:J)
-                    if cur cmpeq false then
-                        S:=O; // all the local rings are O
-                    else
-                        // the only order created for the key: Order looks it up among the known
-                        // orders, and creates it if it is new
-                        S:=Order(A,cur[1],cur[2] : HNF, Check:=0);
-                    end if;
-                    mr_of_key[key]:=S;
-                end if;
-                J:=I; // the same object: attributes cannot be assigned to the loop variable
-                J`MultiplicatorRing:=S;
-                assert2 MultiplicatorRing(Ideal(E,ZBasis(J))) eq S; // on a fresh copy
-                if not oo_known then
-                    Include(~oo_E,S);
-                end if;
-                if not assigned S`WKICM_bar then
-                    // S is the multiplicator ring of I, assigned above
-                    if IsDefined(wk_bar,S) then
-                        Append(~wk_bar[S],ExtendToMultiplicatorRing(I));
-                    else
-                        wk_bar[S]:=[ExtendToMultiplicatorRing(I)];
-                    end if;
-                end if;
-            end for;
-            for S in Keys(wk_bar) do
-                T:=S; // T and S are the same object: attributes cannot be assigned to the loop
-                      // variable
-                wk_T:=wk_bar[S];
-                T`WKICM_bar:=wk_T;
-            end for;
-            if oo_known then
-                assert2 {@ MultiplicatorRing(I):I in wk @} eq oo_E_known;
-            else
-                store_overorders(E,IndexedSetToSequence(oo_E)); // sorted as in OverOrders
-            end if;
-            vprintf WKICM,2 : "\t...Done in %o secs.\n",Cputime(t0);
-            assert2 &+[ #S`WKICM_bar : S in OverOrders(E) ] eq #wk;
+        PopulateWKICM_bar(E);
+        if not assigned E`WKICM then
+            // One singular prime: PopulateWKICM_bar does not build the list, since its recursion
+            // reads only OverOrders and WKICM_bar of the orders it visits. W(E) is the disjoint
+            // union of the W_T(E) over the overorders T of E, and W_T(E) consists of the
+            // restrictions to E of the classes of WKICM_bar(T). E is the first overorder.
+            oo:=OverOrders(E);
+            E`WKICM:=WKICM_bar(E) cat &cat[ [ RestrictToSuborder(I,E : Check:=false) : I in WKICM_bar(oo[i]) ] : i in [2..#oo] ];
         end if;
     end if;
-
     // pairwise distinct classes: a sample at level 2 (see no_weakly_equivalent_pairs),
     // all the pairs at level 3
     assert2 no_weakly_equivalent_pairs(E`WKICM,1000);
     return E`WKICM;
+end intrinsic;
+
+/// Given an order $E$, computes and stores the overorders of $E$ (see `OverOrders`) and, for each overorder $S$ of $E$, the weak equivalence classes with multiplicator ring $S$ (see `WKICM_bar`), with the same recursion as `WKICM`, but without building the sequence of all weak equivalence classes of $E$ and of the orders visited by the recursion. It is called by `WKICM`, `ICM` and `WeakEquivalenceClassMonoidAbstract`.
+intrinsic PopulateWKICM_bar(E::AlgEtQOrd)
+{Given an order E, computes and stores the overorders of E and, for each overorder S of E, the weak equivalence classes with multiplicator ring S (WKICM_bar), with the same recursion as WKICM, but without building the sequence of all weak equivalence classes of E and of the orders visited by the recursion.}
+    if assigned E`WKICM_barPopulated then
+        return;
+    end if;
+    pp:=SingularPrimes(E);
+    if #pp eq 0 then
+        store_overorders(E,[E]);
+        if not assigned E`WKICM_bar then
+            E`WKICM_bar:=[OneIdeal(E)]; // the order is maximal
+        end if;
+        E`WKICM:=E`WKICM_bar; // a single class
+    elif #pp eq 1 then // 1 singular prime: go for the recursion
+        vprintf WKICM,2 : "There is only one singular prime.\n";
+        // The overorders of E are E and the overorders of its minimal overorders. The recursion
+        // only populates OverOrders and WKICM_bar of the orders it visits: their lists of classes
+        // are not read (WKICM builds the one of E, if asked for).
+        min:=MinimalOverOrders(E);
+        for S in min do
+            PopulateWKICM_bar(S); // recursion to populate
+        end for;
+        // We want to put in oo_E the strict overorders of E, from the overorders of the minimal
+        // overorders. There will be a lot of overlap. So we try to do it in a smart way.
+        t0:=Cputime();
+        vprintf WKICM,2 : "\tWe merge the overorders of the minimal overorders.";
+        oo_E:={@ @}; // the repetitions are removed using the intrinsic Hash for orders
+        for S in min do
+            for T in OverOrders(S) do
+                Include(~oo_E,T);
+            end for;
+        end for;
+        oo_E:=IndexedSetToSequence(oo_E); // does not contain E.
+        vprintf WKICM,2 : "...Done in %o secs.\n",Cputime(t0);
+        assert2 forall{ S : S in oo_E | assigned S`WKICM_bar };
+        store_overorders(E,[E] cat oo_E); // sorted as in OverOrders; kept if already known
+        _:=WKICM_bar(E);
+    else //more then 1 singular prime: divide and patch
+        vprintf WKICM,2 : "There are %o singular primes.\n",#pp;
+        // We have W(E) = \prod_P W_P(E), where:
+        //     - P runs over the singular primes of E,
+        //     - W(E) is the monoid of weak equivalence classes, and
+        //     - W_P(E) is monoid of local P-equivalence classes.
+        // We also have W_P(E) = W(E+P^kO), see local_orders.
+        EPs,ps:=local_orders(E,pp);
+        wk_pp:=[];
+        for iP->EP in EPs do
+            t0:=Cputime();
+            vprintf WKICM,2 : "We start the local computation at the %o-th singular prime.",iP;
+            // the full list of classes of EP (one singular prime): the gluing needs it
+            wk_P:=WKICM(EP);
+            Append(~wk_pp,wk_P); // ideals of EP: see patch_local_parts
+            vprintf WKICM,2 : "...Done in %o secs.\n",Cputime(t0);
+        end for;
+        // We now reconstruct W(E) using the P-local parts W_P(E) = W(E+P^kO)
+        wk,positions,perm:=patch_local_parts(E,pp,ps,wk_pp,"WKICM");
+        // the primes in the order of positions (see patch_local_parts)
+        pp:=[ pp[ip] : ip in perm ];
+        wk_pp:=[ wk_pp[ip] : ip in perm ];
+        // pairwise distinct classes: all the pairs, at level 3 only (the classes have different
+        // multiplicator rings, and the test is quadratic in #wk)
+        assert3 forall{ J : J in wk | not exists{ I : I in wk | I ne J and IsWeakEquivalent(I,J) } };
+        // the classes of E are a by-product of the gluing: they are kept for WKICM(E)
+        E`WKICM:=wk;
+
+        // We populate the attributes S`WKICM_bar for each overorder S of E, and E`OverOrders.
+        // This is needed for the recursion step.
+        // The overorders of E are the multiplicator rings of the classes in wk:
+        // we collect them in an indexed set and sort them as in OverOrders using
+        // sort_overorders. Some of the overorders have already the vararg WKICM_bar populated,
+        // because, for example, they were coming from the recursive-1-single-singular-prime
+        // part.
+        // For the ones without WKICM_bar, we collect the classes with that multiplicator ring
+        // in an AssociativeArray, keyed by the order. Both use the intrinsic Hash for orders.
+        // If E`OverOrders is already assigned, for example because OverOrders(E) was called
+        // before WKICM(E), we keep it, and we assign WKICM_bar to the orders in it: they are
+        // the objects returned by OverOrders(E), which is where the attribute is read, for
+        // example by ICM.
+        t0:=Cputime();
+        vprintf WKICM,2 : "We start populating the varargs OverOrders and WKICM_bar.\n";
+        oo_known:=assigned E`OverOrders;
+        if oo_known then
+            oo_E_known:={@ S : S in E`OverOrders @};
+        else
+            oo_E:={@ @};
+        end if;
+        wk_bar:=AssociativeArray();
+        // The multiplicator ring of a class J in wk depends only on the multiplicator rings of
+        // its local parts: J is locally equal at each P in pp to its local part, an ideal
+        // whose multiplicator ring R_P contains E+P^kO, and E is maximal at the primes not in
+        // pp; so R_P is equal to the maximal order O away from P, and (J:J) is the
+        // intersection of the R_P. We compute it once for each combination (key) of R_P's,
+        // which gives a new overorder of E each time, and assign it to the other J with the
+        // same key. The intersection is computed on the HNFs of the lattices (see
+        // meet_hnf_dM), and only the final one is made an order (Order, which looks it up
+        // among the known orders): it was the colon (J:J), about 5 times slower per key in
+        // dimension 8 (2026-12-03). The keys follow the order of CartesianProduct in
+        // patch_local_parts (the last prime changes fastest): the intersections of the first
+        // m local rings of the last computed key are kept in pref[m], so that a new key costs
+        // about one intersection, instead of #pp-1. The R_P equal to O are skipped
+        // (pref[m] is false while all the local rings up to m are O).
+        // mr_pos[ip][i] is the position of the multiplicator ring of wk_pp[ip][i] among the
+        // distinct ones of wk_pp[ip] (the classes of WKICM(EP) carry it: WKICM_bar and WKICM
+        // set it), mr_hnf[ip] contains their HNFs <H,d> (false for O), and positions[j] gives
+        // the local parts of wk[j] (see patch_local_parts).
+        A:=Algebra(E);
+        O:=MaximalOrder(A); // already computed by local_orders
+        // For each singular prime pp[ip]: the distinct local multiplicator rings, the position
+        // of the ring of each local class among them, and the HNF of each ring.
+        mr_pos:=[];
+        mr_hnf:=[];
+        for wk_P in wk_pp do
+            mr_P:={@ MultiplicatorRing(I) : I in wk_P @}; // the distinct local rings
+            Append(~mr_pos,[ Index(mr_P,MultiplicatorRing(I)) : I in wk_P ]);
+            hnfs:=[* *]; // a list: false for O, <H,d> for the others
+            for R in mr_P do
+                if R eq O then
+                    Append(~hnfs,false); // the intersection with O changes nothing
+                else
+                    H,d:=hnf_of(R);
+                    Append(~hnfs,<H,d>);
+                end if;
+            end for;
+            Append(~mr_hnf,hnfs);
+        end for;
+        mr_of_key:=AssociativeArray(); // key -> (J:J) of the classes J with that key
+        last_key:=[]; // the last key whose intersection was computed
+        pref:=[* *]; // pref[m]: intersection of the first m local rings of last_key (false: O)
+        for j->I in wk do
+            // key[ip]: the position of the local multiplicator ring of I at pp[ip]
+            key:=[ mr_pos[ip][positions[j][ip]] : ip in [1..#pp] ];
+            is_def,S:=IsDefined(mr_of_key,key);
+            if not is_def then
+                // m0: the first prime where key differs from last_key; pref[1..m0-1] hold
+                // for key too, and are reused
+                m0:=1;
+                while m0 le #last_key and key[m0] eq last_key[m0] do
+                    m0+:=1;
+                end while;
+                // the intersections of the first m local rings of key, for m from m0 on
+                for m in [m0..#pp] do
+                    loc:=mr_hnf[m][key[m]]; // the local ring at pp[m] (false: O)
+                    prev:=m eq 1 select false else pref[m-1]; // first m-1 rings (false: O)
+                    if loc cmpeq false then
+                        cur:=prev; // the intersection with O changes nothing
+                    elif prev cmpeq false then
+                        cur:=loc; // the rings before were all O
+                    else
+                        H,d:=meet_hnf_dM(prev[1],prev[2],loc[1],loc[2]);
+                        cur:=<H,d>;
+                    end if;
+                    pref[m]:=cur;
+                end for;
+                last_key:=key;
+                cur:=pref[#pp]; // the intersection of all the local rings, that is, (J:J)
+                if cur cmpeq false then
+                    S:=O; // all the local rings are O
+                else
+                    // the only order created for the key: Order looks it up among the known
+                    // orders, and creates it if it is new
+                    S:=Order(A,cur[1],cur[2] : HNF, Check:=0);
+                end if;
+                mr_of_key[key]:=S;
+            end if;
+            J:=I; // the same object: attributes cannot be assigned to the loop variable
+            J`MultiplicatorRing:=S;
+            assert2 MultiplicatorRing(Ideal(E,ZBasis(J))) eq S; // on a fresh copy
+            if not oo_known then
+                Include(~oo_E,S);
+            end if;
+            if not assigned S`WKICM_bar then
+                // S is the multiplicator ring of I, assigned above
+                if IsDefined(wk_bar,S) then
+                    Append(~wk_bar[S],ExtendToMultiplicatorRing(I));
+                else
+                    wk_bar[S]:=[ExtendToMultiplicatorRing(I)];
+                end if;
+            end if;
+        end for;
+        for S in Keys(wk_bar) do
+            T:=S; // T and S are the same object: attributes cannot be assigned to the loop
+                  // variable
+            wk_T:=wk_bar[S];
+            T`WKICM_bar:=wk_T;
+        end for;
+        if oo_known then
+            assert2 {@ MultiplicatorRing(I):I in wk @} eq oo_E_known;
+        else
+            store_overorders(E,IndexedSetToSequence(oo_E)); // sorted as in OverOrders
+        end if;
+        vprintf WKICM,2 : "\t...Done in %o secs.\n",Cputime(t0);
+        assert2 &+[ #S`WKICM_bar : S in OverOrders(E) ] eq #wk;
+    end if;
+    E`WKICM_barPopulated:=true;
 end intrinsic;
 
 /* TESTS
@@ -887,6 +914,60 @@ end intrinsic;
         for I in wk_bar[j] do
             I2:=Ideal(T2,to_A2(ZBasis(I)));
             assert #[ J : J in wk2_T | IsWeakEquivalent(I2,J) ] eq 1;
+        end for;
+    end for;
+
+    // PopulateWKICM_bar, in a fresh algebra, with 1, 2 and 4 singular primes: it stores the
+    // overorders and WKICM_bar of each of them; with one singular prime it does not build the
+    // sequence of the classes, which WKICM builds afterwards. The numbers of overorders and classes
+    // are compared with the ones computed in another fresh algebra.
+    for data in [ <x^3+31*x^2+43*x+77,15,23>, <x^4-1000*x^3-1000*x^2-1000*x-1000,0,25>, <(x^2+5)*(x^2+20),0,0> ] do
+        f:=data[1];
+        K:=EtaleAlgebra(f);
+        E:=EquationOrder(K);
+        PopulateWKICM_bar(E);
+        assert assigned E`WKICM_barPopulated and assigned E`OverOrders;
+        assert (#SingularPrimes(E) eq 1) eq (not assigned E`WKICM);
+        oo:=E`OverOrders;
+        assert forall{ S : S in oo | assigned S`WKICM_bar };
+        assert forall{ S : S in oo | forall{ I : I in S`WKICM_bar | Order(I) eq S and MultiplicatorRing(Ideal(S,ZBasis(I))) eq S } };
+        PopulateWKICM_bar(E); // returns at once
+        assert IsIdentical(E`OverOrders,oo);
+        K2:=EtaleAlgebra(f); // a new algebra, so that nothing is computed yet
+        E2:=EquationOrder(K2);
+        n_oo:=#FindOverOrders(E2);
+        assert #oo eq n_oo and (data[2] eq 0 or n_oo eq data[2]);
+        wk:=WKICM(E);
+        assert #wk eq &+[ #S`WKICM_bar : S in oo ] and (data[3] eq 0 or #wk eq data[3]);
+        assert forall{ I : I in wk | Order(I) eq E };
+        assert OverOrders(E) eq oo;
+    end for;
+
+    // WKICM of an overorder T of E asked after WKICM(E): with one singular prime, the recursion has
+    // populated T without building its sequence of classes, which WKICM(T) builds from
+    // OverOrders(T) and WKICM_bar. The number of classes of each T is compared with the one of
+    // WKICM of the same order in another copy of the algebra (fresh for the first T, where WKICM(E)
+    // was not called), and the classes must be fractional T-ideals. With 1 and 2 singular primes.
+    for f in [ x^3+31*x^2+43*x+77, x^4-1000*x^3-1000*x^2-1000*x-1000 ] do
+        K:=EtaleAlgebra(f);
+        E:=EquationOrder(K);
+        _:=WKICM(E);
+        oo:=OverOrders(E);
+        if #SingularPrimes(E) eq 1 then
+            // the lists of the strict overorders with one singular prime are not built by WKICM(E)
+            // (the ones with several are by-products of the gluing)
+            assert forall{ T : T in oo[2..#oo] | #SingularPrimes(T) ne 1 or not assigned T`WKICM };
+            assert exists{ T : T in oo[2..#oo] | #SingularPrimes(T) eq 1 };
+        end if;
+        K2:=EtaleAlgebra(f); // a new algebra, so that nothing is computed yet
+        B2:=AbsoluteBasis(K2);
+        to_K2:=func< seq | [ &+[ c[k]*B2[k] : k in [1..#c] ] : c in AbsoluteCoordinates(seq) ] >;
+        for T in oo do
+            wkT:=WKICM(T);
+            assert forall{ I : I in wkT | Order(I) eq T };
+            assert #wkT eq &+[ #WKICM_bar(S) : S in OverOrders(T) ];
+            T2:=Order(to_K2(ZBasis(T)) : Check:=0);
+            assert #wkT eq #WKICM(T2);
         end for;
     end for;
 

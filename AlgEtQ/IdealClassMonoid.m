@@ -57,7 +57,8 @@ end intrinsic;
 intrinsic ICM(S::AlgEtQOrd : GRH:=false ) -> SeqEnum
 { " } // "
     if not assigned S`ICM or not valid_for(S`ICM[2],GRH) then
-        _:=WKICM(S); //to populate all attributes T`WKICM_bar
+        // the overorders T of S and their WKICM_bar(T); the classes of S are not needed
+        PopulateWKICM_bar(S);
         seqOO:=OverOrders(S);
         seqICM:=[];
         used_GRH:=false; // whether some Picard group was computed under GRH
@@ -128,6 +129,24 @@ end intrinsic;
     L2:=ICM_bar(E); assert not E`ICM_bar[2] and not E`PicardGroup[3] and #L1 eq #L2;
     // an unconditional result is valid under GRH
     L3:=ICM_bar(E : GRH:=true); assert IsIdentical(L2,L3);
+    printf ".";
+    // ICM reads only the overorders and their weak equivalence classes with prescribed
+    // multiplicator ring (PopulateWKICM_bar): ICM after WKICM, and WKICM after ICM, in two fresh
+    // algebras, with 1 and 3 singular primes. The numbers of classes: #ICM is the sum over the
+    // overorders T of #Pic(T) times #WKICM_bar(T).
+    for f in [ x^3+31*x^2+43*x+77, x^4+291*x^3-988*x^2-1000*x-1000 ] do
+        E1:=EquationOrder(EtaleAlgebra(f));
+        wk1:=WKICM(E1);
+        icm1:=ICM(E1);
+        E2:=EquationOrder(EtaleAlgebra(f));
+        icm2:=ICM(E2);
+        assert #SingularPrimes(E2) gt 1 or not assigned E2`WKICM; // not built by ICM
+        wk2:=WKICM(E2);
+        assert #wk1 eq #wk2 and #icm1 eq #icm2;
+        assert #icm2 eq &+[ #PicardGroup(T)*#WKICM_bar(T) : T in OverOrders(E2) ];
+        assert forall{ I : I in icm1 cat wk1 | Order(I) eq E1 };
+        assert forall{ I : I in icm2 cat wk2 | Order(I) eq E2 };
+    end for;
     printf ".";
     SetAssertions(1);
     printf " all good!";

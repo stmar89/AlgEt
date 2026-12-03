@@ -177,6 +177,7 @@ intrinsic LoadWKICM(str::MonStgElt) -> AlgEtQOrd
     end for;
     store_overorders(R,ooR); // sorted as in OverOrders
     R`WKICM:=wkR;
+    R`WKICM_barPopulated:=true; // as after PopulateWKICM_bar(R)
     return R;
 end intrinsic;
 
@@ -214,6 +215,19 @@ end intrinsic;
     R1:=LoadWKICM(str);
     assert #WKICM(R) eq #WKICM(R1);
     assert #FindOverOrders(R) eq #FindOverOrders(R1);
+    printf ".";
+
+    // PrintWKICM after PopulateWKICM_bar only (one singular prime: the classes of E are not built),
+    // and LoadWKICM, which marks the loaded order as populated, as PopulateWKICM_bar does
+    E:=EquationOrder(EtaleAlgebra(x^3+31*x^2+43*x+77));
+    PopulateWKICM_bar(E);
+    assert not assigned E`WKICM;
+    E1:=LoadWKICM(PrintWKICM(E));
+    assert assigned E1`WKICM_barPopulated;
+    oo1:=E1`OverOrders;
+    PopulateWKICM_bar(E1); // returns at once
+    assert IsIdentical(E1`OverOrders,oo1);
+    assert #WKICM(E1) eq 23 and #WKICM(E) eq 23 and #oo1 eq 15;
     printf ".";
 
     // an algebra with a Q component

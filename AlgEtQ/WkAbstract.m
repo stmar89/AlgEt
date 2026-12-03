@@ -247,9 +247,10 @@ intrinsic WeakEquivalenceClassMonoidAbstract(R::AlgEtQOrd) -> AlgEtQWECM,Map
 {Given an order R, returns the weak equivalence class monoid W of R together with a map (with preimages) sending each class of W to a representative (determined by WeakEquivalenceClassMonoid).}
     if not assigned R`WKICMAbstractRep then
         if (not assigned R`OverOrders) or exists{T:T in R`OverOrders|not assigned T`WKICM_bar} then
-            // this populates everything faster than computing separately the overorders and the
-            // wk_icm_bar's
-            _:=WeakEquivalenceClassMonoid(R);
+            // Only OverOrders(R) and the WKICM_bar of the overorders are read below:
+            // PopulateWKICM_bar computes them faster than separately, and does not build the
+            // sequence of the classes of R
+            PopulateWKICM_bar(R);
         end if;
         oo:=OverOrders(R);
         W:=New(AlgEtQWECM);
@@ -651,6 +652,28 @@ end intrinsic;
             I:=RandomUnit(A)*w(c);
             assert I@@w eq c;
             assert #[ d : d in Classes(W) | IsWeaklyEquivalent(w(d),I) ] eq 1;
+        end for;
+    end for;
+    printf ".";
+
+    // WeakEquivalenceClassMonoidAbstract reads only the overorders and their WKICM_bar: in a fresh
+    // algebra (PopulateWKICM_bar, which does not build WKICM with one singular prime), after WKICM,
+    // and after LoadWKICM; with 1 and 2 singular primes.
+    for f in [ x^3+31*x^2+43*x+77, x^4-1000*x^3-1000*x^2-1000*x-1000 ] do
+        E1:=EquationOrder(EtaleAlgebra(f));
+        W1,w1:=WeakEquivalenceClassMonoidAbstract(E1);
+        assert assigned E1`WKICM_barPopulated;
+        assert #SingularPrimes(E1) gt 1 or not assigned E1`WKICM;
+        E2:=EquationOrder(EtaleAlgebra(f));
+        wk2:=WKICM(E2);
+        W2,w2:=WeakEquivalenceClassMonoidAbstract(E2);
+        E3:=LoadWKICM(PrintWKICM(E2));
+        W3,w3:=WeakEquivalenceClassMonoidAbstract(E3);
+        assert #W1 eq #wk2 and #W2 eq #wk2 and #W3 eq #wk2 and #WKICM(E1) eq #wk2;
+        for t in [ <W1,w1,E1>, <W2,w2,E2>, <W3,w3,E3> ] do
+            W,w,E:=Explode(t);
+            assert forall{ c : c in Classes(W) | Order(w(c)) eq E and w(c)@@w eq c };
+            assert #{ MultiplicatorRing(w(c)) : c in Classes(W) } eq #OverOrders(E);
         end for;
     end for;
     printf ".";

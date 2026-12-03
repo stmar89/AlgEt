@@ -595,15 +595,12 @@ sum_of_lattices_hnf:=function(Xs : extra:=[])
     return hnf(M),d;
 end function;
 
-meet_hnf:=function(X1,X2)
-// Given two orders or fractional ideals (or one of each) in the same algebra, returns H and d as in
-// lattice_hnf for the intersection of their lattices.
-// The intersection depends only on the lattices: when the hash of X is known, the HNF of its
-// lattice is read from the hash; otherwise the integer matrix of its working Z-basis is used (see
-// hnf_of with Compute:=false).
-    N:=AbsoluteDimension(Algebra(X1));
-    M1,d1:=hnf_of(X1 : Compute:=false);
-    M2,d2:=hnf_of(X2 : Compute:=false);
+meet_hnf_dM:=function(M1,d1,M2,d2)
+// Given square integer matrices M1 and M2 of full rank and positive integers d1 and d2, returns H
+// and d as in lattice_hnf for the intersection of the lattices spanned by the rows of (1/d1)*M1 and
+// of (1/d2)*M2, with d = LCM(d1,d2), not necessarily the denominator of the intersection. For a
+// chain of intersections whose intermediate lattices are not needed as objects (see WKICM).
+    N:=Ncols(M1);
     d:=LCM(d1,d2);
     MI:=(d div d1)*M1;
     MJ:=(d div d2)*M2;
@@ -613,6 +610,17 @@ meet_hnf:=function(X1,X2)
     // The HNF of the intersection is the lower-right quadrant of M: a block of a matrix in HNF is
     // in HNF.
     return Matrix(N,N,[M[i,j] : i,j in [N+1..2*N]]),d;
+end function;
+
+meet_hnf:=function(X1,X2)
+// Given two orders or fractional ideals (or one of each) in the same algebra, returns H and d as in
+// lattice_hnf for the intersection of their lattices.
+// The intersection depends only on the lattices: when the hash of X is known, the HNF of its
+// lattice is read from the hash; otherwise the integer matrix of its working Z-basis is used (see
+// hnf_of with Compute:=false).
+    M1,d1:=hnf_of(X1 : Compute:=false);
+    M2,d2:=hnf_of(X2 : Compute:=false);
+    return meet_hnf_dM(M1,d1,M2,d2);
 end function;
 
 products_hnf:=function(gens,X : Exact:=false, A:=0, dg:=1)

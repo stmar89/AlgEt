@@ -36,7 +36,7 @@ declare attributes AlgEtQOrd:   WKICM,
                                 WKICM_bar;
 import "LowCohenMacaulayType.m" : wkicm_bar_CM_type2;
 import "OverOrders.m" : store_overorders;
-import "Lattices.m" : sum_of_lattices_hnf, lattice_hnf;
+import "Lattices.m" : sum_of_lattices_hnf, lattice_hnf, hnf_of, meet_hnf_dM;
 import "Quotients.m" : quotient_vs_data;
 import "Idl.m" : all_but_one;
 
@@ -644,29 +644,83 @@ intrinsic WKICM(E::AlgEtQOrd)->SeqEnum[AlgEtQIdl]
             // The multiplicator ring of a class J in wk depends only on the multiplicator rings of
             // its local parts: J is locally equal at each P in pp to its local part, an ideal
             // whose multiplicator ring R_P contains E+P^kO, and E is maximal at the primes not in
-            // pp; so (J:J) is the intersection of the R_P. We compute it (ColonIdeal(J,J) and the
-            // lookup among the known orders) only for the first J with given R_P's, and assign it
-            // to the others: for every J it took about a third of WKICM_4.14 (2026-11-30).
+            // pp; so R_P is equal to the maximal order O away from P, and (J:J) is the
+            // intersection of the R_P. We compute it once for each combination (key) of R_P's,
+            // which gives a new overorder of E each time, and assign it to the other J with the
+            // same key. The intersection is computed on the HNFs of the lattices (see
+            // meet_hnf_dM), and only the final one is made an order (Order, which looks it up
+            // among the known orders): it was the colon (J:J), about 5 times slower per key in
+            // dimension 8 (2026-12-03). The keys follow the order of CartesianProduct in
+            // patch_local_parts (the last prime changes fastest): the intersections of the first
+            // m local rings of the last computed key are kept in pref[m], so that a new key costs
+            // about one intersection, instead of #pp-1. The R_P equal to O are skipped
+            // (pref[m] is false while all the local rings up to m are O).
             // mr_pos[ip][i] is the position of the multiplicator ring of wk_pp[ip][i] among the
             // distinct ones of wk_pp[ip] (the classes of WKICM(EP) carry it: WKICM_bar and WKICM
-            // set it), and positions[j] gives the local parts of wk[j] (see patch_local_parts).
+            // set it), mr_hnf[ip] contains their HNFs <H,d> (false for O), and positions[j] gives
+            // the local parts of wk[j] (see patch_local_parts).
+            A:=Algebra(E);
+            O:=MaximalOrder(A); // already computed by local_orders
+            // For each singular prime pp[ip]: the distinct local multiplicator rings, the position
+            // of the ring of each local class among them, and the HNF of each ring.
             mr_pos:=[];
+            mr_hnf:=[];
             for wk_P in wk_pp do
-                mr_P:={@ MultiplicatorRing(I) : I in wk_P @};
+                mr_P:={@ MultiplicatorRing(I) : I in wk_P @}; // the distinct local rings
                 Append(~mr_pos,[ Index(mr_P,MultiplicatorRing(I)) : I in wk_P ]);
+                hnfs:=[* *]; // a list: false for O, <H,d> for the others
+                for R in mr_P do
+                    if R eq O then
+                        Append(~hnfs,false); // the intersection with O changes nothing
+                    else
+                        H,d:=hnf_of(R);
+                        Append(~hnfs,<H,d>);
+                    end if;
+                end for;
+                Append(~mr_hnf,hnfs);
             end for;
-            mr_of_key:=AssociativeArray();
+            mr_of_key:=AssociativeArray(); // key -> (J:J) of the classes J with that key
+            last_key:=[]; // the last key whose intersection was computed
+            pref:=[* *]; // pref[m]: intersection of the first m local rings of last_key (false: O)
             for j->I in wk do
+                // key[ip]: the position of the local multiplicator ring of I at pp[ip]
                 key:=[ mr_pos[ip][positions[j][ip]] : ip in [1..#pp] ];
                 is_def,S:=IsDefined(mr_of_key,key);
-                if is_def then
-                    J:=I; // the same object: attributes cannot be assigned to the loop variable
-                    J`MultiplicatorRing:=S;
-                    assert2 MultiplicatorRing(Ideal(E,ZBasis(J))) eq S; // on a fresh copy
-                else
-                    S:=MultiplicatorRing(I); // calls IsKnownOrder
+                if not is_def then
+                    // m0: the first prime where key differs from last_key; pref[1..m0-1] hold
+                    // for key too, and are reused
+                    m0:=1;
+                    while m0 le #last_key and key[m0] eq last_key[m0] do
+                        m0+:=1;
+                    end while;
+                    // the intersections of the first m local rings of key, for m from m0 on
+                    for m in [m0..#pp] do
+                        loc:=mr_hnf[m][key[m]]; // the local ring at pp[m] (false: O)
+                        prev:=m eq 1 select false else pref[m-1]; // first m-1 rings (false: O)
+                        if loc cmpeq false then
+                            cur:=prev; // the intersection with O changes nothing
+                        elif prev cmpeq false then
+                            cur:=loc; // the rings before were all O
+                        else
+                            H,d:=meet_hnf_dM(prev[1],prev[2],loc[1],loc[2]);
+                            cur:=<H,d>;
+                        end if;
+                        pref[m]:=cur;
+                    end for;
+                    last_key:=key;
+                    cur:=pref[#pp]; // the intersection of all the local rings, that is, (J:J)
+                    if cur cmpeq false then
+                        S:=O; // all the local rings are O
+                    else
+                        // the only order created for the key: Order looks it up among the known
+                        // orders, and creates it if it is new
+                        S:=Order(A,cur[1],cur[2] : HNF, Check:=0);
+                    end if;
                     mr_of_key[key]:=S;
                 end if;
+                J:=I; // the same object: attributes cannot be assigned to the loop variable
+                J`MultiplicatorRing:=S;
+                assert2 MultiplicatorRing(Ideal(E,ZBasis(J))) eq S; // on a fresh copy
                 if not oo_known then
                     Include(~oo_E,S);
                 end if;
@@ -760,6 +814,21 @@ end intrinsic;
         E2:=EquationOrder(K2);
         assert #WKICM(E2) eq #wk;
         assert [ #S`WKICM_bar : S in OverOrders(E2) ] eq [ #S`WKICM_bar : S in oo ];
+    end for;
+
+    // With several singular primes, WKICM computes the multiplicator rings of the classes as the
+    // intersections of the local ones: we check them on fresh copies of the ideals, with 3 and 4
+    // singular primes. The class of the maximal order has only maximal local multiplicator rings.
+    for f in [ x^4+291*x^3-988*x^2-1000*x-1000, (x^2+5)*(x^2+20) ] do
+        K:=EtaleAlgebra(f);
+        E:=EquationOrder(K);
+        assert #SingularPrimes(E) ge 3;
+        wk:=WKICM(E);
+        mrs:=[ MultiplicatorRing(I) : I in wk ];
+        assert forall{ i : i in [1..#wk] | MultiplicatorRing(Ideal(E,ZBasis(wk[i]))) eq mrs[i] };
+        assert MaximalOrder(K) in mrs;
+        K2:=EtaleAlgebra(f); // a new algebra, so that nothing is computed yet
+        assert #Set(mrs) eq #FindOverOrders(EquationOrder(K2));
     end for;
 
     // WKICM_bar of an order with Cohen-Macaulay type >= 3 and at least 2 singular primes glues

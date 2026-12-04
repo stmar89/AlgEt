@@ -28,40 +28,62 @@
 
 freeze;
 
+// Who writes what:
+//  - TotallyRealUnitGroup and TotallyRealPositiveUnitGroup: the intrinsics with the same names, as
+//    <group, GRH, US>, where GRH says whether GRH was assumed (see valid_for in PicardGroup.m) and
+//    US is the unit group of the order of which the group is a subgroup (see is_stored).
 declare attributes AlgEtQ:TotallyRealSubAlgebra;
 declare attributes AlgEtQOrd:TotallyRealUnitGroup;
 declare attributes AlgEtQOrd:TotallyRealPositiveUnitGroup;
 
-import "PicardGroup.m" : conductor_sequence;
+import "PicardGroup.m" : conductor_sequence, valid_for;
 import "ComplexConj.m" : component_types;
 
-units_of_S_in_units_of_O:=function(S)
-// Given an order S, returns US,uS:=UnitGroup(S) and the unit group UK,uK of the maximal order, such
-// that US is a subgroup of UK. No unit of S is computed: for a non-maximal S, UnitGroup(S) is the
-// kernel of a map from UK (see conductor_sequence in PicardGroup.m). This matters when the
-// index of US in UK is huge: then the units of S have huge exponents on the generators of UK, and
-// they cannot be written down as elements of the algebra.
-    US,uS:=UnitGroup(S);
+units_of_S_in_units_of_O:=function(S, GRH)
+// Given an order S, returns US,uS:=UnitGroup(S : GRH:=GRH) and the unit group UK,uK of the maximal
+// order, such that US is a subgroup of UK. No unit of S is computed: for a non-maximal S,
+// UnitGroup(S) is the kernel of a map from UK (see conductor_sequence in PicardGroup.m). This
+// matters when the index of US in UK is huge: then the units of S have huge exponents on the
+// generators of UK, and they cannot be written down as elements of the algebra.
+    US,uS:=UnitGroup(S : GRH:=GRH);
     if IsMaximal(S) then
         return US,uS,US,uS;
     end if;
-    data:=conductor_sequence(S,false); // already computed by UnitGroup(S)
+    data:=conductor_sequence(S,GRH); // already computed by UnitGroup(S)
+    if not IsIdentical(US,data`K) then
+        // US was computed under GRH, from a record that was replaced later by one computed
+        // without GRH (e.g. by IsPrincipal without GRH): the unit group without GRH, computed
+        // from the new record, holds also under GRH
+        assert GRH and not data`GRH;
+        US,uS:=UnitGroup(S);
+    end if;
     assert IsIdentical(US,data`K); // US is the subgroup data`K of data`UO
     return US,uS,data`UO,data`uO;
 end function;
 
-totally_real_units_data:=function(S)
+totally_real_units_data:=function(S, GRH)
 // Given an order S in an étale algebra K, returns the totally real subalgebra F of K with its
 // embedding FtoK, the unit group UF,uF of the maximal order of F, US:=UnitGroup(S),
 // and the unit group UK,uK of the maximal order of K, of which US is a subgroup (see
-// units_of_S_in_units_of_O). Shared by TotallyRealUnitGroup and TotallyRealPositiveUnitGroup.
+// units_of_S_in_units_of_O). The unit groups are computed with the parameter GRH. Shared by
+// TotallyRealUnitGroup and TotallyRealPositiveUnitGroup.
     K:=Algebra(S);
     F,FtoK:=TotallyRealSubAlgebra(K);
     OF:=MaximalOrder(F); // computing OF is not optimal, and possibly avoidable
                          // on the other hand, to compute US, one needs OK
-    UF,uF:=UnitGroup(OF); // uF:UF->F
-    US,_,UK,uK:=units_of_S_in_units_of_O(S); // US is a subgroup of UK
+    UF,uF:=UnitGroup(OF : GRH:=GRH); // uF:UF->F
+    US,_,UK,uK:=units_of_S_in_units_of_O(S,GRH); // US is a subgroup of UK
     return F,FtoK,UF,uF,US,UK,uK;
+end function;
+
+is_stored:=function(stored, S, GRH)
+// Given the value stored in the attribute TotallyRealUnitGroup or TotallyRealPositiveUnitGroup of
+// S, whether it can be returned when GRH is asked: if it is valid under GRH (see valid_for), and
+// if it is a subgroup of the group returned by UnitGroup(S : GRH:=GRH). The latter changes when a
+// unit group computed under GRH is computed again without GRH: the old subgroup is not a subgroup
+// of the new group. UnitGroup is cheap here: a stored result valid for GRH implies that a stored
+// unit group valid for GRH exists.
+    return valid_for(stored[2],GRH) and IsIdentical(stored[3],UnitGroup(S : GRH:=GRH));
 end function;
 
 meet_in_US:=function(H, US, UK)
@@ -303,41 +325,42 @@ end intrinsic;
 // Totally Real Units
 //////////////////////////
 
-/// Given an order $S$ in an étale algebra, returns the group of totally real units of $S$, as a subgroup of $S^*$.
-intrinsic TotallyRealUnitGroup(S::AlgEtQOrd) -> Grp
-{Given an order S in an étale algebra, returns the group of totally real units of S, as a subgroup of S^*.}
-    if not assigned S`TotallyRealUnitGroup then
-        F,FtoK,UF,uF,US,UK,uK:=totally_real_units_data(S);
+/// Given an order $S$ in an étale algebra, returns the group of totally real units of $S$, as a subgroup of $S^*$. The parameter `GRH` (default false) can be set to true to assume GRH: it is passed to `UnitGroup`. The output is stored in $S$: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.
+intrinsic TotallyRealUnitGroup(S::AlgEtQOrd : GRH:=false) -> Grp
+{Given an order S in an étale algebra, returns the group of totally real units of S, as a subgroup of S^*. The parameter GRH (default false) can be set to true to assume GRH: it is passed to UnitGroup. The output is stored in S: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.}
+    if not assigned S`TotallyRealUnitGroup or not is_stored(S`TotallyRealUnitGroup,S,GRH) then
+        F,FtoK,UF,uF,US,UK,uK:=totally_real_units_data(S,GRH);
         UFtoUK:=hom< UF->UK | [ (FtoK(uF(UF.i))@@uK) : i in [1..Ngens(UF)]]>;
-        S`TotallyRealUnitGroup:=meet_in_US(Image(UFtoUK),US,UK);
+        S`TotallyRealUnitGroup:=<meet_in_US(Image(UFtoUK),US,UK),GRH,US>;
     end if;
-    return S`TotallyRealUnitGroup;
+    return S`TotallyRealUnitGroup[1];
 end intrinsic;
 
 //////////////////////////
 // Totally Real Positive Units
 //////////////////////////
 
-debug_test:=function(S,S_tot_pos_in_US)
+debug_test:=function(S,S_tot_pos_in_US,GRH)
 // A costly test of the totally positive units of S, which does not use the signs at the real
 // places. The totally positive units are totally real, and the squares of the totally real units
 // are totally positive: so whether a totally real unit is totally positive depends only on its
 // class modulo the squares of the totally real units, in a finite group. Each class is tested on a
 // representative with the exact IsTotallyRealPositive. The units are written down as elements of
-// the algebra: this fails when they are too large.
-    US,uS:=UnitGroup(S); //uS:US->S
-    T:=TotallyRealUnitGroup(S);
+// the algebra: this fails when they are too large. With the same GRH as the caller: the groups
+// are subgroups of the same UnitGroup(S).
+    US,uS:=UnitGroup(S : GRH:=GRH); //uS:US->S
+    T:=TotallyRealUnitGroup(S : GRH:=GRH);
     squares:=[ 2*T.i : i in [1..Ngens(T)] ];
     Q,q:=quo< T | squares >; // q:T->Q
     tot_pos:=[ g@@q : g in Q | IsTotallyRealPositive(uS(US!(g@@q))) ];
     return sub< US | [ US!g : g in squares cat tot_pos ] > eq S_tot_pos_in_US;
 end function;
 
-/// Given an order $S$ in an étale algebra, returns the group of totally positive units of $S$, as a subgroup of $S^*$. The signs of the units at the real places are computed exactly.
-intrinsic TotallyRealPositiveUnitGroup(S::AlgEtQOrd) -> Grp
-{Given an order S in an étale algebra, returns the group of totally positive units of S, as a subgroup of S^*. The signs of the units at the real places are computed exactly.}
-    if not assigned S`TotallyRealPositiveUnitGroup then
-        F,FtoK,UF,uF,US,UK,uK:=totally_real_units_data(S);
+/// Given an order $S$ in an étale algebra, returns the group of totally positive units of $S$, as a subgroup of $S^*$. The signs of the units at the real places are computed exactly. The parameter `GRH` (default false) can be set to true to assume GRH: it is passed to `UnitGroup`. The output is stored in $S$: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.
+intrinsic TotallyRealPositiveUnitGroup(S::AlgEtQOrd : GRH:=false) -> Grp
+{Given an order S in an étale algebra, returns the group of totally positive units of S, as a subgroup of S^*. The signs of the units at the real places are computed exactly. The parameter GRH (default false) can be set to true to assume GRH: it is passed to UnitGroup. The output is stored in S: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.}
+    if not assigned S`TotallyRealPositiveUnitGroup or not is_stored(S`TotallyRealPositiveUnitGroup,S,GRH) then
+        F,FtoK,UF,uF,US,UK,uK:=totally_real_units_data(S,GRH);
         OF:=MaximalOrder(F);
         if IsIdentical(S,OF) then
             // S is the maximal order of a totally real algebra (F = K): the totally positive units
@@ -351,13 +374,13 @@ intrinsic TotallyRealPositiveUnitGroup(S::AlgEtQOrd) -> Grp
         else
             // the totally positive units of S are those of the maximal order of F which lie in S:
             // they are computed, and stored, in OF once for all the orders of K
-            T:=TotallyRealPositiveUnitGroup(OF);
+            T:=TotallyRealPositiveUnitGroup(OF : GRH:=GRH);
             S_tot_pos_in_US:=meet_in_US(sub<UK| [ (UF!T.i)@uF@FtoK@@uK : i in [1..Ngens(T)] ]>,US,UK);
         end if;
-        assert3 debug_test(S,S_tot_pos_in_US);
-        S`TotallyRealPositiveUnitGroup:=S_tot_pos_in_US;
+        assert3 debug_test(S,S_tot_pos_in_US,GRH);
+        S`TotallyRealPositiveUnitGroup:=<S_tot_pos_in_US,GRH,US>;
     end if;
-    return S`TotallyRealPositiveUnitGroup;
+    return S`TotallyRealPositiveUnitGroup[1];
 end intrinsic;
 
 /* TESTS
@@ -562,9 +585,9 @@ end intrinsic;
     TpE:=TotallyRealPositiveUnitGroup(E);
     OF:=MaximalOrder(F);
     assert assigned OF`TotallyRealPositiveUnitGroup;
-    T:=OF`TotallyRealPositiveUnitGroup;
+    T:=OF`TotallyRealPositiveUnitGroup[1];
     TpO:=TotallyRealPositiveUnitGroup(O);
-    assert IsIdentical(OF`TotallyRealPositiveUnitGroup,T);
+    assert IsIdentical(OF`TotallyRealPositiveUnitGroup[1],T);
     UF,uF:=UnitGroup(OF);
     assert forall{ j : j in [1..Ngens(T)] | IsTotallyRealPositive(uF(UF!T.j)) };
     UO,uO:=UnitGroup(O);
@@ -592,6 +615,49 @@ end intrinsic;
     Tp:=TotallyRealPositiveUnitGroup(O);
     assert TotallyRealUnitGroup(O) eq U and Invariants(Tp) eq [0,0,0];
     assert forall{ j : j in [1..Ngens(Tp)] | IsTotallyRealPositive(u(U!Tp.j)) };
+    printf ".";
+    // The parameter GRH is passed to UnitGroup, and the groups are stored with it: a group computed
+    // under GRH is computed again when it is asked without GRH, and a group computed without GRH is
+    // returned also under GRH. The groups are subgroups of UnitGroup(S) with the same GRH, also
+    // after the unit group is computed again. In fresh algebras: the unit groups are stored.
+    SetAssertions(2);
+    for i in [1,2] do
+        K:=EtaleAlgebra((x^2+5)*(x^2-2)*(x^2-3));
+        S:=i eq 1 select EquationOrder(K) else MaximalOrder(K);
+        T1:=TotallyRealUnitGroup(S : GRH:=true);
+        Tp1:=TotallyRealPositiveUnitGroup(S : GRH:=true);
+        U1,u1:=UnitGroup(S : GRH:=true);
+        assert Tp1 subset T1 and T1 subset U1;
+        assert forall{ g : g in Generators(Tp1) | IsTotallyRealPositive(u1(U1!g)) };
+        T2:=TotallyRealUnitGroup(S);
+        Tp2:=TotallyRealPositiveUnitGroup(S);
+        U2,u2:=UnitGroup(S);
+        assert not IsIdentical(T1,T2) and not IsIdentical(Tp1,Tp2) and not IsIdentical(U1,U2);
+        assert Tp2 subset T2 and T2 subset U2;
+        assert IsIdentical(T2,TotallyRealUnitGroup(S : GRH:=true));
+        assert IsIdentical(Tp2,TotallyRealPositiveUnitGroup(S : GRH:=true));
+        assert Invariants(T1) eq Invariants(T2) and Invariants(Tp1) eq Invariants(Tp2);
+        assert forall{ g : g in Generators(Tp2) | IsTotallyRealPositive(u2(U2!g)) };
+    end for;
+    // A unit group computed under GRH, whose conductor sequence is then computed again without GRH
+    // by IsPrincipal (the class number of O is 1, so an ideal of S which is not principal reaches
+    // it): the groups asked under GRH are subgroups of UnitGroup(S : GRH:=true).
+    K:=EtaleAlgebra((x^2+1)*(x^2-2));
+    S:=Order([2*PrimitiveElement(K)]);
+    P,p:=PicardGroup(S : GRH:=true);
+    assert #PicardGroup(MaximalOrder(K) : GRH:=true) eq 1 and #P eq 8;
+    _:=UnitGroup(S : GRH:=true);
+    assert not IsPrincipal(p(P.1));
+    T:=TotallyRealUnitGroup(S : GRH:=true);
+    Tp:=TotallyRealPositiveUnitGroup(S : GRH:=true);
+    U,u:=UnitGroup(S : GRH:=true);
+    assert Tp subset T and T subset U and Invariants(T) eq Invariants(TotallyRealUnitGroup(S));
+    assert forall{ g : g in Generators(Tp) | IsTotallyRealPositive(u(U!g)) };
+    // debug_test (assert3) with GRH
+    SetAssertions(3);
+    K:=EtaleAlgebra([NumberField(f) : f in [x^3-2,x^2+1,x^2-2]]);
+    Tp:=TotallyRealPositiveUnitGroup(EquationOrder(K) : GRH:=true);
+    SetAssertions(1);
     printf ".";
     printf " all good!";
 */

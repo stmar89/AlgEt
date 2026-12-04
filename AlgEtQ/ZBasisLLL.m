@@ -94,9 +94,9 @@ end intrinsic;
 intrinsic ReplaceZBasis(S::AlgEtQOrd, zb::SeqEnum[AlgEtQElt] : Force:=false)
 {Replaces the stored Z-basis of S with the given Z-basis zb of the same lattice, if it is smaller: if the integer matrix of its coordinates (multiplied by their common denominator) has at most 3/4 of the bits of the one of the stored Z-basis. With Force:=true it is always replaced. The stored Z-basis of orders, ideals and modules is replaced only in this way (also by the package itself, e.g. when the Hermite normal form is computed for the hash, and by ZBasisLLL): with SetVerbose("ZBasis",1) every replacement which is not forced is printed.}
     A:=Algebra(S);
-    require #zb eq AbsoluteDimension(A) and Universe(zb) cmpeq A : "zb must be a Z-basis in the algebra of S";
+    require #zb eq AbsoluteDimension(A) and Universe(zb) cmpeq A : "The sequence zb must be a Z-basis in the algebra of S.";
     H,d:=lattice_hnf(zb);
-    require Nrows(H) eq #zb and hash_from_hnf(H,d) eq myHash(S) : "zb must be a Z-basis of S";
+    require Nrows(H) eq #zb and hash_from_hnf(H,d) eq myHash(S) : "The sequence zb must be a Z-basis of S.";
     _:=replace_zbasis_if_smaller(S,zb_from_seq(A,zb) : Force:=Force);
 end intrinsic;
 
@@ -104,9 +104,9 @@ end intrinsic;
 intrinsic ReplaceZBasis(S::AlgEtQIdl, zb::SeqEnum[AlgEtQElt] : Force:=false)
 { " } // "
     A:=Algebra(S);
-    require #zb eq AbsoluteDimension(A) and Universe(zb) cmpeq A : "zb must be a Z-basis in the algebra of S";
+    require #zb eq AbsoluteDimension(A) and Universe(zb) cmpeq A : "The sequence zb must be a Z-basis in the algebra of S.";
     H,d:=lattice_hnf(zb);
-    require Nrows(H) eq #zb and hash_from_hnf(H,d) eq myHash(S) : "zb must be a Z-basis of S";
+    require Nrows(H) eq #zb and hash_from_hnf(H,d) eq myHash(S) : "The sequence zb must be a Z-basis of S.";
     _:=replace_zbasis_if_smaller(S,zb_from_seq(A,zb) : Force:=Force);
 end intrinsic;
 
@@ -117,7 +117,7 @@ end intrinsic;
 /// Given an element $x$ and a fractional ideal $J$ in the same algebra, returns an element of $x+J$ with small coordinates. It is obtained by subtracting from $x$ the element of $J$ whose coordinates with respect to the stored $\mathbb{Z}$-basis of $J$ are the coordinates of $x$ rounded to the nearest integers. The stored $\mathbb{Z}$-basis of $J$ is first replaced by an LLL-reduced one, see `ZBasisLLL`. With the vararg `Canonical:=true` (default `false`) the $\mathbb{Z}$-basis `ZBasisLLLFromHNF(J)` is used instead, which depends only on $J$: then the output depends only on $x+J$, and not on the stored $\mathbb{Z}$-basis of $J$. In both cases the output depends only on the class of $x$ modulo $J$ (given the $\mathbb{Z}$-basis), and it is $0$ if and only if $x$ is in $J$.
 intrinsic ShortElementModulo(x::AlgEtQElt, J::AlgEtQIdl : Canonical:=false) -> AlgEtQElt
 {Given an element x and a fractional ideal J in the same algebra, returns an element of x+J with small coordinates. It is obtained by subtracting from x the element of J whose coordinates with respect to the stored Z-basis of J are the coordinates of x rounded to the nearest integers. The stored Z-basis of J is first replaced by an LLL-reduced one, see ZBasisLLL. With the vararg Canonical:=true (default false) the Z-basis ZBasisLLLFromHNF(J) is used instead, which depends only on J: then the output depends only on x+J, and not on the stored Z-basis of J. In both cases the output depends only on the class of x modulo J (given the Z-basis), and it is 0 if and only if x is in J.}
-    require Algebra(x) cmpeq Algebra(J) : "the element and the ideal must be in the same algebra";
+    require Algebra(x) cmpeq Algebra(J) : "The element x and the ideal J must be in the same algebra.";
     if Canonical then
         zb:=ZBasisLLLFromHNF(J);
         Minv:=inclusion_matrix(J : att:="CanonicalZBasis");

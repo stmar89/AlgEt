@@ -39,7 +39,7 @@ import "Lattices.m" : int_matrix, MatrixAtoQ;
 /// A procedure that given an invertible fractional ideal $I$, stores in the attribute `Generators` of $I$ one or two elements of $I$ generating $I$. If $I$ has at most two generators, they are kept as they are (they might be zero-divisors), unless the vararg `Short` is set to true. Otherwise, the first one is `ShortElement(I)`, a non-zero-divisor, and the second one is chosen by a deterministic process, short modulo the first one: the output does not depend on the random state. With `Short`, the generators are computed in this way also when $I$ has at most two generators, which can be big also when $I$ is small (for example $x a$ and $x b$ for $I = x(a,b)$).
 intrinsic TwoGeneratingSet(I::AlgEtQIdl : Short:=false)
 {A procedure that given an invertible fractional ideal I, stores in the attribute Generators of I one or two elements of I generating I. If I has at most two generators, they are kept as they are (they might be zero-divisors), unless the vararg Short is set to true. Otherwise, the first one is ShortElement(I), a non-zero-divisor, and the second one is chosen by a deterministic process, short modulo the first one: the output does not depend on the random state. With Short, the generators are computed in this way also when I has at most two generators, which can be big also when I is small (for example x*a and x*b for I = x*(a,b)).}
-    require IsInvertible(I) : "the ideal must be invertible";
+    require IsInvertible(I) : "The ideal I must be invertible.";
     if #Generators(I) gt 2 or Short then
         a:=ShortElement(I);
         S:=Order(I);

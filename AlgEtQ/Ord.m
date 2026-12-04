@@ -45,7 +45,7 @@ declare attributes AlgEtQ : MaximalOrder,
                                                       // the algebra, see Discriminant for orders
                            KnownOrders; // An indexed set containing all the orders in the algebra
                                         // constructed so far.
-                                        // We store them, because to avoid creating multiple copies
+                                        // We store them to avoid creating multiple copies
                                         // of the same order. In particular, this is more efficient
                                         // for the attributes. Looking up an order in it uses the
                                         // intrinsic Hash for orders. The attribute is populated at
@@ -93,7 +93,7 @@ end intrinsic;
 /// In MAGMA, orders have type `AlgEtQOrd`. Elements will always be considered as elements of the algebra.
 
 ///## Creation
-/// Whenever we create an order, we populate the attributes `Generators` and `ZBasis`.
+/// Whenever we create an order, we populate the attribute `ZBasis`. The attribute `Generators` is populated if the order is created from at most as many generators as the dimension of the algebra, which are then kept; otherwise `Generators` returns the $\mathbb{Z}$-basis.
 /// The stored $\mathbb{Z}$-basis of a new order (the working one, see `ZBasis`) is LLL-reduced (see `ZBasisLLL`): it is the LLL reduction of the Hermite normal form of the lattice or, when `Order` is given a $\mathbb{Z}$-basis (as many elements as the dimension of the algebra with `Check:=0`, or a square matrix), of this basis, whichever has the smaller entries. A square matrix declared LLL-reduced with the parameter `LLL` (or `Canonical`) is kept as it is. If the order is already known (see the attribute `KnownOrders` below), the known order is returned as it is, with its own stored $\mathbb{Z}$-basis. The complex conjugate of an order (see `ComplexConjugate`) and the orders loaded with `LoadWKICM` keep the conjugate and the saved $\mathbb{Z}$-basis, respectively, as they are.
 /// The Hermite normal form of the numerators of the coordinates of a $\mathbb{Z}$-basis, divided by their common denominator, uniquely determines the order, and it is used for hashing it (see below).
 
@@ -246,9 +246,9 @@ closure_hnf:=function(A,H,d,Check,integral)
     return 3,H,d;
 end function;
 
-/// Returns the order generated as an algebra over $\mathbb{Z}$ by a given sequence of elements. The parameter `Check` (default $100$) determines how many times the program tries to obtain a multiplicatively closed lattice by adding the product of the given generators. If `Check` is $0$ then this step is skipped: the $\mathbb{Z}$-span of the given elements is assumed to be closed under multiplication, which is not verified, and it is returned as an order. The parameter `CheckIsKnownOrder` determines whether the program checks if the order is already known, i.e. in the attribute `KnownOrders` of the algebra. The default value is true. The stored $\mathbb{Z}$-basis is LLL reduced.
+/// Returns the order generated as an algebra over $\mathbb{Z}$ by a given sequence of elements. The parameter `Check` (default $100$) determines how many times the program tries to obtain a multiplicatively closed lattice by adding the product of the given generators. If `Check` is $0$ then this step is skipped: the $\mathbb{Z}$-span of the given elements is assumed to be closed under multiplication, which is not verified, and it is returned as an order. The parameter `CheckIsKnownOrder` determines whether the program checks if the order is already known, i.e. in the attribute `KnownOrders` of the algebra. The default value is true. The stored $\mathbb{Z}$-basis is LLL-reduced.
 intrinsic Order( gens::SeqEnum[AlgEtQElt] : Check:=100 , CheckIsKnownOrder:=true ) -> AlgEtQOrd
-{Returns the order generated as an algebra over ZZ by a given sequence of elements. The parameter Check (default 100) determines how many times the program tries to obtain a multiplicatively closed lattice by adding the product of the given generators. If Check is 0 then this step is skipped: the ZZ-span of the given elements is assumed to be closed under multiplication, which is not verified, and it is returned as an order. The vararg CheckIsKnownOrder determines whether the program checks if the order is already known, i.e. in the attribute KnownOrders of the algebra. The default value is true. The stored ZBasis is LLL-reduced.}
+{Returns the order generated as an algebra over ZZ by a given sequence of elements. The parameter Check (default 100) determines how many times the program tries to obtain a multiplicatively closed lattice by adding the product of the given generators. If Check is 0 then this step is skipped: the ZZ-span of the given elements is assumed to be closed under multiplication, which is not verified, and it is returned as an order. The parameter CheckIsKnownOrder determines whether the program checks if the order is already known, i.e. in the attribute KnownOrders of the algebra. The default value is true. The stored ZBasis is LLL-reduced.}
     A:=Universe(gens);
     dim:=AbsoluteDimension(A);
     // We remove duplicates, which matter when the generators are used as they are: in the closure
@@ -271,7 +271,7 @@ intrinsic Order( gens::SeqEnum[AlgEtQElt] : Check:=100 , CheckIsKnownOrder:=true
         // the order generated by the lattice spanned by gens0
         H,d:=lattice_hnf(gens0);
         code,H,d:=closure_hnf(A,H,d,Check,func< | forall{g : g in gens | IsIntegral(g) } >);
-        require code ne 1 : "The elements are not all integral, hence do not generate an order.";
+        require code ne 1 : "The elements must all be integral to generate an order.";
         if code eq 2 then
             error "The algebra over ZZ generated by the given set is not a full ZZ-lattice in the étale algebra.";
         elif code eq 3 then
@@ -291,12 +291,12 @@ intrinsic Order( gens::SeqEnum[AlgEtQElt] : Check:=100 , CheckIsKnownOrder:=true
     else
     // We assume that gens is a Z-basis of a multiplicatively closed lattice: it is the working
     // Z-basis, which create_order LLL-reduces.
-        require #gens eq dim : "with Check:=0 at least as many elements as the dimension are needed";
+        require #gens eq dim : "With Check:=0 at least as many elements as the dimension of the algebra must be given.";
         return create_order(A : Z:=zb_from_seq(A,gens), gens:=gens, CheckIsKnownOrder:=CheckIsKnownOrder);
     end if;
 end intrinsic;
 
-/// Given an étale algebra $A$, an integer matrix $M$ with as many columns as the absolute dimension of $A$, and a positive integer $d$, returns the order whose underlying lattice is spanned over $\mathbb{Z}$ by the elements whose absolute coordinates are the rows of $\frac{1}{d}M$, which must span a lattice of full rank. The parameter `Check` (default $100$) is as for `Order` of a sequence of elements: if it is positive, the output is the order generated by the lattice as an algebra over $\mathbb{Z}$, computed with at most `Check` steps; if it is $0$, the lattice is assumed to be an order, which is not verified (except at assertion level 2). As for `Order` of a sequence of elements, the stored $\mathbb{Z}$-basis is LLL-reduced (see `ZBasisLLL`): it is the LLL reduction of the rows of $\frac{1}{d}M$, if $M$ is square and the lattice is an order, or of the Hermite normal form, whichever has the smaller entries. The parameters `HNF`, `LLL` and `Canonical` (default false) describe a square $M$, and are not verified: with `HNF:=true`, $M$ is in Hermite normal form (as returned by `HermiteForm`), and the hash of the order is read from it; with `LLL:=true`, its rows are LLL-reduced: they are kept as the stored $\mathbb{Z}$-basis, which `ZBasisLLL` does not reduce again (so `ZBasisMatrix` gives back $M$, divided by the greatest common divisor of $d$ and of the entries of $M$); with `Canonical:=true`, the rows of $\frac{1}{d}M$ are the $\mathbb{Z}$-basis returned by `ZBasisLLLFromHNF`, the LLL reduction of the Hermite normal form (this implies `LLL:=true`). A wrong claim gives wrong results later: for example, a matrix which is not in Hermite normal form gives a wrong hash, with which equality of orders is silently wrong. The parameter `CheckIsKnownOrder` is as for `Order` of a sequence of elements: an order which is already known is returned as it is, with its own stored $\mathbb{Z}$-basis. The generators of the order are its $\mathbb{Z}$-basis.
+/// Given an étale algebra $A$, an integer matrix $M$ with as many columns as the absolute dimension of $A$, and a positive integer $d$, returns the order whose underlying lattice is spanned over $\mathbb{Z}$ by the elements whose absolute coordinates are the rows of $\frac{1}{d}M$, which must span a lattice of full rank. The parameter `Check` (default $100$) is as for `Order` of a sequence of elements: if it is positive, the output is the order generated by the lattice as an algebra over $\mathbb{Z}$, computed with at most `Check` steps; if it is $0$, the lattice is assumed to be an order, which is not verified (except at assertion level 2). As for `Order` of a sequence of elements, the stored $\mathbb{Z}$-basis is LLL-reduced (see `ZBasisLLL`): it is the LLL reduction of the rows of $\frac{1}{d}M$, if $M$ is square and the lattice is an order, or of the Hermite normal form, whichever has the smaller entries. The parameters `HNF`, `LLL` and `Canonical` (default false) describe a square $M$, and are not verified: with `HNF:=true`, $M$ is in Hermite normal form (as returned by `HermiteForm`, with integer entries), and the hash of the order is read from it; with `LLL:=true`, its rows are LLL-reduced: they are kept as the stored $\mathbb{Z}$-basis, which `ZBasisLLL` does not reduce again (so `ZBasisMatrix` gives back $M$, divided by the greatest common divisor of $d$ and of the entries of $M$); with `Canonical:=true`, the rows of $\frac{1}{d}M$ are the $\mathbb{Z}$-basis returned by `ZBasisLLLFromHNF`, the LLL reduction of the Hermite normal form (this implies `LLL:=true`). A wrong claim gives wrong results later: for example, a matrix which is not in Hermite normal form gives a wrong hash, with which equality of orders is silently wrong. The parameter `CheckIsKnownOrder` is as for `Order` of a sequence of elements: an order which is already known is returned as it is, with its own stored $\mathbb{Z}$-basis. The generators of the order are its $\mathbb{Z}$-basis.
 intrinsic Order(A::AlgEtQ, M::Mtrx, d::RngIntElt : HNF:=false, LLL:=false, Canonical:=false, Check:=100, CheckIsKnownOrder:=true) -> AlgEtQOrd
 {Given an étale algebra A, an integer matrix M with as many columns as the absolute dimension of A, and a positive integer d, returns the order whose underlying lattice is spanned over ZZ by the elements whose absolute coordinates are the rows of (1/d)*M, which must span a lattice of full rank. The parameter Check (default 100) is as for Order of a sequence of elements: if it is positive, the output is the order generated by the lattice as an algebra over ZZ, computed with at most Check steps; if it is 0, the lattice is assumed to be an order, which is not verified (except at assertion level 2). As for Order of a sequence of elements, the stored ZBasis is LLL-reduced (see ZBasisLLL): it is the LLL reduction of the rows of (1/d)*M, if M is square and the lattice is an order, or of the Hermite normal form, whichever has the smaller entries. The parameters HNF, LLL and Canonical (default false) describe a square M, and are not verified: with HNF:=true, M is in Hermite normal form (as returned by HermiteForm, with integer entries), and the hash of the order is read from it; with LLL:=true, its rows are LLL-reduced: they are kept as the stored ZBasis, which ZBasisLLL does not reduce again (so ZBasisMatrix gives back M, divided by the greatest common divisor of d and of the entries of M); with Canonical:=true, the rows of (1/d)*M are the ZBasis returned by ZBasisLLLFromHNF, the LLL reduction of the Hermite normal form (this implies LLL:=true). A wrong claim gives wrong results later: for example, a matrix which is not in Hermite normal form gives a wrong hash, with which equality of orders is silently wrong. The parameter CheckIsKnownOrder is as for Order of a sequence of elements: an order which is already known is returned as it is, with its own stored ZBasis. The generators of the order are its ZBasis.}
     dim:=assigned A`AbsoluteDimension select A`AbsoluteDimension else AbsoluteDimension(A);
@@ -306,14 +306,14 @@ intrinsic Order(A::AlgEtQ, M::Mtrx, d::RngIntElt : HNF:=false, LLL:=false, Canon
         // microseconds, against about 20 for the creation of an order in dimension 4). The entries
         // of an HNF are integers: like the rest of the claim, this is verified only at assertion
         // level 2 (BaseRing costs about 0.4 microseconds).
-        require Nrows(M) eq dim and Ncols(M) eq dim and d gt 0 : "the parameters HNF, LLL and Canonical describe a square matrix with as many columns as the absolute dimension of the algebra, and the denominator must be positive";
+        require Nrows(M) eq dim and Ncols(M) eq dim and d gt 0 : "If HNF, LLL or Canonical is set, the matrix must be a square matrix with as many columns as the absolute dimension of the algebra, and d must be positive.";
         assert2 BaseRing(M) cmpeq Integers();
         return create_order(A : H:=M, d:=d, CheckIsKnownOrder:=CheckIsKnownOrder);
     end if;
-    require Ncols(M) eq dim and BaseRing(M) cmpeq Integers() and d gt 0 : "the matrix must have integer entries and as many columns as the absolute dimension of the algebra, and the denominator must be positive";
+    require Ncols(M) eq dim and BaseRing(M) cmpeq Integers() and d gt 0 : "The matrix must have integer entries and as many columns as the absolute dimension of the algebra, and d must be positive.";
     LLL:=LLL or Canonical;
     square:=Nrows(M) eq dim;
-    require square or not (HNF or LLL) : "the parameters HNF, LLL and Canonical describe a square matrix";
+    require square or not (HNF or LLL) : "If HNF, LLL or Canonical is set, the matrix must be a square matrix.";
     // H, d as in lattice_hnf (d is not necessarily the denominator of the lattice): for the hash
     if HNF then
         // A square HNF without zero rows has full rank. That M is in HNF is not verified: a
@@ -321,7 +321,7 @@ intrinsic Order(A::AlgEtQ, M::Mtrx, d::RngIntElt : HNF:=false, LLL:=false, Canon
         H:=M;
     else
         H:=hnf(M);
-        require Nrows(H) eq dim : "the rows of the matrix must span a lattice of full rank";
+        require Nrows(H) eq dim : "The rows of the matrix must span a lattice of full rank.";
     end if;
     if Check gt 0 then
         // the order generated by the lattice, which contains 1 (see closure_hnf): the row of the
@@ -339,7 +339,7 @@ intrinsic Order(A::AlgEtQ, M::Mtrx, d::RngIntElt : HNF:=false, LLL:=false, Canon
             H1:=H1 div g;
         end if;
         code,H1,d1:=closure_hnf(A,H1,d1,Check,integral);
-        require code ne 1 : "The rows are not all integral, hence do not generate an order.";
+        require code ne 1 : "The rows must all be integral to generate an order.";
         if code eq 3 then
             error "The program failed to compute the Z-algebra generated by the rows. Try to increase the parameter Check.";
         end if;
@@ -367,13 +367,14 @@ intrinsic Order(A::AlgEtQ, M::Mtrx, d::RngIntElt : HNF:=false, LLL:=false, Canon
     return S;
 end intrinsic;
 
+/// Given an étale algebra and a tuple of orders in the components of the étale algebra, it generates the direct sum order.
 intrinsic Order(A::AlgEtQ , orders::Tup) -> AlgEtQOrd
 {Given an étale algebra and a tuple of orders in the components of the étale algebra, it generates the direct sum order.}
     nf,embs:=Components(A);
     // ISA, not Type(S) in {...}: the orders of cyclotomic and quadratic fields have the types
     // RngCyc and RngQuad, which are subtypes of RngOrd.
     require #nf eq #orders and forall{ i : i in [1..#orders] | NumberField(orders[i]) eq nf[i]} and
-forall{ S : S in orders | ISA(Type(S),RngOrd) } : "The second input should be a sequence of orders in the number fields defining A";
+forall{ S : S in orders | ISA(Type(S),RngOrd) } : "The tuple orders must consist of orders in the components of A, in the order of the components.";
     gens:=&cat[ [ embs[i](z) : z in AbsoluteBasis(orders[i]) ] : i in [1..#nf] ];
     O:=Order(gens : Check:=0); // the gens given generate a multiplicatively closed lattice in A
     assert2 O eq Order(gens);
@@ -384,11 +385,11 @@ end intrinsic;
 ///## Equation orders
 /// If $a$ is the stored primitive element of $A$, and $a$ is integral, then we refer to the order $\mathbb{Z}[a]$ as the `equation order` of $A$.
 
+/// Returns the monogenic order of the étale algebra, which depends on the stored primitive element, defined only if the primitive element is integral.
 intrinsic EquationOrder(A::AlgEtQ) -> AlgEtQOrd
 {Returns the monogenic order of the étale algebra, which depends on the stored primitive element, defined only if the primitive element is integral.}
     if not assigned A`EquationOrder then
-        require PrimeField(A) eq BaseField(A) : "Defined only for algebras over the Rationals().";
-        require IsIntegral(PrimitiveElement(A)) : "The primitive element is not integral.";
+        require IsIntegral(PrimitiveElement(A)) : "The primitive element must be integral.";
         pow:=PowerBasis(A);
         // the primitive element is pow[2] if the dimension is at least 2; in dimension 1, pow is
         // [1] and the equation order is Z
@@ -402,6 +403,7 @@ intrinsic EquationOrder(A::AlgEtQ) -> AlgEtQOrd
     return A`EquationOrder;
 end intrinsic;
 
+/// Given an étale algebra $A$, returns the order consisting of the product of the equation orders of the number fields, defined only if the primitive elements of the components of degree at least $2$ are integral.
 intrinsic ProductOfEquationOrders(A::AlgEtQ)->AlgEtQOrd
 {Given an étale algebra A, returns the order consisting of the product of the equation orders of the number fields, defined only if the primitive elements of the components of degree at least 2 are integral.}
     if not assigned A`ProductOfEquationOrders then
@@ -413,7 +415,7 @@ intrinsic ProductOfEquationOrders(A::AlgEtQ)->AlgEtQOrd
         // so change the random choices made later.
         integral:=func< K | IsMonic(f) and forall{ c : c in Coefficients(f) | IsIntegral(c) }
                                 where f:=DefiningPolynomial(K) >;
-        require forall{ K : K in Components(A) | Degree(K) eq 1 or integral(K) } : "The primitive elements of the components of degree at least 2 are not all integral.";
+        require forall{ K : K in Components(A) | Degree(K) eq 1 or integral(K) } : "The primitive elements of the components of degree at least 2 must all be integral.";
         E:=Order( A , <EquationOrder(E) : E in Components(A)> );
         A`ProductOfEquationOrders := E;
     end if;
@@ -423,6 +425,7 @@ end intrinsic;
 ///## Maximal Order
 /// If $A$ has components $K_1,\ldots,K_n$ then product $\mathcal{O}_A$ of the ring of integers $\mathcal{O}_{K_i}$ of $K_i$ is an order, which contains every other order of $A$. For this reason, we refer to $\mathcal{O}_A$ as the `maximal order` of $A$.
 
+/// Returns the maximal order of the étale algebra $A$. It is the direct sum of the ring of integers of the number fields composing the algebra.
 intrinsic MaximalOrder(A::AlgEtQ)->AlgEtQOrd
 {Returns the maximal order of the étale algebra A. It is the direct sum of the ring of integers of the number fields composing the algebra.}
     if not assigned A`MaximalOrder then
@@ -435,10 +438,11 @@ end intrinsic;
 
 ///## The attribute `KnownOrders`
 /// An étale algebra $A$ has an attribute `KnownOrders`, in which all previously constructed orders are stored.
-/// Whenever the creation intrinsic for orders is called, the program checks if the orders has already been constructed. This is done to prevent the creation of the same order multiple times. This check can be turned off with the appropriate parameter.
+/// Whenever the creation intrinsic for orders is called, the program checks if the order has already been constructed. This is done to prevent the creation of the same order multiple times. This check can be turned off with the appropriate parameter.
 
+/// This procedure checks whether the given order is already in the list of known orders of the parent algebra. If so then it replaces the given order with the stored copy. If not, it is added to the storage.
 intrinsic IsKnownOrder(~R::AlgEtQOrd)
-{This procedure checks whether the given order is already in the list of known orders of the parent algebra. If so then it replaces the given order with the stored copy. If not, it adds is added to the storage.}
+{This procedure checks whether the given order is already in the list of known orders of the parent algebra. If so then it replaces the given order with the stored copy. If not, it is added to the storage.}
     A:=Algebra(R);
     // A`KnownOrders is an indexed set: looking up R uses the intrinsic Hash for orders.
     if not assigned A`KnownOrders then
@@ -461,6 +465,7 @@ end intrinsic;
 
 ///## Main attributes of an order
 
+/// Returns the algebra of the order.
 intrinsic Algebra(S::AlgEtQOrd) -> AlgEtQ
 {Returns the algebra of the order.}
   return S`Algebra;
@@ -468,7 +473,7 @@ end intrinsic;
 
 /// Returns the stored $\mathbb{Z}$-basis of the order, the working one: it is replaced by `ZBasisLLL`, and also when a smaller $\mathbb{Z}$-basis of the same lattice becomes known (for example its Hermite normal form, computed by `myHash`), see `ReplaceZBasis`. So the coordinates returned by `AbsoluteCoordinates` refer to the $\mathbb{Z}$-basis stored at the time of the call.
 intrinsic ZBasis(S::AlgEtQOrd)->SeqEnum[AlgEtQElt]
-{Return a Z-basis of the order, the stored working one: it is replaced by ZBasisLLL, and also when a smaller Z-basis of the same lattice becomes known (for example its Hermite normal form, computed by myHash), see ReplaceZBasis. So the coordinates returned by AbsoluteCoordinates refer to the Z-basis stored at the time of the call.}
+{Returns the stored Z-basis of the order, the working one: it is replaced by ZBasisLLL, and also when a smaller Z-basis of the same lattice becomes known (for example its Hermite normal form, computed by myHash), see ReplaceZBasis. So the coordinates returned by AbsoluteCoordinates refer to the Z-basis stored at the time of the call.}
     // the record is assigned at creation, its elements possibly only now (see zbasis_fmt)
     return zb_seq(S);
 end intrinsic;
@@ -488,14 +493,15 @@ end intrinsic;
 /// Equality of orders is performed using the `Hash` attribute which is constructed as follows.
 /// Let $S$ be an order.
 /// Let $P$ be the upper triangular Hermite normal form of the integer square matrix $d\cdot M$ where $M$ is the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of $S$ and $d$ is the least common denominator of its entries.
-/// The `Hash` of $S$ is defined to be the sequence consisting of the least common denominator of $\frac{1}{d}\cdot P$ and the entries of the upper triangular part of $\frac{1}{d}\cdot P$.
+/// The `Hash` of $S$ is defined to be the sequence consisting of $d$ and the entries of the upper triangular part of $P$ (which are integers).
 /// This hashing method has no collisions and it is independent of the choice of $\mathbb{Z}$-basis from which we start the procedure.
-/// We observed that applying the in-built Hash function to the sequence defined above, while giving a smaller hash, it often lead to collisions. For this reason, equality is tested using the whole sequence.
+/// We observed that applying the in-built Hash function to the sequence defined above, while giving a smaller hash, it often leads to collisions. For this reason, equality is tested using the whole sequence.
 /// The intrinsic `Hash` returns an integer computed from this sequence, which is used by Magma to build sets, indexed sets and associative arrays of orders: only orders with the same hash value are compared with `eq`, so collisions only cost an extra comparison.
 
+/// Returns the hash of the order, the sequence described above (see the equality of orders): two orders are equal if and only if their hashes are equal.
 intrinsic myHash(S::AlgEtQOrd)->SeqEnum[RngIntElt]
-{Hash function for AlgEtQOrd.}
-// two orders have the hash iff they are equal
+{Returns the hash of the order, the sequence described above (see the equality of orders): two orders are equal if and only if their hashes are equal.}
+// two orders have the same hash if and only if they are equal
     if not assigned S`Hash then
         d,M:=zb_dM(S);
         H:=hnf(M);
@@ -518,15 +524,14 @@ intrinsic Hash(S::AlgEtQOrd) -> RngIntElt
     return S`HashValue;
 end intrinsic;
 
+/// Checks equality of orders.
 intrinsic 'eq'(O1::AlgEtQOrd,O2::AlgEtQOrd)->BoolElt
 {Checks equality of orders.}
     if IsIdentical(O1,O2) then
         return true;
     end if;
-    require Algebra(O1) cmpeq Algebra(O2) : "the orders must be defined in the same etale algebra";
-    if
-    //O1`Generators eq O2`Generators or O1`ZBasis eq O2`ZBasis or //this seems to be slowe
-    myHash(O1) eq myHash(O2) then
+    require Algebra(O1) cmpeq Algebra(O2) : "The orders must be defined in the same algebra.";
+    if myHash(O1) eq myHash(O2) then
         out:=true;
     else
         out:=false;
@@ -541,39 +546,37 @@ end intrinsic;
 
 /// Returns an integer matrix $M$ and a positive integer $d$ such that the rows of $\frac{1}{d}M$ are the absolute coordinates of the elements of the stored $\mathbb{Z}$-basis of the order $S$ (see `ZBasis`), where $d$ is the smallest such integer. So `Order(Algebra(S),M,d)` returns $S$ (see `Order`), and if the stored $\mathbb{Z}$-basis of $S$ is LLL-reduced (see `ZBasisLLL`), `Order(Algebra(S),M,d : LLL, CheckIsKnownOrder:=false)` returns a new order equal to $S$, with the same stored $\mathbb{Z}$-basis.
 intrinsic ZBasisMatrix(S::AlgEtQOrd) -> Mtrx, RngIntElt
-{Returns an integer matrix M and a positive integer d such that the rows of (1/d)*M are the absolute coordinates of the elements of the stored ZBasis of the order S, where d is the smallest such integer. So Order(Algebra(S),M,d) returns S (see Order), and if the stored ZBasis of S is LLL-reduced (see ZBasisLLL), Order(Algebra(S),M,d : LLL, CheckIsKnownOrder:=false) returns a new order equal to S, with the same stored ZBasis.}
+{Returns an integer matrix M and a positive integer d such that the rows of (1/d)*M are the absolute coordinates of the elements of the stored ZBasis of the order S (see ZBasis), where d is the smallest such integer. So Order(Algebra(S),M,d) returns S (see Order), and if the stored ZBasis of S is LLL-reduced (see ZBasisLLL), Order(Algebra(S),M,d : LLL, CheckIsKnownOrder:=false) returns a new order equal to S, with the same stored ZBasis.}
     d,M:=zb_dM(S);
     return M,d;
 end intrinsic;
 
 /// Returns the inclusion matrix of the order $S$: the inverse of the matrix whose rows are the absolute coordinates of the elements of the stored $\mathbb{Z}$-basis of $S$ (see `ZBasis`). The absolute coordinates of an element, a row vector, times this matrix are its coordinates with respect to the stored $\mathbb{Z}$-basis (see `AbsoluteCoordinates`): they are integers if and only if the element is in $S$. The matrix is stored, and it refers to the stored $\mathbb{Z}$-basis at the time of the call (see `ReplaceZBasis`).
 intrinsic InclusionMatrix(S::AlgEtQOrd) -> Mtrx
-{Returns the inclusion matrix of the order S: the inverse of the matrix whose rows are the absolute coordinates of the elements of the stored ZBasis of S. The absolute coordinates of an element, a row vector, times this matrix are its coordinates with respect to the stored ZBasis (see AbsoluteCoordinates): they are integers if and only if the element is in S. The matrix is stored, and it refers to the stored ZBasis at the time of the call (see ReplaceZBasis).}
+{Returns the inclusion matrix of the order S: the inverse of the matrix whose rows are the absolute coordinates of the elements of the stored ZBasis of S (see ZBasis). The absolute coordinates of an element, a row vector, times this matrix are its coordinates with respect to the stored ZBasis (see AbsoluteCoordinates): they are integers if and only if the element is in S. The matrix is stored, and it refers to the stored ZBasis at the time of the call (see ReplaceZBasis).}
     return inclusion_matrix(S);
 end intrinsic;
 
+/// Inclusion of an element in the order.
 intrinsic 'in'(x::AlgEtQElt,O::AlgEtQOrd) -> BoolElt
 {Inclusion of an element in the order.}
-    require Algebra(x) cmpeq Algebra(O) : "the algebra is not the same";
-    /* //this check succeeds very rarely, and makes the code a bit slower.
-    if (assigned O`Generators and x in O`Generators)
-        or (assigned O`ZBasis and x in O`ZBasis) then
-        return true;
-    end if;
-    */
+    require Algebra(x) cmpeq Algebra(O) : "The element x and the order O must be in the same algebra.";
     return all_in([x],O);
 end intrinsic;
 
+///ditto
 intrinsic 'in'(x::RngIntElt,O::AlgEtQOrd) -> BoolElt
 {Inclusion of elements.}
     return (Algebra(O)!x) in O;
 end intrinsic;
 
+///ditto
 intrinsic 'in'(x::FldRatElt,O::AlgEtQOrd) -> BoolElt
 {Inclusion of elements.}
     return (Algebra(O)!x) in O;
 end intrinsic;
 
+/// Checks if the first argument is inside the second.
 intrinsic 'subset'(O1 :: AlgEtQOrd, O2 :: AlgEtQOrd) -> BoolElt
 {Checks if the first argument is inside the second.}
   require Algebra(O1) cmpeq Algebra(O2) : "The orders must be in the same algebra.";
@@ -592,7 +595,7 @@ end intrinsic;
 /// Returns the absolute coordinates of a sequence of elements  with respect to the stored $\mathbb{Z}$-basis of the given order.
 intrinsic AbsoluteCoordinates(seq::SeqEnum[AlgEtQElt],O::AlgEtQOrd) -> SeqEnum
 {Returns the absolute coordinates of a sequence of elements  with respect to the stored Z-basis of the given order.}
-    require forall{ x : x in seq | Algebra(x) cmpeq Algebra(O)} : "the algebra is not the same";
+    require forall{ x : x in seq | Algebra(x) cmpeq Algebra(O)} : "The elements of seq and the order O must be in the same algebra.";
     Minv:=inclusion_matrix(O);
     M:=MatrixAtoQ(seq)*Minv;
     return [Eltseq(r) : r in Rows(M)];
@@ -601,18 +604,20 @@ end intrinsic;
 /// Given an element $x$ and an order $S$ in the same algebra, returns the matrix of the multiplication by $x$ with respect to the stored $\mathbb{Z}$-basis of $S$: its $i$-th row contains the coordinates of $x$ times the $i$-th element of the $\mathbb{Z}$-basis. It has integer entries if and only if $x$ is in $S$. If the stored $\mathbb{Z}$-basis is replaced (see `ReplaceZBasis`), then the matrix refers to the new one.
 intrinsic RepresentationMatrix(x::AlgEtQElt,S::AlgEtQOrd) -> AlgMatElt
 {Given an element x and an order S in the same algebra, returns the matrix of the multiplication by x with respect to the stored Z-basis of S: its i-th row contains the coordinates of x times the i-th element of the Z-basis. It has integer entries if and only if x is in S. If the stored Z-basis is replaced (see ReplaceZBasis), then the matrix refers to the new one.}
-    require Algebra(x) cmpeq Algebra(S) : "the algebra is not the same";
+    require Algebra(x) cmpeq Algebra(S) : "The element x and the order S must be in the same algebra.";
     return representation_matrix(x,S);
 end intrinsic;
 
 ///## Special and random elements in an order
 
+/// Returns the multiplicative unit of the order.
 intrinsic One(S::AlgEtQOrd)->AlgEtQElt
 {Returns the multiplicative unit of the order.}
     A:=Algebra(S);
     return One(A);
 end intrinsic;
 
+/// Returns the additive neutral element of the order.
 intrinsic Zero(S::AlgEtQOrd)->AlgEtQElt
 {Returns the additive neutral element of the order.}
     A:=Algebra(S);
@@ -621,8 +626,8 @@ end intrinsic;
 
 /// Returns a random element of the given order with coefficients with respect to the stored $\mathbb{Z}$-basis bounded by `bd`. One can allow zero-divisors using the parameter `ZeroDivisorsAllowed`, which is set to false by default.
 intrinsic Random(O::AlgEtQOrd , bd::RngIntElt : ZeroDivisorsAllowed:=false ) -> AlgEtQElt
-{Returns a random element of O with coefficcients with respect to the stored Z-basis bounded by bd. One can allow zero-divisors using the parameter ZeroDivisorsAllowed, which is set to false by default.}
-    require bd gt 0 : "The bound needs to be a positive integer.";
+{Returns a random element of the given order with coefficients with respect to the stored Z-basis bounded by bd. One can allow zero-divisors using the parameter ZeroDivisorsAllowed, which is set to false by default.}
+    require bd gt 0 : "The bound bd must be a positive integer.";
     B := ZBasis(O);
     if ZeroDivisorsAllowed then
        elt:=DotProduct([ Random([-bd..bd]) : b in B ],B);
@@ -636,7 +641,7 @@ end intrinsic;
 
 /// Returns a random element of the given order. The coefficients with respect to the stored $\mathbb{Z}$-basis can be bounded by setting the parameter `CoeffRange`. One can allow zero-divisors using the parameter `ZeroDivisorsAllowed`, which is set to false by default.
 intrinsic Random(O::AlgEtQOrd : CoeffRange:=3, ZeroDivisorsAllowed:=false ) -> AlgEtQElt
-{Returns a random (small coefficient) element of O. The range of the random coefficients can be increased by giving the optional argument CoeffRange. One can allow zero-divisors using the optional argument "ZeroDivisorsAllowed", which is set to false by default.}
+{Returns a random element of the given order. The coefficients with respect to the stored Z-basis can be bounded by setting the parameter CoeffRange. One can allow zero-divisors using the parameter ZeroDivisorsAllowed, which is set to false by default.}
       return Random(O,CoeffRange : ZeroDivisorsAllowed:=ZeroDivisorsAllowed);
 end intrinsic;
 
@@ -645,9 +650,9 @@ end intrinsic;
 // Index
 //----------
 
-/// Given an order $T$ returns the determinant of the change of basis from a $\mathbb{Z}$-basis of $T$ to the basis of the parent algebra.
+/// Given an order $T$ returns the absolute value of the determinant of the change of basis from a $\mathbb{Z}$-basis of $T$ to the basis of the parent algebra.
 intrinsic Index(T::AlgEtQOrd) -> FldRatElt
-{Given an order T returns the determinant of the change of basis from a Z-basis of T to the basis of the parent algebra.}
+{Given an order T returns the absolute value of the determinant of the change of basis from a Z-basis of T to the basis of the parent algebra.}
   if not assigned T`Index then
     // the determinant of (1/d)*M, see zbasis_fmt
     d,M:=zb_dM(T);
@@ -656,10 +661,10 @@ intrinsic Index(T::AlgEtQOrd) -> FldRatElt
   return T`Index;
 end intrinsic;
 
-/// Given two orders $S$ and $T$ returns the ratio of their indices. If $T subset S$ the outputs is the index of the inclusion, that is, it equals $[S:T] = \#S/T$.
-intrinsic Index(S::AlgEtQOrd, T::AlgEtQOrd) -> FldRatElt
-{Given two orders S and T returns the ratio of their indices. If T subset S the outputs is the index of the inclusion, that is, it equals [S:T] = \#S/T.}
-  require Algebra(T) cmpeq Algebra(S) : "the orders must be in the same algebra";
+/// Given two orders $S$ and $T$ returns the ratio of their indices, that is, the rational number `Index(T)/Index(S)`. It is returned as an integer when it is integral. If $T\subseteq S$ the output is the index of the inclusion, that is, it equals $[S:T] = \#(S/T)$.
+intrinsic Index(S::AlgEtQOrd, T::AlgEtQOrd) -> Any
+{Given two orders S and T returns the ratio of their indices, that is, the rational number Index(T)/Index(S). It is returned as an integer when it is integral. If T is contained in S the output is the index of the inclusion, that is, it equals [S:T] = #(S/T).}
+  require Algebra(T) cmpeq Algebra(S) : "The orders must be in the same algebra.";
   elt := Index(T)/Index(S);
   if IsCoercible(Integers(), elt) then
     elt := Integers() ! elt;
@@ -707,9 +712,10 @@ end intrinsic;
 
 ///## Product and intersection of orders
 
+/// Returns the order generated by the orders $O_1$ and $O_2$.
 intrinsic '*'(O1::AlgEtQOrd,O2::AlgEtQOrd)->AlgEtQOrd
-{Returns the order generated by the orders O1 and O2.}
-    require Algebra(O1) cmpeq Algebra(O2) : "the orders must be defined in the same algebra";
+{Returns the order generated by the orders O_1 and O_2.}
+    require Algebra(O1) cmpeq Algebra(O2) : "The orders must be defined in the same algebra.";
     if O1 eq O2 then
         return O1;
     end if;
@@ -731,9 +737,10 @@ intrinsic '*'(O1::AlgEtQOrd,O2::AlgEtQOrd)->AlgEtQOrd
     return Order(gens);
 end intrinsic;
 
+/// Returns the order given by the intersection of two given orders.
 intrinsic 'meet'(O1::AlgEtQOrd,O2::AlgEtQOrd)->AlgEtQOrd
 {Returns the order given by the intersection of two given orders.}
-    require Algebra(O1) cmpeq Algebra(O2) : "the orders must be defined in the same algebra";
+    require Algebra(O1) cmpeq Algebra(O2) : "The orders must be defined in the same algebra.";
     if assigned O1`IsMaximal and O1`IsMaximal then
     //calling IsMaximal(O1) would trigger the computation of the maximal order, which might be
     //expensive
@@ -759,6 +766,7 @@ end intrinsic;
 
 ///## Orders which are direct products of orders
 
+/// Returns whether the argument is a product of orders in the components of its parent algebra. If so, it returns also a tuple containing these orders.
 intrinsic IsProductOfOrdersInComponents(O::AlgEtQOrd)->BoolElt, Tup
 {Returns whether the argument is a product of orders in the components of its parent algebra. If so, it returns also a tuple containing these orders.}
     return IsProductOfOrders(O);
@@ -777,7 +785,6 @@ intrinsic IsProductOfOrders(O::AlgEtQOrd)->BoolElt, Tup
                 orders:=< Order([ projs[1](z) : z in ZBasis(O) ])  >;
             else
                 zb:=ZBasis(O);
-                require PrimeField(A) eq BaseField(A) : "We require the algebra to be defined over the Rationals(). The reason is that we don't have a functioning method to create orders in relative number fields which are not over the maximal order of the base field. One can still check if the order O is a product by checking if OrthogonalIdempotents(A) are in O.";
                 orders:=< Order( [ projs[i](z) : z in zb ] ) : i in [1..#idem] >;
                 assert2 O eq Order(A,orders);
             end if;
@@ -798,9 +805,9 @@ intrinsic IsProductOfOrders(O::AlgEtQOrd)->BoolElt, Tup
     return Explode(O`IsProductOfOrders);
 end intrinsic;
 
+/// Returns whether the given order is a product of orders living in some factor algebras of the parent algebra. This is equivalent to the order containing some idempotents of the algebra other than $0$ and $1$. If this is the case, it returns also a sequence of $D$ idempotents of the order, linearly independent over $\mathbb{F}_2$ as vectors in the components of the algebra, where $2^D$ is the number of idempotents of the algebra contained in the order.
 intrinsic IsProductOfOrdersInFactorAlgebras(S::AlgEtQOrd)->BoolElt,SeqEnum[AlgEtQElt]
-{Returns whether the given order is a product of orders living in some factor algebras of the parent algebra.
-This is equivalent for the given order to contain some idempotents of the algebra other than 0 and 1. If this is the case, it returns also the idempotents.}
+{Returns whether the given order is a product of orders living in some factor algebras of the parent algebra. This is equivalent to the order containing some idempotents of the algebra other than 0 and 1. If this is the case, it returns also a sequence of D idempotents of the order, linearly independent over F_2 as vectors in the components of the algebra, where 2^D is the number of idempotents of the algebra contained in the order.}
     if not assigned S`IsProductOfOrdersInFactorAlgebras then
         A:=Algebra(S);
         idem:=[ i : i in Idempotents(A) | i in S]; // idempotents in S
@@ -860,7 +867,7 @@ end intrinsic;
 /// B:=EtaleAlgebra([K1,K2]);
 /// C:=EtaleAlgebra([K3]);
 /// A,embs,projs:=DirectProduct([B,C]);
-/// // The maximal order of A is the product of the three ring of integers.
+/// // The maximal order of A is the product of the three rings of integers.
 /// OA:=MaximalOrder(A);
 /// IsProductOfOrdersInComponents(OA);
 /// // The equation order of A is not a product in any factor algebra
@@ -1070,7 +1077,7 @@ end intrinsic;
     // integral is refused with a clear message (Magma's EquationOrder has none for it), while a
     // component of degree 1 has equation order Z
     A:=EtaleAlgebra([NumberField(2*y^2+1), NumberField(3*y^2+1)]);
-    failed:=false; try _:=ProductOfEquationOrders(A); catch e failed:="not all integral" in words(e); end try; assert failed;
+    failed:=false; try _:=ProductOfEquationOrders(A); catch e failed:="must all be integral" in words(e); end try; assert failed;
     A:=EtaleAlgebra([NumberField(2*y-1 : DoLinearExtension), NumberField(y^2+1)]);
     assert ProductOfEquationOrders(A) eq MaximalOrder(A);
     printf ".";
@@ -1211,13 +1218,13 @@ end intrinsic;
         assert IsIdentical(Order(zb),O);
         // the errors: not integral, not a lattice of full rank (the idempotents of the components
         // span a lattice whose rank is the number of components), more steps than Check
-        failed:=false; try _:=Order([a/2]); catch e failed:="not all integral" in words(e); end try; assert failed;
+        failed:=false; try _:=Order([a/2]); catch e failed:="must all be integral" in words(e); end try; assert failed;
         failed:=false; try _:=Order(OrthogonalIdempotents(A)); catch e failed:="not a full" in words(e); end try; assert failed;
         failed:=false; try _:=Order([a] : Check:=1); catch e failed:="increase the parameter Check" in words(e); end try; assert failed;
         // the integrality is tested after the first step of the closure, unless this step finds the
         // same lattice: the same error with Check 1, and with integral generators besides a/2
-        failed:=false; try _:=Order([a/2] : Check:=1); catch e failed:="not all integral" in words(e); end try; assert failed;
-        failed:=false; try _:=Order(zb cat [a/2]); catch e failed:="not all integral" in words(e); end try; assert failed;
+        failed:=false; try _:=Order([a/2] : Check:=1); catch e failed:="must all be integral" in words(e); end try; assert failed;
+        failed:=false; try _:=Order(zb cat [a/2]); catch e failed:="must all be integral" in words(e); end try; assert failed;
     end for;
     printf ".";
 
@@ -1312,7 +1319,7 @@ end intrinsic;
         assert fails(func< | Order(A,M,1 : Check:=0) >,"Assertion failed");
         // the lattice of (1/2)E is not in an order
         M,d:=ZBasisMatrix(E);
-        assert fails(func< | Order(A,M,2*d) >,"not all integral");
+        assert fails(func< | Order(A,M,2*d) >,"must all be integral");
         // the requires
         assert fails(func< | Order(A,ZeroMatrix(Integers(),dim,dim+1),1) >,"as many columns");
         assert fails(func< | Order(A,ChangeRing(M,Rationals()),d) >,"integer entries");
@@ -1326,5 +1333,5 @@ end intrinsic;
     end for;
     printf ".";
     SetAssertions(1);
-    printf "all good!";
+    printf " all good!";
 */

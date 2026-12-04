@@ -24,6 +24,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 /////////////////////////////////////////////////////
+// References cited in this file:
+// [HS] T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).
 freeze;
 declare verbose IntermediateIdeals, 2;
 
@@ -74,7 +76,7 @@ minimal_intermediate_hnfs:=function(I,J,Rs : primes:=[])
         // pc, for R the matrix of a on zbJ.
         pc:=[ Depth(B[i]) : i in [1..k] ];
         matrices:=[ ColumnSubmatrix(B*ChangeRing(R,Fp),pc) : R in RJs ];
-        matrices:=Setseq(Seqset(matrices)); //possibly there are repetiions.
+        matrices:=Setseq(Seqset(matrices)); //possibly there are repetitions.
         W:=RModule(matrices);
         pId:=p*IdentityMatrix(Integers(),n);
         for N in MinimalSubmodules(W) do
@@ -213,7 +215,7 @@ maximal_intermediate_ideals:=function(I,J,n)
         // ai on Qp has rows the coordinates of the ai*zbI[np[t]]: the rows np of the matrix of ai
         // on ZBasis(I), modulo p, times Proj.
         matrices:=[ ChangeRing(Matrix(Integers(),[ Eltseq(R[c]) : c in np ]),Fp)*Proj : R in Rs ];
-        matrices:=Setseq(Seqset(matrices)); //possibly there are repetiions.
+        matrices:=Setseq(Seqset(matrices)); //possibly there are repetitions.
         Qp_Rmod:=RModule(matrices);
         max_Rmod:=MaximalSubmodules(Qp_Rmod);
         // K/(p*I+J) = max, so K is the Z-span of mp_in_I and lifts of a basis of max: no products
@@ -239,6 +241,9 @@ maximal_intermediate_ideals:=function(I,J,n)
 end function;
 
 // The intermediate ideals are computed one prime at a time, and combined with combine_p_parts.
+// This is the decomposition of the intermediate rings by the primes dividing the index, [HS,
+// Proposition 3.3] and Algorithm 3.4, here for ideals: it comes from the primary decomposition of
+// the torsion module I/J [HS, Lemma 3.1 (2)].
 // The (K:K) = S are recognized one prime at a time too: (K:K) = S if and only if, for every prime
 // l, the l-part of [(K:K):S] is trivial, and that l-part depends only on the localization of K at
 // l. With n = [I:J], the localization of K at a prime p dividing n is the one of K meet Ip (see
@@ -246,13 +251,14 @@ end function;
 // if [(J:J):S] is coprime to n and, for every p dividing n, the p-part of [(Kp:Kp):S] is trivial,
 // for Kp = K meet Ip: only the multiplicator rings of the intermediate ideals of the Ip are needed.
 // The output ideals get S as their multiplicator ring.
-// Possible future improvement: the p-part of [(Kp:Kp):S] is nontrivial if and only if t*Kp c Kp
-// for some minimal overorder S[t] of S whose conductor (S:S[t]) is a prime above p (an overorder of
-// S with nontrivial p-part, such as the p-part of (Kp:Kp), contains one). That is one product and
-// one inclusion per minimal overorder instead of (Kp:Kp), here and in trivial_extension: the
-// multiplicator rings take about 13% of the timing test IntermediateIdeals_7.3 (2026-12-03). It
-// pays only when the minimal overorders of S at p are known (attribute S`MinimalOverOrders, see
-// MinimalOverOrdersAtPrime): the intrinsics of this file do not compute them.
+// Possible future improvement: the p-part of [(Kp:Kp):S] is nontrivial if and only if t*Kp c Kp for
+// some minimal overorder S[t] of S whose conductor (S:S[t]) is a prime above p (an overorder of S
+// with nontrivial p-part, such as the p-part of (Kp:Kp), contains one). That is one product and one
+// inclusion per minimal overorder instead of (Kp:Kp), here and in trivial_extension: the
+// multiplicator rings are a noticeable part of the time of the intermediate ideals of large
+// quotients. It pays only when the minimal overorders of S at p are known (attribute
+// S`MinimalOverOrders, see MinimalOverOrdersAtPrime): the intrinsics of this file do not compute
+// them.
 
 intermediate_ideals:=function(I,J,mr)
 // Given fractional S-ideals J c I, returns all the S-ideals K with J c K c I (_IntermediateIdeals)
@@ -355,15 +361,16 @@ end function;
 ///# Intermediate fractional ideals
 /// Let $I$ and $J$ be orders or fractional ideals in an étale algebra over $\mathbb{Q}$ satisfying $J \subseteq I$.
 /// Since the quotient $I/J$ is finite, there are finitely many fractional ideals $K$ (over a fixed order) such that $J \subseteq K \subseteq I$.
-/// The following intrinsic allow to compute them.
-/// Given fractional $S$-ideals $I$ and $J$ such that $J \subseteq I$, returns the minimal (with respect to inclusion) fractional $S$-ideals $K$ such that $J \subsetneq K \subseteq I$. Note that $J$ is never in the output.
+/// The following intrinsics allow to compute them.
+
+///hide-all
 intrinsic _MinimalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQIdl]
 {Given fractional S-ideals I and J such that J subseteq I, returns the minimal (with respect to inclusion) fractional S-ideals K such that J subsetneq K subseteq I.
  Note that J is never in the output.}
     assert2 J subset I; // not a require: it costs an inclusion test, and these are called
                         // recursively
     S:=Order(I);
-    require is_ideal_of(J,S) : "The ideals must be over the same order";
+    require is_ideal_of(J,S) : "The ideals must be over the same order.";
     if J eq I then
         return {@ @};
     else
@@ -377,26 +384,23 @@ intrinsic _MinimalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQI
         return min_ideals;
     end if;
 end intrinsic;
-/// Given fractional $S$-ideals $I$ and $J$ such that $J \subseteq I$, returns all the fractional $S$-ideals $K$ such that $J \subseteq K \subseteq I$. They are produced recursively from the minimal ones. The output includes $I$ and $J$.
 intrinsic _IntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQIdl]
 {Given fractional S-ideals I and J such that J subseteq I, returns all the fractional S-ideals K such that J subseteq K subseteq I.
  They are produced recursively from the minimal ones.
  The output includes I and J.}
-    require J subset I : "The ideal J needs to be inside I";
-    require is_ideal_of(J,Order(I)) : "The ideals must be over the same order";
+    require J subset I : "The ideal J must be contained in I.";
+    require is_ideal_of(J,Order(I)) : "The ideals must be over the same order.";
     return intermediate_ideals(I,J,false);
 end intrinsic;
-/// Given fractional $S$-ideals $I$ and $J$ such that $J \subseteq I$, returns all the fractional $S$-ideals $K$ such that $J \subseteq K \subseteq I$ and $(K:K)=S$. They are produced recursively from the minimal ones. The output includes $I$, if $(I:I)=S$, and $J$, if $(J:J)=S$.
 intrinsic _IntermediateIdealsWithPrescribedMultiplicatorRing(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQIdl]
 {Given fractional S-ideals I and J such that J subseteq I, returns all the fractional S-ideals K such that J subseteq K subseteq I and (K:K)=S.
 They are produced recursively from the minimal ones.
 The output includes I, if (I:I)=S, and J, if (J:J)=S.}
-    require J subset I : "The ideal J needs to be inside I";
+    require J subset I : "The ideal J must be contained in I.";
     S:=Order(I);
-    require is_ideal_of(J,S) : "The ideals must be over the same order";
+    require is_ideal_of(J,S) : "The ideals must be over the same order.";
     return intermediate_ideals(I,J,true);
 end intrinsic;
-/// Given fractional $S$-ideals $I$ and $J$ such that $J \subseteq I$, returns the maximal (with respect to inclusion) fractional $S$-ideals $K$ such that $J \subseteq K \subsetneq I$. Note that $I$ is never in the output, while $J$ is in the output if and only if the $S$-module $I/J$ is simple, in which case the output consists only of $J$.
 intrinsic _MaximalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQIdl]
 {Given fractional S-ideals I and J such that J subseteq I, returns the maximal (with respect to inclusion) fractional S-ideals K such that J subseteq K subsetneq I.
  Note I is never in the output, while J is in the output if and only if the S-module I/J is simple, in which case the output consists only of J.
@@ -404,28 +408,28 @@ intrinsic _MaximalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQI
     assert2 J subset I; // not a require: it costs an inclusion test, and these are called
                         // recursively
     S:=Order(I);
-    require is_ideal_of(J,S) : "The ideals must be over the same order";
+    require is_ideal_of(J,S) : "The ideals must be over the same order.";
     if J eq I then
         return {@ @};
     else
         return maximal_intermediate_ideals(I,J,0);
     end if;
 end intrinsic;
+///hide-none
+
 // This combines the four intrinsics above
-/// Given fractional $S$-ideals $I$ and $J$ such that $J \subseteq I$, returns all the fractional $S$-ideals $K$ such that $J \subseteq K \subseteq I$. There are 3 boolean parameters, and no more than one can be turned to `true`. If the parameter `Maximal` is `true` then the only the maximal intermediate ideals are returned. In particular, the output will not contain $I$. If the parameter `Minimal` is set to `true` then only the minimal intermediate ideals are returned. In particular the output will not contain $J$. If the parameter `PrescribedMultiplicatorRing` is set to `true` then the output will contain only the intermediate ideal $K$ satisfying $(K:K)=S$.
-intrinsic IntermediateIdeals(I::AlgEtQIdl, J::AlgEtQIdl :
-    Maximal := false,
-    Minimal := false,
-    PrescribedMultiplicatorRing := false) -> SetIndx[AlgEtQIdl]
+/// Given fractional $S$-ideals $I$ and $J$ such that $J \subseteq I$, returns all the fractional $S$-ideals $K$ such that $J \subseteq K \subseteq I$. At most one of the boolean parameters `Maximal`, `Minimal` and `PrescribedMultiplicatorRing` can be `true`. If `Maximal` is `true`, then the output contains only the maximal intermediate ideals (in particular, not $I$). If `Minimal` is `true`, then the output contains only the minimal intermediate ideals (in particular, not $J$). If `PrescribedMultiplicatorRing` is `true`, then the output contains only the $K$ such that $(K:K)=S$. Otherwise the output contains $I$ and $J$. The output is produced by recursively computing maximal or minimal intermediate ideals.
+intrinsic IntermediateIdeals(I::AlgEtQIdl, J::AlgEtQIdl : Maximal := false, Minimal := false, PrescribedMultiplicatorRing := false) -> SetIndx[AlgEtQIdl]
     {Given fractional S-ideals I and J such that J subseteq I, returns all the fractional S-ideals K such that J subseteq K subseteq I.
-    If Maximal is true, then the output contains only the maximal intermediate ideals.
-    If Minimal is true, then the output contains only the minimal intermediate ideals.
+    At most one of the boolean parameters Maximal, Minimal and PrescribedMultiplicatorRing can be true.
+    If Maximal is true, then the output contains only the maximal intermediate ideals (in particular, not I).
+    If Minimal is true, then the output contains only the minimal intermediate ideals (in particular, not J).
     If PrescribedMultiplicatorRing is true, then the output contains only K such that (K:K)=S.
-    Note that the output may contain I or J.
+    Otherwise the output contains I and J.
     The output is produced by recursively computing maximal or minimal intermediate ideals.}
-    require not (Maximal and Minimal) : "Maximal and Minimal cannot be true at the same time";
-    require not (Maximal and PrescribedMultiplicatorRing) : "Maximal and PrescribedMultiplicatorRing cannot be true at the same time";
-    require not (Minimal and PrescribedMultiplicatorRing) : "Minimal and PrescribedMultiplicatorRing cannot be true at the same time";
+    require not (Maximal and Minimal) : "The parameters Maximal and Minimal cannot both be true.";
+    require not (Maximal and PrescribedMultiplicatorRing) : "The parameters Maximal and PrescribedMultiplicatorRing cannot both be true.";
+    require not (Minimal and PrescribedMultiplicatorRing) : "The parameters Minimal and PrescribedMultiplicatorRing cannot both be true.";
     if Maximal then
         return _MaximalIntermediateIdeals(I,J);
     elif Minimal then
@@ -436,15 +440,7 @@ intrinsic IntermediateIdeals(I::AlgEtQIdl, J::AlgEtQIdl :
         return _IntermediateIdeals(I,J);
     end if;
 end intrinsic;
-/// Given fractional $S$-ideals $I$ and $J$ and an order $O$ such that
-/// - $S \subseteq O$,
-/// - $J \subseteq I$, and
-/// - $O \subseteq (I:I)$,
-/// returns all the fractional $S$-ideals $K$ such that
-/// - $J \subseteq K \subseteq I$, and
-/// - $O\cdot K = I$.
-/// Note that the output always contains $I$.
-/// The output is produced by recursively computing maximal intermediate ideals.
+///hide-all
 intrinsic _IntermediateIdealsWithTrivialExtension(I::AlgEtQIdl,J::AlgEtQIdl, O::AlgEtQOrd)->SetIndx[AlgEtQIdl]
 {Given fractional S-ideals I and J and an order O such that
 - S subseteq O,
@@ -454,23 +450,14 @@ returns all the fractional S-ideals K such that
 - J subseteq K subseteq I, and
 - O!!K = I.
 Note that the output always contains I. The output is produced by recursively computing maximal intermediate ideals.}
-    require J subset I : "The ideal J needs to be inside I";
+    require J subset I : "The ideal J must be contained in I.";
     S:=Order(I);
-    require is_ideal_of(J,S) : "The ideals must be over the same order";
-    require S subset O : "O is not an overorder of Order(I)";
+    require is_ideal_of(J,S) : "The ideals must be over the same order.";
+    require S subset O : "The order O must be an overorder of the order of I.";
     IO:=ExtendToOverorder(I,O : Check:=false);
-    require RestrictToSuborder(IO,S : Check:=false) eq I : "I is not an O-ideal";
+    require RestrictToSuborder(IO,S : Check:=false) eq I : "The ideal I must be an O-ideal.";
     return trivial_extension(I,J,O,false);
 end intrinsic;
-/// Given fractional $S$-ideals $I$ and $J$ and an order $O$ such that
-/// - $S \subseteq O$,
-/// - $J \subseteq I$, and
-/// - $O \subseteq (I:I)$,
-/// returns all the fractional $S$-ideals $K$ satisfying
-/// - $J \subseteq K \subseteq I$,
-/// - $O\cdot K = I$, and
-/// - $(K:K) = S$.
-/// In particular, the output contains $I$ if and only if $O = (I:I) = S$. The output is produced by recursively computing maximal intermediate ideals.
 intrinsic _IntermediateIdealsWithTrivialExtensionAndPrescribedMultiplicatorRing(I::AlgEtQIdl,J::AlgEtQIdl, O::AlgEtQOrd)->SetIndx[AlgEtQIdl]
 {Given fractional S-ideals I and J and an order O such that
 - S subseteq O,
@@ -481,13 +468,15 @@ returns all the fractional S-ideals K satisfying
 - O!!K = I, and
 - (K:K) = S.
 In particular, the output contains I if and only if O = (I:I) = S. The output is produced by recursively computing maximal intermediate ideals.}
-    require J subset I : "The ideal J needs to be inside I";
+    require J subset I : "The ideal J must be contained in I.";
     S:=Order(I);
-    require is_ideal_of(J,S) : "The ideals must be over the same order";
-    require S subset O : "O is not an overorder of Order(I)";
-    require O subset MultiplicatorRing(I) : "I is not an O-ideal";
+    require is_ideal_of(J,S) : "The ideals must be over the same order.";
+    require S subset O : "The order O must be an overorder of the order of I.";
+    require O subset MultiplicatorRing(I) : "The ideal I must be an O-ideal.";
     return trivial_extension(I,J,O,true);
 end intrinsic;
+///hide-none
+
 // This combines the two intrinsics above
 /// Given fractional $S$-ideals $I$ and $J$ and an order $O$ such that
 /// - $S \subseteq O$,
@@ -495,8 +484,8 @@ end intrinsic;
 /// - $O \subseteq (I:I)$,
 /// returns all the fractional $S$-ideals $K$ such that
 /// - $J \subseteq K \subseteq I$, and
-/// - $O!!K = I$, and
-/// If `PrescribedMultiplicatorRing` is `true`, then the output contains only $K$ such that $(K:K)=S$.
+/// - $O\cdot K = I$.
+/// If `PrescribedMultiplicatorRing` is `true`, then the output contains only the $K$ such that $(K:K)=S$.
 /// Note that the output may contain $I$.
 /// The output is produced by recursively computing maximal intermediate ideals.
 intrinsic IntermediateIdeals(I::AlgEtQIdl, J::AlgEtQIdl, O::AlgEtQOrd : PrescribedMultiplicatorRing := false) -> SetIndx[AlgEtQIdl]
@@ -506,7 +495,7 @@ intrinsic IntermediateIdeals(I::AlgEtQIdl, J::AlgEtQIdl, O::AlgEtQOrd : Prescrib
 - O subseteq (I:I),
 returns all the fractional S-ideals K such that
 - J subseteq K subseteq I, and
-- O!!K = I, and
+- O!!K = I.
 If PrescribedMultiplicatorRing is true, then the output contains only K such that (K:K)=S.
 Note that the output may contain I.
 The output is produced by recursively computing maximal intermediate ideals.}
@@ -516,19 +505,17 @@ The output is produced by recursively computing maximal intermediate ideals.}
         return _IntermediateIdealsWithTrivialExtension(I, J, O);
     end if;
 end intrinsic;
-/// Given fractional $S$-ideals $I$ and $J$ satisfying $J \subseteq I$, and a positive integer $N$, returns all the fractional $S$-ideals $K$ such that:
-/// - $J \subseteq K \subseteq I$, and
-/// - $[I:K]=N$.
-/// The output is produced by recursively computing the maximal ones.
+
+///hide-all
 intrinsic _IntermediateIdealsOfIndex(I::AlgEtQIdl,J::AlgEtQIdl,N::RngIntElt)->SetIndx[AlgEtQIdl]
 {Given fractional S-ideals I and J satisfying J subseteq I, and a positive integer N, returns all the fractional S-ideals K such that
 - J subseteq K subseteq I, and
 - [I:K]=N.
 The output is produced by recursively computing the maximal ones.}
-    require J subset I : "The ideal J needs to be inside I";
-    require N gt 0 : "N must be a strictly positive integer";
+    require J subset I : "The ideal J must be contained in I.";
+    require N gt 0 : "N must be a strictly positive integer.";
     S:=Order(I);
-    require is_ideal_of(J,S) : "The ideals must be over the same order";
+    require is_ideal_of(J,S) : "The ideals must be over the same order.";
     // early exits
     if N eq 1 then
         return {@ I @};
@@ -561,10 +548,17 @@ The output is produced by recursively computing the maximal ones.}
     end while;
     return output;
 end intrinsic;
+///hide-none
 
-///ditto
+/// Given fractional $S$-ideals $I$ and $J$ satisfying $J \subseteq I$, and a positive integer $N$, returns all the fractional $S$-ideals $K$ such that:
+/// - $J \subseteq K \subseteq I$, and
+/// - $[I:K]=N$.
+/// The output is produced by recursively computing the maximal ones.
 intrinsic IntermediateIdeals(I::AlgEtQIdl, J::AlgEtQIdl, N::RngIntElt) -> SetIndx[AlgEtQIdl]
-{ " } // "
+{Given fractional S-ideals I and J satisfying J subseteq I, and a positive integer N, returns all the fractional S-ideals K such that
+- J subseteq K subseteq I, and
+- [I:K]=N.
+The output is produced by recursively computing the maximal ones.}
     // this is unique IntermediateIdeals intrinsic with this signature
     return _IntermediateIdealsOfIndex(I, J, N);
 end intrinsic;
@@ -637,8 +631,7 @@ end intrinsic;
     printf ".";
     nn:=IntermediateIdeals(EO,ff);
     printf ".";
-    // [EO:ff] = 2^6*3^2*5^2: 57, 6 and 8 ideals at 2, 3 and 5, combined (as in the timing test
-    // IntermediateIdeals_7.1)
+    // [EO:ff] = 2^6*3^2*5^2: 57, 6 and 8 ideals at 2, 3 and 5, combined
     assert #nn eq 2736;
     assert mm subset nn;
     assert EO in nn;
@@ -759,7 +752,7 @@ end intrinsic;
     _<x>:=PolynomialRing(Integers());
     A:=EtaleAlgebra(x^2+5); B:=EtaleAlgebra(x^2+5);
     I:=OneIdeal(EquationOrder(A)); J:=2*OneIdeal(EquationOrder(B));
-    msg:="The ideals must be over the same order";
+    msg:="The ideals must be over the same order.";
     SetAssertions(1);
     failed:=false; try _:=IntermediateIdeals(I,J : Minimal); catch e failed:=msg in words(e); end try; assert failed;
     failed:=false; try _:=IntermediateIdeals(I,J : Maximal); catch e failed:=msg in words(e); end try; assert failed;

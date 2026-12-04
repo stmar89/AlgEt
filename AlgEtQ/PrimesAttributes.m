@@ -62,7 +62,7 @@ end function;
 intrinsic Valuation(x::AlgEtQElt,P::AlgEtQIdl) -> RngIntElt
 {Given an element x and an invertible prime P of an order S (for example, any prime of the maximal order), returns the valuation of x at P. The localization of S at P is a discrete valuation ring whose field of fractions is one of the number fields of the algebra, and the valuation of x is the one of its component in that number field: it is Infinity if this component is 0, for example if x is 0. The maximal order is not computed.}
     S:=Order(P);
-    require IsPrime(P): "P must be a prime";
+    require IsPrime(P): "P must be a prime.";
     if (assigned S`IsMaximal and S`IsMaximal) or (assigned Algebra(S)`MaximalOrder and IsMaximal(S)) then
         _,comp:=IsProductOfIdeals(P);
         ind:=[ i : i in [1..#comp] | not One(NumberField(Order(comp[i]))) in comp[i] ];
@@ -70,7 +70,7 @@ intrinsic Valuation(x::AlgEtQElt,P::AlgEtQIdl) -> RngIntElt
         ind:=ind[1];
         return Valuation(Components(x)[ind],comp[ind]); // Infinity if the component is 0
     end if;
-    require IsInvertible(P): "P must be an invertible prime";
+    require IsInvertible(P): "P must be an invertible prime.";
     if IsZeroDivisor(x) then
         // Let K be the number field of A which is the field of fractions of the discrete valuation
         // ring S_P (the localization at P kills the other components of A), and x_K the component
@@ -104,7 +104,7 @@ end intrinsic;
 intrinsic Valuation(I::AlgEtQIdl,P::AlgEtQIdl) -> RngIntElt
 {Given a fractional ideal I and an invertible prime P of the same order S (for example, any prime of the maximal order), returns the valuation of I at P, which is well defined since the localization of S at P is a discrete valuation ring. The maximal order is not computed.}
     S:=Order(P);
-    require is_ideal_of(I,S) and IsPrime(P): "P must be a prime of the order of I";
+    require is_ideal_of(I,S) and IsPrime(P): "P must be a prime of the order of I.";
     if (assigned S`IsMaximal and S`IsMaximal) or (assigned Algebra(S)`MaximalOrder and IsMaximal(S)) then
         _,compI:=IsProductOfIdeals(I);
         _,compP:=IsProductOfIdeals(P);
@@ -113,7 +113,7 @@ intrinsic Valuation(I::AlgEtQIdl,P::AlgEtQIdl) -> RngIntElt
         ind:=ind[1];
         return Valuation(compI[ind],compP[ind]);
     end if;
-    require IsInvertible(P): "P must be an invertible prime";
+    require IsInvertible(P): "P must be an invertible prime.";
     // d*I is integral: v_P(I) = v_P(d*I) - v_P(d), with v_P(d) = v_p(d)*v_P(p) and v_P(p) the
     // ramification index of P (stored in P)
     J,d:=MakeIntegral(I);
@@ -130,7 +130,7 @@ intrinsic InertiaDegree(P::AlgEtQIdl) -> RngIntElt
 {Given a prime P of an order S above the rational prime p, returns the inertia degree of P, that is, the degree of the finite field extension GF(p)->S/P. If P is invertible, then it is the inertia degree of the unique prime of the maximal order above P. The maximal order is not computed.}
     if not assigned P`InertiaDegree then
         S:=Order(P);
-        require IsPrime(P): "P must be a prime";
+        require IsPrime(P): "P must be a prime.";
         q:=Integers()!Index(S,P);
         p:=MinimalInteger(P); // P meet Z = pZ
         f:=Ilog(p,q);
@@ -144,7 +144,7 @@ end intrinsic;
 intrinsic RamificationIndex(P::AlgEtQIdl) -> RngIntElt
 {Given an invertible prime P of an order S (for example, any prime of the maximal order) above the rational prime p, returns the ramification index of P, that is, the valuation of p at P. The localization of S at P is the localization of the maximal order at the unique prime above P, so this is also the ramification index of that prime. The maximal order is not computed.}
     if not assigned P`RamificationIndex then
-        require IsPrime(P) and IsInvertible(P): "P must be an invertible prime";
+        require IsPrime(P) and IsInvertible(P): "P must be an invertible prime.";
         p:=MinimalInteger(P); // P meet Z = pZ
         P`RamificationIndex:=Valuation(Algebra(P)!p,P);
     end if;
@@ -156,7 +156,7 @@ intrinsic Uniformizers(PPs::SeqEnum[AlgEtQIdl]) -> SeqEnum
 {Given a sequence of primes P of the maximal order, it returns a sequence of elements t_P such that t_P is a uniformizer at P and a unit at every other prime in the sequence. The output does not depend on the random state.}
     require #PPs gt 0 : "The sequence must not be empty.";
     OO:=Order(PPs[1]);
-    require IsMaximal(OO) and forall{P : P in PPs | is_ideal_of(P,OO) and IsPrime(P)} : "The input needs to be a sequence of primes of the maximal order.";
+    require IsMaximal(OO) and forall{P : P in PPs | is_ideal_of(P,OO) and IsPrime(P)} : "The input must be a sequence of primes of the maximal order.";
     require #Seqset(PPs) eq #PPs : "The primes must be distinct.";
     vprintf Uniformizers,2 : "Uniformizers: %o primes\n",#PPs;
     one:=One(Algebra(PPs[1]));
@@ -254,12 +254,12 @@ end intrinsic;
     O1:=MaximalOrder(EtaleAlgebra(x^2+1)); O2:=MaximalOrder(EtaleAlgebra(x^2+1));
     // (with the message of the intrinsic, not with the error of eq of orders of different algebras)
     words:=func< e | Join(Split(e`Object," \n")," ") >;
-    msg:="The input needs to be a sequence of primes of the maximal order.";
+    msg:="The input must be a sequence of primes of the maximal order.";
     failed:=false; try _:=Uniformizers([PrimesAbove(2*OneIdeal(O1))[1],PrimesAbove(5*OneIdeal(O2))[1]]); catch e failed:=msg in words(e); end try; assert failed;
     failed:=false; try _:=Uniformizers([Universe([PrimesAbove(2*OneIdeal(O1))[1]])|]); catch e failed:=true; end try; assert failed;
     // the ideal must be of the order of P: an ideal of another algebra is refused with the message
     // of the intrinsic
-    failed:=false; try _:=Valuation(OneIdeal(O2),PrimesAbove(2*OneIdeal(O1))[1]); catch e failed:="P must be a prime of the order of I" in words(e); end try; assert failed;
+    failed:=false; try _:=Valuation(OneIdeal(O2),PrimesAbove(2*OneIdeal(O1))[1]); catch e failed:="P must be a prime of the order of I." in words(e); end try; assert failed;
     printf ".";
     // Valuation at an invertible prime P of a non-maximal order, without the maximal order: the
     // same as the valuation at the prime P*O of the maximal order, for fractional ideals (also not

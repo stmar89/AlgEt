@@ -24,6 +24,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 /////////////////////////////////////////////////////
+// References cited in this file:
+// [HS] T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).
 
 
 
@@ -45,15 +47,16 @@ declare attributes AlgEtQOrd :
                                       // order of Factorization(q*O_i). Each P is marked prime, with
                                       // its ramification index and its inertia degree. Written only
                                       // by places_above_rational_prime; read by
-                                      // factorizationMaximalOrder, PrimesAbove and
-                                      // PlacesAboveRationalPrime. A prime of O is always the same
+                                      // factorizationMaximalOrder, PrimesAbove,
+                                      // PlacesAboveRationalPrime, primes_of_order_above and
+                                      // PrimesAboveRationalPrime. A prime of O is always the same
                                       // object, so what is stored on it (ZBasis, Hash, residue
                                       // field, PrimeBelow, minimal overorders) is computed once.
             PrimesAboveRationalPrime, // The primes of S above the rational primes p: an
                                       // AssociativeArray keyed by p, with value the sequence of the
                                       // primes of S above p, each one a single object. Written only
-                                      // by primes_of_order_above; read by PrimesAbove and
-                                      // PrimeBelow.
+                                      // by primes_of_order_above; read by PrimesAbove,
+                                      // PrimeBelow and places_above_rational_prime.
             MultiplicationMatrices, // The matrices of the multiplications by the elements of
                                     // ZBasis(S) in the coordinates of ZBasis(S) (integer matrices,
                                     // for the working Z-basis they were computed with: a tuple
@@ -121,7 +124,7 @@ end function;
 intrinsic IsPrime(I::AlgEtQIdl) -> BoolElt
 {Returns whether the given integral fractional ideal is a prime of its order of definition.}
     if not assigned I`IsPrime then
-        require IsIntegral(I): "the ideal must be integral";
+        require IsIntegral(I): "The ideal I must be integral.";
         // Cheap tests first, from N = [S:I]: S/I is a field only if N = p^f and p is in I (the
         // characteristic of S/I is p); if N = p, then S/I has p elements, so it is a field. Only
         // the remaining cases need a computation in the F_p-algebra S/I.
@@ -172,9 +175,10 @@ end intrinsic;
 
 primes_above_p_fp:=function(S,p)
 // The primes of an order S above a rational prime p, from the F_p-algebra B = S/pS, without the
-// maximal order. The primes of S above p (the maximal ideals containing p) are in bijection with
-// the maximal ideals of  B = S/pS, of dimension n: P <-> P/pS. Let rad be the nilradical of B.
-// Then B/rad is a product of finite fields k_1 x ... x k_m, and the maximal ideals of  B are the
+// maximal order: the radical of pS is found and the semisimple algebra S/rad is split, as in [HS,
+// Remark 5.8 (1)]. The primes of S above p (the maximal ideals containing p) are in bijection with
+// the maximal ideals of B = S/pS, of dimension n: P <-> P/pS. Let rad be the nilradical of B.
+// Then B/rad is a product of finite fields k_1 x ... x k_m, and the maximal ideals of B are the
 // preimages of the maximal ideals of B/rad, which are the kernels of the m projections.
 // We find them with the Frobenius Fr: x -> x^p, which is F_p-linear on B (char p).
     A:=Algebra(S);
@@ -389,13 +393,13 @@ end function;
 
 primes_of_order_above:=function(S,p)
 // The primes of the order S above the rational prime p from the F_p-algebra S/pS
-// (primes_above_p_fp), without the maximal order: used by SingularPrimes, and by PrimesAbove when
-// the maximal order of the algebra is not known (otherwise the stored primes of the maximal order
-// are contracted, which is faster when they are shared by many orders). Computed once and stored in
-// S`PrimesAboveRationalPrime. A prime already found by PrimeBelow (an intersection), or by
-// places_above_rational_prime for a maximal order, is returned as that object, so that every prime
-// of S is one ideal, whose attributes (ZBasis, hash, residue field, minimal overorders) are
-// computed once.
+// (primes_above_p_fp), without the maximal order: used by SingularPrimes, IsMaximal, Factorization
+// and PrimesAboveRationalPrime, and by PrimesAbove when the maximal order of the algebra is not
+// known (otherwise the stored primes of the maximal order are contracted, which is faster when they
+// are shared by many orders). Computed once and stored in S`PrimesAboveRationalPrime. A prime
+// already found by PrimeBelow (an intersection), or by places_above_rational_prime for a maximal
+// order, is returned as that object, so that every prime of S is one ideal, whose attributes
+// (ZBasis, hash, residue field, minimal overorders) are computed once.
     if not assigned S`PrimesAboveRationalPrime then
         S`PrimesAboveRationalPrime:=AssociativeArray();
     end if;
@@ -414,10 +418,10 @@ primes_of_order_above:=function(S,p)
     return S`PrimesAboveRationalPrime[p];
 end function;
 
-/// Given an order $S$ and a rational prime $p$, returns the primes of $S$ above $p$, that is, the maximal ideals of $S$ containing $p$. If $S$ is known to be maximal, they come from the factorization of $p$ in the components of the algebra, with their ramification indices and inertia degrees; otherwise from the $\mathbb{F}_p$-algebra $S/pS$, without computing the maximal order. They are computed once and stored in $S$.
+/// Given an order $S$ and a rational prime $p$, returns the primes of $S$ above $p$, that is, the maximal ideals of $S$ containing $p$. If $S$ is known to be maximal, they come from the factorization of $p$ in the components of the algebra, with their ramification indices and inertia degrees; otherwise from the $\mathbb{F}_p$-algebra $S/pS$, without computing the maximal order, as in Remark 5.8 (1) of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020). They are computed once and stored in $S$. The $\mathbb{Z}$-bases of the primes are not LLL-reduced, and the order of the sequence can change once $S$ becomes known to be maximal.
 intrinsic PrimesAboveRationalPrime(S::AlgEtQOrd, p::RngIntElt) -> SeqEnum[AlgEtQIdl]
-{Given an order S and a rational prime p, returns the primes of S above p, that is, the maximal ideals of S containing p. If S is known to be maximal, they come from the factorization of p in the components of the algebra, with their ramification indices and inertia degrees; otherwise from the F_p-algebra S/pS, without computing the maximal order. They are computed once and stored in S.}
-    require IsPrime(p) : "p must be a prime number";
+{Given an order S and a rational prime p, returns the primes of S above p, that is, the maximal ideals of S containing p. If S is known to be maximal, they come from the factorization of p in the components of the algebra, with their ramification indices and inertia degrees; otherwise from the F_p-algebra S/pS, without computing the maximal order, as in Remark 5.8 (1) of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020). They are computed once and stored in S. The Z-bases of the primes are not LLL-reduced, and the order of the sequence can change once S becomes known to be maximal.}
+    require IsPrime(p) : "The integer p must be a prime number.";
     if assigned S`IsMaximal and S`IsMaximal then
         return [ t[3] : t in places_above_rational_prime(S,p) ];
     end if;
@@ -452,11 +456,13 @@ intrinsic PrimeBelow(S::AlgEtQOrd, P::AlgEtQIdl) -> AlgEtQIdl
     if assigned S`PrimesBelow and IsDefined(S`PrimesBelow,T) and IsDefined(S`PrimesBelow[T],P) then
         return S`PrimesBelow[T][P];
     end if;
-    require IsPrime(P) : "the ideal must be prime";
+    require IsPrime(P) : "The ideal P must be prime.";
     // The inclusion test is skipped when T is the maximal order, which contains every order: this
     // is the main use, and with many orders S the test would cost more than the intersection
     // itself.
-    require (assigned T`IsMaximal and T`IsMaximal) or S subset T : "the order must be contained in the order of the prime";
+    require (assigned T`IsMaximal and T`IsMaximal) or S subset T : "The order S must be contained in the order of P.";
+    // The primes of S above p are the intersections of S with the primes of the maximal order
+    // above p [HS, Remark 5.8 (1)]; here for any order T containing S.
     // S/(S meet P) embeds in the finite field T/P, so it is a finite domain, hence a field: S meet
     // P is a prime of S, above the rational prime p below P.
     if not assigned S`PrimesBelow then
@@ -480,7 +486,7 @@ intrinsic PrimeBelow(S::AlgEtQOrd, P::AlgEtQIdl) -> AlgEtQIdl
         // (residue field, ...) are computed once.
         // The loops stop at the first equal prime: S`PrimesBelow has an entry for each order T
         // asked for (e.g. every overorder of S), and building the list of all the stored primes
-        // first (see primes_below_stored) made PrimeBelow 1% slower (measured 2026-12-02).
+        // first (see primes_below_stored) made PrimeBelow slower.
         for T2 in Keys(S`PrimesBelow) do
             for P2 in Keys(S`PrimesBelow[T2]) do
                 if S`PrimesBelow[T2][P2] eq Q then
@@ -501,7 +507,7 @@ end intrinsic;
 intrinsic PrimesAbove(I::AlgEtQIdl) -> SeqEnum[AlgEtQIdl]
 {Given an integral fractional S-ideal I, returns the sequence of primes of S containing I.}
     if not assigned I`PrimesAbove then
-        require IsIntegral(I): "the ideal must be integral";
+        require IsIntegral(I): "The ideal I must be integral.";
         S:=Order(I);
         if assigned I`Factorization then
             primes:=[P[1] : P in I`Factorization];
@@ -555,8 +561,8 @@ intrinsic PrimesAbove(I::AlgEtQIdl) -> SeqEnum[AlgEtQIdl]
 end intrinsic;
 
 intrinsic PlacesAboveRationalPrime(E::AlgEtQ,p::RngIntElt)->SeqEnum[AlgEtQIdl]
-{Given an étale algebra and a rational prime, returns the primes of maximal order of the algebra containing the rational prime.}
-    require IsPrime(p) : "The integer p needs to be a prime number";
+{Given an étale algebra and a rational prime, returns the primes of the maximal order of the algebra containing the rational prime.}
+    require IsPrime(p) : "The integer p must be a prime number.";
     // stored in the maximal order, see the attribute PlacesAboveRationalPrime
     return [ t[3] : t in places_above_rational_prime(MaximalOrder(E),p) ];
 end intrinsic;
@@ -664,7 +670,7 @@ end intrinsic;
 /// Consider the decomposition $K_1\times \cdots \times K_n$ of $A$ into the direct product of its components.
 /// Then every prime $\mathfrak{P}$ of the maximal order $\mathcal{O}_A$ of $A$ is generated by a maximal ideal in exactly one component and by $1$ in every other component.
 /// It follows that the factorization problem for fractional ideals over the maximal order can be immediately reduced to the number field case.
-/// We deal the case of non-maximal orders by taking intersections.
+/// For an order $S$ which is not maximal, the primes containing an ideal come from the $\mathbb{F}_p$-algebras $S/pS$, and the exponents of the factorization from indices.
 
 function factorizationMaximalOrder(I)
 //given an ideal of the maximal order of an étale algebra, returns the factorization into a product
@@ -695,13 +701,13 @@ function factorizationMaximalOrder(I)
     return fac;
 end function;
 
-/// Given an integral fractional $S$-ideal $I$ coprime with the conductor of $S$ (hence invertible in $S$), returns its factorization into a product of primes of $S$. If $S$ is not known to be maximal, the maximal order is not computed: the primes come from the $\mathbb{F}_p$-algebras $S/pS$ and the exponents from indices.
+/// Given an integral fractional $S$-ideal $I \neq S$ coprime with the conductor of $S$ (hence invertible in $S$), returns its factorization into a product of primes of $S$. If $S$ is not known to be maximal, the maximal order is not computed: the primes come from the $\mathbb{F}_p$-algebras $S/pS$ and the exponents from indices.
 intrinsic Factorization(I::AlgEtQIdl) -> Tup
-{Given an integral fractional S-ideal I coprime with the conductor of S (hence invertible in S), returns its factorization into a product of primes of S. If S is not known to be maximal, the maximal order is not computed: the primes come from the F_p-algebras S/pS and the exponents from indices.}
+{Given an integral fractional S-ideal I different from S and coprime with the conductor of S (hence invertible in S), returns its factorization into a product of primes of S. If S is not known to be maximal, the maximal order is not computed: the primes come from the F_p-algebras S/pS and the exponents from indices.}
     if not assigned I`Factorization then
         S:=Order(I);
         A:=Algebra(S);
-        require IsIntegral(I) and I ne OneIdeal(S): "the argument must be a proper integral ideal";
+        require IsIntegral(I) and I ne OneIdeal(S): "The ideal I must be integral and different from the unit ideal.";
         if (assigned S`IsMaximal and S`IsMaximal) or (assigned A`MaximalOrder and IsMaximal(S)) then
             // the factorizations in the components of the algebra
             I`Factorization:=factorizationMaximalOrder(I);
@@ -725,7 +731,7 @@ intrinsic Factorization(I::AlgEtQIdl) -> Tup
                 end for;
                 I`PrimesAbove:=pp;
             end if;
-            require forall{ P : P in pp | IsInvertible(P) } : "the ideal must be coprime with the conductor of the order of definition";
+            require forall{ P : P in pp | IsInvertible(P) } : "The ideal I must be coprime with the conductor of the order of I.";
             // The exponents. At a regular prime P above q, the localization S_P is a discrete
             // valuation ring and I_P = P^v_P, so [S:I] is the product of the [S:P]^v_P, with
             // [S:P] = q^f_P. If P is the only prime above q containing I, then
@@ -758,7 +764,7 @@ end intrinsic;
 
 /* TESTS
 
-    printf "### Testing Primes and Factorizaton:";
+    printf "### Testing Primes and Factorization:";
     //AttachSpec("../spec");
     SetAssertions(2);
 
@@ -873,8 +879,7 @@ end intrinsic;
     printf ".";
     // at assertion level 2, the check of a factorization formed the prime powers with '^', which
     // for this ideal led to an infinite recursion (TwoGeneratingSet, CoprimeRepresentative,
-    // PrimesAbove, Factorization) and a crash of Magma; found by the timing test PicardGroup_1.8 at
-    // level 2
+    // PrimesAbove, Factorization) and a crash of Magma; found at assertion level 2
     SetAssertions(2);
     _<x>:=PolynomialRing(Integers());
     A:=EtaleAlgebra(x^6-3*x^5-3*x^4+65*x^3-48*x^2-768*x+4096);

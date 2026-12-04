@@ -241,9 +241,9 @@ end intrinsic;
 // Totally Real SubAlgebra
 //////////////////////////
 
-/// Given an étale algebra $K$, returns its totally real subalgebra $F$, that is, the subalgebra of the totally real elements of $K$, together with an embedding $F\to K$. The algebra $F$ is the product of the largest totally real subfields of the components of $K$: for a CM-field this is the subfield fixed by complex conjugation, while for a component that is neither a CM-field nor totally real it is found among all the subfields of the component, which can be slow if there are many (for example, more than ten seconds for a field of degree $32$ with more than a hundred subfields). If $K$ is totally real, then $F$ is $K$ itself and the embedding is the identity.
+/// Given an étale algebra $K$, returns its totally real subalgebra $F$, that is, the subalgebra of the totally real elements of $K$, together with an embedding $F\to K$. The algebra $F$ is the product of the largest totally real subfields of the components of $K$: for a CM-field this is the subfield fixed by complex conjugation, while for a component that is neither a CM-field nor totally real it is found among all the subfields of the component, which can be slow if there are many (for example, for a field of degree $32$ with more than a hundred subfields). If $K$ is totally real, then $F$ is $K$ itself and the embedding is the identity.
 intrinsic TotallyRealSubAlgebra(K::AlgEtQ) -> AlgEtQ,Map
-{Given an étale algebra K, returns its totally real subalgebra F, that is, the subalgebra of the totally real elements of K, together with an embedding F->K. The algebra F is the product of the largest totally real subfields of the components of K: for a CM-field this is the subfield fixed by complex conjugation, while for a component that is neither a CM-field nor totally real it is found among all the subfields of the component, which can be slow if there are many (for example, more than ten seconds for a field of degree 32 with more than a hundred subfields). If K is totally real, then F is K itself and the embedding is the identity.}
+{Given an étale algebra K, returns its totally real subalgebra F, that is, the subalgebra of the totally real elements of K, together with an embedding F->K. The algebra F is the product of the largest totally real subfields of the components of K: for a CM-field this is the subfield fixed by complex conjugation, while for a component that is neither a CM-field nor totally real it is found among all the subfields of the component, which can be slow if there are many (for example, for a field of degree 32 with more than a hundred subfields). If K is totally real, then F is K itself and the embedding is the identity.}
     if not assigned K`TotallyRealSubAlgebra then
         if IsTotallyReal(K) then
             K`TotallyRealSubAlgebra:=<K,map<K->K | x:->x >>;
@@ -441,7 +441,7 @@ end intrinsic;
     // An order whose unit group has huge index in the one of the maximal order: [O^*:E^*] has 20
     // digits. Its units of infinite order cannot be written down as elements, so the old method
     // fails, while the subgroups are computed inside the unit group of the maximal order. With
-    // assertions at level 1, since debug_test (assert2) computes the units of E.
+    // assertions at level 1, since debug_test (assert3) computes the units of E.
     SetAssertions(1);
     A:=EtaleAlgebra([NumberField(x^4+x^2+529),NumberField(x^8+16)]);
     E:=EquationOrder(A);
@@ -455,8 +455,8 @@ end intrinsic;
     end for;
     printf ".";
     SetAssertions(1);
-    // A36: HasComplexConjugate holds also for totally real components (conjugation is the
-    // identity); the CM-etale algebras are the ones without real embeddings; the totally real
+    // HasComplexConjugate holds also for totally real components (conjugation is the
+    // identity); the CM étale algebras are the ones without real embeddings; the totally real
     // subalgebra of a totally real algebra is the algebra itself, and of a mixed one the product of
     // the K^+ and of the totally real components; it is found also when a+conj(a) is 0 (trace zero
     // components)

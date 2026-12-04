@@ -48,11 +48,11 @@ declare verbose AlgEtQIdlWkClasses,3;
 /// Note that if $I$ is an order, then $J$ is weakly equivalent to $I$ if and only if $J$ is an invertible $I$-ideal. If both $I$ and $J$ are orders then they are weakly equivalent if and only if they are equal.
 ///
 /// In the literature, the same notion sometimes goes under the name `local isomorphism`.
-/// See Proposition 4.1 and Remark 4.3 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020), and Definition 3.5, Remark 3.7 and Proposition 3.8 of S. Marseglia, "Local isomorphism classes of fractional ideals of orders in étale algebras", J. Algebra 673 (2025).
+/// See Proposition 4.1, Remark 4.3 and Corollary 4.5 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020), and Definition 3.5, Remark 3.7 and Proposition 3.8 of S. Marseglia, "Local isomorphism classes of fractional ideals of orders in étale algebras", J. Algebra 673 (2025).
 
-/// Given fractional ideals $I$ and $J$, returns whether they are weakly equivalent, that is, if $1 \in (I:J)\cdot(J:I)$. If $I$ and $J$ are weakly equivalent then also the colon ideals $(I:J)$ and $(J:I)$ are returned as ideals over the multiplicator ring of $I$ and $J$. The fractional ideals are not required to be defined over the same order. See Proposition 4.1 and Corollary 4.5 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).
+/// Given fractional ideals $I$ and $J$, returns whether they are weakly equivalent, that is, if $1 \in (I:J)\cdot(J:I)$. If $I$ and $J$ are weakly equivalent then also the colon ideals $(I:J)$ and $(J:I)$ are returned as ideals over the multiplicator ring of $I$ and $J$. The fractional ideals are not required to be defined over the same order.
 intrinsic IsWeakEquivalent(I::AlgEtQIdl,J::AlgEtQIdl)->BoolElt,AlgEtQIdl,AlgEtQIdl
-{Given fractional ideals I and J, returns whether they are weakly equivalent, that is, if 1 \in (I:J)*(J:I). If I and J are weakly equivalent then also the colon ideals (I:J) and (J:I) are returned as ideals over the multiplicator ring of I and J. The fractional ideals are not required to be defined over the same order. See Proposition 4.1 and Corollary 4.5 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).}
+{Given fractional ideals I and J, returns whether they are weakly equivalent, that is, if 1 \in (I:J)*(J:I). If I and J are weakly equivalent then also the colon ideals (I:J) and (J:I) are returned as ideals over the multiplicator ring of I and J. The fractional ideals are not required to be defined over the same order.}
     S := MultiplicatorRing(I);
     if MultiplicatorRing(J) ne S then
         return false,_,_;
@@ -98,9 +98,9 @@ intrinsic IsWeakEquivalent(J::AlgEtQIdl,O::AlgEtQOrd)->BoolElt,AlgEtQIdl,AlgEtQI
     return IsWeakEquivalent(J,OneIdeal(O));
 end intrinsic;
 
-/// Checks if $I$ and $J$ are weakly equivalent, that is, if $1 \in (I:J)\cdot(J:I)$, or equivalently, if $I$ and $J$ are locally equivalent at all primes of their common multiplicator ring. If $I$ and $J$ are weakly equivalent then also the colon ideals $(I:J)$ and $(J:I)$ are returned as ideals over the multiplicator ring of $I$ and $J$. This function does not require that the ideals are defined over the same order. See Proposition 4.1 and Corollary 4.5 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).
+/// Checks if $I$ and $J$ are weakly equivalent, that is, if $1 \in (I:J)\cdot(J:I)$, or equivalently, if $I$ and $J$ are locally equivalent at all primes of their common multiplicator ring. If $I$ and $J$ are weakly equivalent then also the colon ideals $(I:J)$ and $(J:I)$ are returned as ideals over the multiplicator ring of $I$ and $J$. This function does not require that the ideals are defined over the same order.
 intrinsic IsWeaklyEquivalent(I::AlgEtQIdl,J::AlgEtQIdl)->BoolElt,AlgEtQIdl,AlgEtQIdl
-{Checks if I and J are weakly equivalent, that is, if 1 \in (I:J)*(J:I), or equivalently, if I and J are locally equivalent at all primes of their common multiplicator ring. If I and J are weakly equivalent then also the colon ideals (I:J) and (J:I) are returned as ideals over the multiplicator ring of I and J. This function does not require that the ideals are defined over the same order. See Proposition 4.1 and Corollary 4.5 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).}
+{Checks if I and J are weakly equivalent, that is, if 1 \in (I:J)*(J:I), or equivalently, if I and J are locally equivalent at all primes of their common multiplicator ring. If I and J are weakly equivalent then also the colon ideals (I:J) and (J:I) are returned as ideals over the multiplicator ring of I and J. This function does not require that the ideals are defined over the same order.}
     return IsWeakEquivalent(I,J);
 end intrinsic;
 

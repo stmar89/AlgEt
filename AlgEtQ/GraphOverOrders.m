@@ -44,9 +44,9 @@ import "Lattices.m" : all_in;
 // GraphOverOrders : the graph of (minimal) inclusions of overorders of R
 //------------
 
-/// Given an order $R$, returns the graph $G$ of minimal inclusions of the overorders of $R$. The vertices of $G$ are integers between $1$ and the number of overorders of $R$, and there is an edge $[i,j]$ if and only if the $j$-th overorder of $R$ is a minimal overorder of the $i$-th. The graph is built from the graphs of the overorders $S$ of $R$ such that $S/R$ is supported only at $P$, for the singular primes $P$ of $R$, using Theorem 5.13 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).
+/// Given an order $R$, returns the graph $G$ of minimal inclusions of the overorders of $R$. The vertices of $G$ are integers between $1$ and the number of overorders of $R$, and there is an edge $[i,j]$ if and only if the $j$-th overorder of $R$ is a minimal overorder of the $i$-th. The graph is built from the graphs of the overorders $S$ of $R$ such that $S/R$ is supported only at $P$, for the singular primes $P$ of $R$.
 intrinsic GraphOverOrders(R::AlgEtQOrd) -> GrphDir
-{Given an order R, returns the graph G of minimal inclusions of the overorders of R. The vertices of G are integers between 1 and the number of OverOrders(R), and there is an edge [i,j] if and only if OverOrders(R)[j] is a minimal overorder of OverOrders(R)[i]. The graph is built from the graphs of the overorders S of R such that S/R is supported only at P, for the singular primes P of R, using Theorem 5.13 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).}
+{Given an order R, returns the graph G of minimal inclusions of the overorders of R. The vertices of G are integers between 1 and the number of OverOrders(R), and there is an edge [i,j] if and only if OverOrders(R)[j] is a minimal overorder of OverOrders(R)[i]. The graph is built from the graphs of the overorders S of R such that S/R is supported only at P, for the singular primes P of R.}
     if not assigned R`GraphOverOrders then
         if IsMaximal(R) then
             G:=Digraph< 1 | : SparseRep:=true >; // sparse, as below

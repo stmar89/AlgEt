@@ -524,9 +524,9 @@ patch_local_parts:=function(S, pp, ps, wk_pp, flag)
     return wk,positions,perm;
 end function;
 
-/// Given an order $S$, returns representatives $I$ of all weak equivalence classes of fractional $S$-ideals satisfying $(I:I)=S$. See the algorithm ComputeWbar (Theorem 8.1) of S. Marseglia, "Local isomorphism classes of fractional ideals of orders in étale algebras", J. Algebra 673 (2025).
+/// Given an order $S$, returns representatives $I$ of all weak equivalence classes of fractional $S$-ideals satisfying $(I:I)=S$.
 intrinsic WeakEquivalenceClassesWithPrescribedMultiplicatorRing(S::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
-{Given an order S, returns representatives I of all weak equivalence classes of fractional S-ideals satisfying (I:I)=S. See the algorithm ComputeWbar (Theorem 8.1) of S. Marseglia, "Local isomorphism classes of fractional ideals of orders in étale algebras", J. Algebra 673 (2025).}
+{Given an order S, returns representatives I of all weak equivalence classes of fractional S-ideals satisfying (I:I)=S.}
     return WKICM_bar(S);
 end intrinsic;
 
@@ -620,9 +620,9 @@ intrinsic WKICM_bar(S::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
     return S`WKICM_bar;
 end intrinsic;
 
-/// Given an order $E$, returns a set of representatives of the weak equivalence class monoid $\mathcal{W}(E)$. See the algorithm ComputeW (Theorem 8.3) of S. Marseglia, "Local isomorphism classes of fractional ideals of orders in étale algebras", J. Algebra 673 (2025).
+/// Given an order $E$, returns a set of representatives of the weak equivalence class monoid $\mathcal{W}(E)$.
 intrinsic WeakEquivalenceClassMonoid(E::AlgEtQOrd)->SeqEnum[AlgEtQIdl]
-{Given an order E, returns a set of representatives of the weak equivalence class monoid of E. See the algorithm ComputeW (Theorem 8.3) of S. Marseglia, "Local isomorphism classes of fractional ideals of orders in étale algebras", J. Algebra 673 (2025).}
+{Given an order E, returns a set of representatives of the weak equivalence class monoid of E.}
     return WKICM(E);
 end intrinsic;
 

@@ -60,6 +60,7 @@ declare attributes AlgEtQWECMElt : Parent,
 /// Whenever a class is created a representative is stored in an attribute.
 /// This representative can be changed using the intrinsic `SetRepresentative`.
 /// Classes can be multiplied using the operator `*`. Whenever two classes are multiplied, the result is stored in the attribute `MultiplicationTable` of the monoid.
+/// The intrinsic `Localization` returns the weak equivalence class monoid of the overorder $R+\mathfrak{p}^k\mathcal{O}$ of $R$, for a prime $\mathfrak{p}$ of $R$ and $k$ big enough, which equals $R$ locally at $\mathfrak{p}$ and is maximal at the other primes. These are the orders used in Section 4 of S. Marseglia, "Local isomorphism classes of fractional ideals of orders in étale algebras", J. Algebra 673 (2025), to split the computation of $\mathcal{W}(R)$ into local pieces.
 
 
 ///////////////////
@@ -249,9 +250,9 @@ end intrinsic;
 // AlgEtQWECM : computation/creation //
 ///////////////////////////////////////
 
-/// Given an order $R$, returns the weak equivalence class monoid $W$ of $R$ together with a map (with preimages) sending each class of $W$ to a representative (determined by WeakEquivalenceClassMonoid). See Proposition 4.1 and Definition 4.2 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).
+/// Given an order $R$, returns the weak equivalence class monoid $W$ of $R$ together with a map (with preimages) sending each class of $W$ to a representative (determined by WeakEquivalenceClassMonoid).
 intrinsic WeakEquivalenceClassMonoidAbstract(R::AlgEtQOrd) -> AlgEtQWECM,Map
-{Given an order R, returns the weak equivalence class monoid W of R together with a map (with preimages) sending each class of W to a representative (determined by WeakEquivalenceClassMonoid). See Proposition 4.1 and Definition 4.2 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).}
+{Given an order R, returns the weak equivalence class monoid W of R together with a map (with preimages) sending each class of W to a representative (determined by WeakEquivalenceClassMonoid).}
     if not assigned R`WKICMAbstractRep then
         if (not assigned R`OverOrders) or exists{T:T in R`OverOrders|not assigned T`WKICM_bar} then
             // Only OverOrders(R) and the WKICM_bar of the overorders are read below:
@@ -408,9 +409,9 @@ end intrinsic;
 // AlgEtQWECM : localizations //
 ////////////////////////////////
 
-/// Given the weak equivalence class monoid of an order $R$ in the étale algebra $K$ and a prime $P$ of $R$, returns the weak equivalence class monoid of the unique overorder of $R$ which is locally equal to $R$ at $P$ and locally maximal at every other prime. This order is $R+P^k O$, where $O$ is the maximal order of $K$ and $k$ is a non-negative big-enough integer. See Lemma 4.1, Proposition 4.3 and Theorem 4.4 of S. Marseglia, "Local isomorphism classes of fractional ideals of orders in étale algebras", J. Algebra 673 (2025).
+/// Given the weak equivalence class monoid of an order $R$ in the étale algebra $K$ and a prime $P$ of $R$, returns the weak equivalence class monoid of the unique overorder of $R$ which is locally equal to $R$ at $P$ and locally maximal at every other prime. This order is $R+P^k O$, where $O$ is the maximal order of $K$ and $k$ is a non-negative big-enough integer.
 intrinsic Localization(W::AlgEtQWECM,P::AlgEtQIdl)->AlgEtQWECM
-{Given the weak equivalence class monoid of an order R in the étale algebra K and a prime P of R, returns the weak equivalence class monoid of the unique overorder of R which is locally equal to R at P and locally maximal at every other prime. This order is R+P^kO, where O is the maximal order of K and k is a non-negative big-enough integer. See Lemma 4.1, Proposition 4.3 and Theorem 4.4 of S. Marseglia, "Local isomorphism classes of fractional ideals of orders in étale algebras", J. Algebra 673 (2025).}
+{Given the weak equivalence class monoid of an order R in the étale algebra K and a prime P of R, returns the weak equivalence class monoid of the unique overorder of R which is locally equal to R at P and locally maximal at every other prime. This order is R+P^kO, where O is the maximal order of K and k is a non-negative big-enough integer.}
     R:=Order(W);
     require is_ideal_of(P,R) and IsPrime(P) : "P must be a maximal ideal of the underlying order of W.";
     // The order R+P^kO [Loc, Lemma 4.1]: its weak equivalence class monoid is isomorphic to the

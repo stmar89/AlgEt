@@ -304,6 +304,7 @@ end function;
 /// The algorithm can be summarized in two steps.
 /// The first one builds on the observation that the lattice of inclusions of the overorders of $R$ is the product of the lattice of inclusions of the $\mathfrak{p}$-overorders of $R$, where $\mathfrak{p}$ runs over the singular primes of $R$ (Theorem 5.13).
 /// The second step consists of computing the $\mathfrak{p}$-overorders of $R$ by recursively constructing minimal overorders whose conductor is a prime above $\mathfrak{p}$ (Propositions 5.2, 5.3 and 5.14, and Algorithm 5.7).
+/// The first step is done by `OverOrders` (and by `GraphOverOrders` for the graph of inclusions), the second one by `OverOrdersAtPrime`, which uses `MinimalOverOrdersAtPrime`.
 
 /// Returns whether the order $R$ is maximal at the prime $P$, that is, if $(R:O)$ is not contained in $P$, where $O$ is the maximal order; equivalently, if $(P:P)=R$.
 intrinsic IsMaximalAtPrime(R::AlgEtQOrd, P::AlgEtQIdl) -> BoolElt
@@ -326,9 +327,9 @@ intrinsic IsMaximalAtPrime(R::AlgEtQOrd, P::AlgEtQIdl) -> BoolElt
     return IsInvertible(P);
 end intrinsic;
 
-/// Given an order $R$ and a prime $P$ of $R$, returns the minimal overorders $S$ of $R$ whose conductor $(R:S)$ is a $P$-primary ideal of $R$. The minimality assumption forces the conductor $(R:S)$ to be exactly $P$. The parameter `CheckIsKnownOrder` (default `true`) determines whether the output is checked against the global database of known orders. If it is set to `false`, the output is not stored in the attribute `MinimalOverOrders` of $R$. See Propositions 5.2 and 5.3 and Remarks 5.4 and 5.6 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).
+/// Given an order $R$ and a prime $P$ of $R$, returns the minimal overorders $S$ of $R$ whose conductor $(R:S)$ is a $P$-primary ideal of $R$. The minimality assumption forces the conductor $(R:S)$ to be exactly $P$. The parameter `CheckIsKnownOrder` (default `true`) determines whether the output is checked against the global database of known orders. If it is set to `false`, the output is not stored in the attribute `MinimalOverOrders` of $R$.
 intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrder:=true) -> SetIndx[AlgEtQOrd]
-{Given an order R and a prime P of R, returns the minimal overorders S of R whose conductor (R:S) is a P-primary ideal of R. The minimality assumption forces the conductor (R:S) to be exactly P. The parameter CheckIsKnownOrder (default true) determines whether the output is checked against the global database of known orders. If it is set to false, the output is not stored in the attribute MinimalOverOrders of R. See Propositions 5.2 and 5.3 and Remarks 5.4 and 5.6 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).}
+{Given an order R and a prime P of R, returns the minimal overorders S of R whose conductor (R:S) is a P-primary ideal of R. The minimality assumption forces the conductor (R:S) to be exactly P. The parameter CheckIsKnownOrder (default true) determines whether the output is checked against the global database of known orders. If it is set to false, the output is not stored in the attribute MinimalOverOrders of R.}
     // The order is checked before the lookup, which is keyed only by the prime. P is prime if it
     // is found: the primality test is needed only when the minimal overorders are computed.
     require is_ideal_of(P,R) : "P must be an ideal of R.";
@@ -525,9 +526,9 @@ intrinsic MinimalOverOrders(R::AlgEtQOrd) -> SetIndx[AlgEtQOrd]
 end intrinsic;
 
 
-/// Given an order $R$ and a prime $P$ of $R$, returns $R$ and the overorders $S$ of $R$ whose conductor $(R:S)$ is $P$-primary. They are computed recursively: starting from $R$, for each order $T$ found, the minimal overorders of $T$ whose conductor is a prime of $T$ lying over $P$ are added. The output is sorted by decreasing `Index(S)`, which is the same as increasing index $[S:R]$, with ties broken using `myHash(S)`. See Proposition 5.14 and Algorithm 5.7 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).
+/// Given an order $R$ and a prime $P$ of $R$, returns $R$ and the overorders $S$ of $R$ whose conductor $(R:S)$ is $P$-primary. They are computed recursively: starting from $R$, for each order $T$ found, the minimal overorders of $T$ whose conductor is a prime of $T$ lying over $P$ are added. The output is sorted by decreasing `Index(S)`, which is the same as increasing index $[S:R]$, with ties broken using `myHash(S)`.
 intrinsic OverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl) -> SeqEnum[AlgEtQOrd]
-{Given an order R and a prime P of R, returns R and the overorders S of R whose conductor (R:S) is P-primary. They are computed recursively: starting from R, for each order T found, the minimal overorders of T whose conductor is a prime of T lying over P are added. The output is sorted by decreasing Index(S), which is the same as increasing index [S:R], with ties broken using myHash(S). See Proposition 5.14 and Algorithm 5.7 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).}
+{Given an order R and a prime P of R, returns R and the overorders S of R whose conductor (R:S) is P-primary. They are computed recursively: starting from R, for each order T found, the minimal overorders of T whose conductor is a prime of T lying over P are added. The output is sorted by decreasing Index(S), which is the same as increasing index [S:R], with ties broken using myHash(S).}
     require is_ideal_of(P,R) : "P must be an ideal of R.";
     k:=Index(SingularPrimes(R),P);
     if k eq 0 then
@@ -554,9 +555,9 @@ intrinsic OverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl) -> SeqEnum[AlgEtQOrd]
     return data`at_primes[k];
 end intrinsic;
 
-/// Returns the overorders $S$ of $R$, sorted by decreasing `Index(S)`, which is the same as increasing index $[S:R]$, with ties broken using `myHash(S)`. The overorders are the sums of the $P$-overorders of $R$ (see `OverOrdersAtPrime`), one for each singular prime $P$ of $R$. The parameter `populateoo_in_oo` (default false) determines whether the attribute `OverOrders` of every overorder $T$ of $R$ is filled as well. The maximal order of the algebra is not computed: it is the last overorder, and it is stored as the maximal order of the algebra. See Theorem 5.13 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).
+/// Returns the overorders $S$ of $R$, sorted by decreasing `Index(S)`, which is the same as increasing index $[S:R]$, with ties broken using `myHash(S)`. The overorders are the sums of the $P$-overorders of $R$ (see `OverOrdersAtPrime`), one for each singular prime $P$ of $R$. The parameter `populateoo_in_oo` (default false) determines whether the attribute `OverOrders` of every overorder $T$ of $R$ is filled as well. The maximal order of the algebra is not computed: it is the last overorder, and it is stored as the maximal order of the algebra.
 intrinsic OverOrders(R::AlgEtQOrd : populateoo_in_oo:=false) -> SeqEnum[AlgEtQOrd]
-{Returns the overorders S of R, sorted by decreasing Index(S), which is the same as increasing index [S:R], with ties broken using myHash(S). The overorders are the sums of the P-overorders of R (see OverOrdersAtPrime), one for each singular prime P of R. The parameter populateoo_in_oo (default false) determines whether the attribute OverOrders of every overorder T of R is filled as well. The maximal order of the algebra is not computed: it is the last overorder, and it is stored as the maximal order of the algebra. See Theorem 5.13 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).}
+{Returns the overorders S of R, sorted by decreasing Index(S), which is the same as increasing index [S:R], with ties broken using myHash(S). The overorders are the sums of the P-overorders of R (see OverOrdersAtPrime), one for each singular prime P of R. The parameter populateoo_in_oo (default false) determines whether the attribute OverOrders of every overorder T of R is filled as well. The maximal order of the algebra is not computed: it is the last overorder, and it is stored as the maximal order of the algebra.}
     if not assigned R`OverOrders then
         if IsMaximal(R) then
             R`OverOrders:=[R];
@@ -621,7 +622,7 @@ end intrinsic;
 
 ///ditto
 intrinsic FindOverOrders(R::AlgEtQOrd : populateoo_in_oo:=false) -> SeqEnum[AlgEtQOrd]
-{Returns the overorders S of R, sorted by decreasing Index(S), which is the same as increasing index [S:R], with ties broken using myHash(S). The overorders are the sums of the P-overorders of R (see OverOrdersAtPrime), one for each singular prime P of R. The parameter populateoo_in_oo (default false) determines whether the attribute OverOrders of every overorder T of R is filled as well. The maximal order of the algebra is not computed: it is the last overorder, and it is stored as the maximal order of the algebra. See Theorem 5.13 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).}
+{Returns the overorders S of R, sorted by decreasing Index(S), which is the same as increasing index [S:R], with ties broken using myHash(S). The overorders are the sums of the P-overorders of R (see OverOrdersAtPrime), one for each singular prime P of R. The parameter populateoo_in_oo (default false) determines whether the attribute OverOrders of every overorder T of R is filled as well. The maximal order of the algebra is not computed: it is the last overorder, and it is stored as the maximal order of the algebra.}
     return OverOrders(R : populateoo_in_oo:=populateoo_in_oo);
 end intrinsic;
 

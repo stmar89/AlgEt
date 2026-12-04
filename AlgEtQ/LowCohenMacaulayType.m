@@ -59,9 +59,9 @@ import "Idl.m" : all_but_one, is_ideal_of;
 // CohenMacaulayType
 //------------
 
-/// Given an order $S$ and a prime $P$, returns the Cohen-Macaulay type of $S$ at $P$. This integer equals the dimension of $S^t/PS^t$ over $S/P$, where $S^t$ is the trace dual of $S$. See Definition 3.2 and Proposition 3.1 of S. Marseglia, "Cohen-Macaulay type of orders, generators and ideal classes", J. Algebra 658 (2024).
+/// Given an order $S$ and a prime $P$, returns the Cohen-Macaulay type of $S$ at $P$. This integer equals the dimension of $S^t/PS^t$ over $S/P$, where $S^t$ is the trace dual of $S$.
 intrinsic CohenMacaulayTypeAtPrime(S::AlgEtQOrd,P::AlgEtQIdl)->RngIntElt
-{Given an order S and a prime P, returns the Cohen-Macaulay type of S at P. This integer equals the dimension of S^t/P*S^t over S/P, where S^t is the trace dual of S. See Definition 3.2 and Proposition 3.1 of S. Marseglia, "Cohen-Macaulay type of orders, generators and ideal classes", J. Algebra 658 (2024).}
+{Given an order S and a prime P, returns the Cohen-Macaulay type of S at P. This integer equals the dimension of S^t/P*S^t over S/P, where S^t is the trace dual of S.}
     // free for the primes computed by the package
     require is_ideal_of(P,S) and IsPrime(P) : "P must be a prime of S.";
     // An invertible prime P is regular: S_P is a discrete valuation ring, so the S_P-ideal S^t_P is
@@ -93,9 +93,9 @@ intrinsic CohenMacaulayTypeAtPrime(S::AlgEtQOrd,P::AlgEtQIdl)->RngIntElt
     return dP;
 end intrinsic;
 
-/// Given an order $S$, returns its Cohen-Macaulay type. This integer equals the maximum dimension of $S^t/PS^t$ over $S/P$, where $S^t$ is the trace dual of $S$ and $P$ runs over all (non-Gorenstein) primes of $S$. See Definition 3.2 of S. Marseglia, "Cohen-Macaulay type of orders, generators and ideal classes", J. Algebra 658 (2024).
+/// Given an order $S$, returns its Cohen-Macaulay type. This integer equals the maximum dimension of $S^t/PS^t$ over $S/P$, where $S^t$ is the trace dual of $S$ and $P$ runs over all (non-Gorenstein) primes of $S$.
 intrinsic CohenMacaulayType(S::AlgEtQOrd)->RngIntElt
-{Given an order S, returns its Cohen-Macaulay type. This integer equals the maximum dimension of S^t/P*S^t over S/P, where S^t is the trace dual of S and P runs over all (non-Gorenstein) primes of S. See Definition 3.2 of S. Marseglia, "Cohen-Macaulay type of orders, generators and ideal classes", J. Algebra 658 (2024).}
+{Given an order S, returns its Cohen-Macaulay type. This integer equals the maximum dimension of S^t/P*S^t over S/P, where S^t is the trace dual of S and P runs over all (non-Gorenstein) primes of S.}
     if not assigned S`CohenMacaulayType then
         pp,dps:=NonGorensteinPrimes(S);
         if #pp eq 0 then
@@ -111,9 +111,9 @@ end intrinsic;
 // Gorenstein
 //------------
 
-/// Given an order $S$ and a prime $P$, returns whether $S$ is Gorenstein at $P$, that is, if every fractional ideal $I$ with $(I:I)=S$ is locally principal at $P$. This happens if and only if the Cohen-Macaulay type of $S$ at $P$ is 1, which is the dimension of $S^t/PS^t$ over $S/P$, where $S^t$ is the trace dual of $S$: see Proposition 3.1 of S. Marseglia, "Cohen-Macaulay type of orders, generators and ideal classes", J. Algebra 658 (2024).
+/// Given an order $S$ and a prime $P$, returns whether $S$ is Gorenstein at $P$, that is, if every fractional ideal $I$ with $(I:I)=S$ is locally principal at $P$. This happens if and only if the Cohen-Macaulay type of $S$ at $P$ is 1, which is the dimension of $S^t/PS^t$ over $S/P$, where $S^t$ is the trace dual of $S$.
 intrinsic IsGorensteinAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
-{Given an order S and a prime P, returns whether S is Gorenstein at P, that is, if every fractional ideal I with (I:I)=S is locally principal at P. This happens if and only if the Cohen-Macaulay type of S at P is 1, which is the dimension of S^t/P*S^t over S/P, where S^t is the trace dual of S: see Proposition 3.1 of S. Marseglia, "Cohen-Macaulay type of orders, generators and ideal classes", J. Algebra 658 (2024).}
+{Given an order S and a prime P, returns whether S is Gorenstein at P, that is, if every fractional ideal I with (I:I)=S is locally principal at P. This happens if and only if the Cohen-Macaulay type of S at P is 1, which is the dimension of S^t/P*S^t over S/P, where S^t is the trace dual of S.}
 // Let St be the trace dual ideal of S. We check if St/PSt is one dimensional over S/P, that is, if
 // the type of S at P is 1 [CM, Proposition 3.1].
     // free for the primes computed by the package
@@ -147,9 +147,9 @@ intrinsic IsGorensteinAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
     end if;
 end intrinsic;
 
-/// Checks if the order $O$ is Gorenstein, that is if the TraceDualIdeal of $O$ is invertible, or equivalently, if all fractional ideals $I$ with $(I:I)=O$ are invertible. See Proposition 3.4 of S. Marseglia, "Cohen-Macaulay type of orders, generators and ideal classes", J. Algebra 658 (2024).
+/// Checks if the order $O$ is Gorenstein, that is if the TraceDualIdeal of $O$ is invertible, or equivalently, if all fractional ideals $I$ with $(I:I)=O$ are invertible.
 intrinsic IsGorenstein(O::AlgEtQOrd)->BoolElt
-{Checks if the order O is Gorenstein, that is if the TraceDualIdeal of O is invertible, or equivalently, if all fractional ideals I with (I:I)=O are invertible. See Proposition 3.4 of S. Marseglia, "Cohen-Macaulay type of orders, generators and ideal classes", J. Algebra 658 (2024).}
+{Checks if the order O is Gorenstein, that is if the TraceDualIdeal of O is invertible, or equivalently, if all fractional ideals I with (I:I)=O are invertible.}
     if not assigned O`IsGorenstein then
         if assigned O`IsMaximal and O`IsMaximal then
             O`IsGorenstein:=true;
@@ -166,9 +166,9 @@ end intrinsic;
 // Bass
 //------------
 
-/// Check if the order $S$ is Bass at the prime ideal $P$, that is, if every overorder of $S$ is Gorenstein at the primes lying over $P$. The test is whether $\mathcal{O}/P\mathcal{O}$ has dimension at most 2 over $S/P$, where $\mathcal{O}$ is the maximal order: see Definition 5.23 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).
+/// Check if the order $S$ is Bass at the prime ideal $P$, that is, if every overorder of $S$ is Gorenstein at the primes lying over $P$. The test is whether $\mathcal{O}/P\mathcal{O}$ has dimension at most 2 over $S/P$, where $\mathcal{O}$ is the maximal order.
 intrinsic IsBassAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
-{Check if the order S is Bass at the prime ideal P, that is, if every overorder of S is Gorenstein at the primes lying over P. The test is whether O/PO has dimension at most 2 over S/P, where O is the maximal order: see Definition 5.23 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).}
+{Check if the order S is Bass at the prime ideal P, that is, if every overorder of S is Gorenstein at the primes lying over P. The test is whether O/PO has dimension at most 2 over S/P, where O is the maximal order.}
 // We check if O/PO is at most 2-dimensional over S/P, where O is the maximal order [HS, Definition
 // 5.23].
     // free for the primes computed by the package
@@ -201,9 +201,9 @@ intrinsic IsBassAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
     end if;
 end intrinsic;
 
-/// Check if the order $S$ is Bass, that is, if every overorder of $S$ is Gorenstein. This happens if and only if $\mathcal{O}/P\mathcal{O}$ has dimension at most 2 over $S/P$ for every prime $P$ of $S$, where $\mathcal{O}$ is the maximal order: see Corollary 4.4 and Proposition 4.6 of S. Marseglia, "Cohen-Macaulay type of orders, generators and ideal classes", J. Algebra 658 (2024).
+/// Check if the order $S$ is Bass, that is, if every overorder of $S$ is Gorenstein. This happens if and only if $\mathcal{O}/P\mathcal{O}$ has dimension at most 2 over $S/P$ for every prime $P$ of $S$, where $\mathcal{O}$ is the maximal order.
 intrinsic IsBass(S::AlgEtQOrd) -> BoolElt
-{Check if the order S is Bass, that is, if every overorder of S is Gorenstein. This happens if and only if O/PO has dimension at most 2 over S/P for every prime P of S, where O is the maximal order: see Corollary 4.4 and Proposition 4.6 of S. Marseglia, "Cohen-Macaulay type of orders, generators and ideal classes", J. Algebra 658 (2024).}
+{Check if the order S is Bass, that is, if every overorder of S is Gorenstein. This happens if and only if O/PO has dimension at most 2 over S/P for every prime P of S, where O is the maximal order.}
 // S is Bass iff O/PO is at most 2-dimensional over S/P for every singular prime P, where O is
 // the maximal order (see IsBassAtPrime). This coincides with the usual definition since O has the
 // maximal number of generators as a fractional S-ideal [CM, Corollary 4.4] and S is Bass iff every

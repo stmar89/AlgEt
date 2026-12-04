@@ -120,6 +120,7 @@ end function;
 /// Let $S$ be an order in an étale algebra $A$. A `prime` of $S$ is a maximal ideal of $S$, that is, an integral fractional ideal $\mathfrak{p}$ such that $S/\mathfrak{p}$ is a field.
 /// It is well-known that a prime $\mathfrak{p}$ of $S$ is invertible if and only if $\mathfrak{p}$ does not contain the conductor of $S$. Such primes are also called `regular`. A prime which is non-invertible is also called `singular`.
 /// In particular, there are only finitely many singular primes.
+/// The primes of an order $S$ above a rational prime $p$ are computed from the finite $\mathbb{F}_p$-algebra $S/pS$, without computing the maximal order, unless $S$ is known to be maximal: see Remark 5.8 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).
 
 intrinsic IsPrime(I::AlgEtQIdl) -> BoolElt
 {Returns whether the given integral fractional ideal is a prime of its order of definition.}
@@ -418,9 +419,9 @@ primes_of_order_above:=function(S,p)
     return S`PrimesAboveRationalPrime[p];
 end function;
 
-/// Given an order $S$ and a rational prime $p$, returns the primes of $S$ above $p$, that is, the maximal ideals of $S$ containing $p$. If $S$ is known to be maximal, they come from the factorization of $p$ in the components of the algebra, with their ramification indices and inertia degrees; otherwise from the $\mathbb{F}_p$-algebra $S/pS$, without computing the maximal order, as in Remark 5.8 (1) of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020). They are computed once and stored in $S$. The $\mathbb{Z}$-bases of the primes are not LLL-reduced, and the order of the sequence can change once $S$ becomes known to be maximal.
+/// Given an order $S$ and a rational prime $p$, returns the primes of $S$ above $p$, that is, the maximal ideals of $S$ containing $p$. If $S$ is known to be maximal, they come from the factorization of $p$ in the components of the algebra, with their ramification indices and inertia degrees; otherwise from the $\mathbb{F}_p$-algebra $S/pS$, without computing the maximal order. They are computed once and stored in $S$. The $\mathbb{Z}$-bases of the primes are not LLL-reduced, and the order of the sequence can change once $S$ becomes known to be maximal.
 intrinsic PrimesAboveRationalPrime(S::AlgEtQOrd, p::RngIntElt) -> SeqEnum[AlgEtQIdl]
-{Given an order S and a rational prime p, returns the primes of S above p, that is, the maximal ideals of S containing p. If S is known to be maximal, they come from the factorization of p in the components of the algebra, with their ramification indices and inertia degrees; otherwise from the F_p-algebra S/pS, without computing the maximal order, as in Remark 5.8 (1) of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020). They are computed once and stored in S. The Z-bases of the primes are not LLL-reduced, and the order of the sequence can change once S becomes known to be maximal.}
+{Given an order S and a rational prime p, returns the primes of S above p, that is, the maximal ideals of S containing p. If S is known to be maximal, they come from the factorization of p in the components of the algebra, with their ramification indices and inertia degrees; otherwise from the F_p-algebra S/pS, without computing the maximal order. They are computed once and stored in S. The Z-bases of the primes are not LLL-reduced, and the order of the sequence can change once S becomes known to be maximal.}
     require IsPrime(p) : "The integer p must be a prime number.";
     if assigned S`IsMaximal and S`IsMaximal then
         return [ t[3] : t in places_above_rational_prime(S,p) ];

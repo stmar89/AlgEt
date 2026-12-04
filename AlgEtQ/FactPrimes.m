@@ -568,6 +568,9 @@ intrinsic PlacesAboveRationalPrime(E::AlgEtQ,p::RngIntElt)->SeqEnum[AlgEtQIdl]
     return [ t[3] : t in places_above_rational_prime(MaximalOrder(E),p) ];
 end intrinsic;
 
+///## Singular primes and maximality of orders
+/// The singular primes of an order $S$ are its non-invertible primes, that is, the primes of $S$ containing the conductor of $S$. The order $S$ is the maximal order if and only if it has no singular primes.
+
 intrinsic SingularPrimes(R::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
 {Returns the non-invertible primes of the order.}
     if not assigned R`SingularPrimes then

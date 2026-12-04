@@ -1,7 +1,7 @@
 AlgEtQMod
 {
+Modules.m
 IntermediateModules.m
 IsomModules.m
-Modules.m
 PowerBass.m
 }

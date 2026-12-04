@@ -382,6 +382,32 @@ forall{ S : S in orders | ISA(Type(S),RngOrd) } : "The tuple orders must consist
     return O;
 end intrinsic;
 
+///## The attribute `KnownOrders`
+/// An étale algebra $A$ has an attribute `KnownOrders`, in which all previously constructed orders are stored.
+/// Whenever the creation intrinsic for orders is called, the program checks if the order has already been constructed. This is done to prevent the creation of the same order multiple times. This check can be turned off with the appropriate parameter.
+
+intrinsic IsKnownOrder(~R::AlgEtQOrd)
+{This procedure checks whether the given order is already in the list of known orders of the parent algebra. If so then it replaces the given order with the stored copy. If not, it is added to the storage.}
+    A:=Algebra(R);
+    // A`KnownOrders is an indexed set: looking up R uses the intrinsic Hash for orders.
+    if not assigned A`KnownOrders then
+        A`KnownOrders:={@ R @};
+    else
+        i:=Index(A`KnownOrders,R);
+        if i gt 0 then
+            R:=A`KnownOrders[i];
+        else
+            // We take the indexed set out of the attribute, so that Include modifies it in place:
+            // otherwise the whole set is copied, and every order in it hashed again, at every new
+            // order.
+            K:=A`KnownOrders;
+            delete A`KnownOrders;
+            Include(~K,R);
+            A`KnownOrders:=K;
+        end if;
+    end if;
+end intrinsic;
+
 ///## Equation orders
 /// If $a$ is the stored primitive element of $A$, and $a$ is integral, then we refer to the order $\mathbb{Z}[a]$ as the `equation order` of $A$.
 
@@ -423,6 +449,7 @@ end intrinsic;
 
 ///## Maximal Order
 /// If $A$ has components $K_1,\ldots,K_n$ then product $\mathcal{O}_A$ of the ring of integers $\mathcal{O}_{K_i}$ of $K_i$ is an order, which contains every other order of $A$. For this reason, we refer to $\mathcal{O}_A$ as the `maximal order` of $A$.
+/// Whether an order is maximal is tested by `IsMaximal`.
 
 /// Returns the maximal order of the étale algebra $A$. It is the direct sum of the ring of integers of the number fields composing the algebra.
 intrinsic MaximalOrder(A::AlgEtQ)->AlgEtQOrd
@@ -433,32 +460,6 @@ intrinsic MaximalOrder(A::AlgEtQ)->AlgEtQOrd
         A`MaximalOrder:=O;
     end if;
     return A`MaximalOrder;
-end intrinsic;
-
-///## The attribute `KnownOrders`
-/// An étale algebra $A$ has an attribute `KnownOrders`, in which all previously constructed orders are stored.
-/// Whenever the creation intrinsic for orders is called, the program checks if the order has already been constructed. This is done to prevent the creation of the same order multiple times. This check can be turned off with the appropriate parameter.
-
-intrinsic IsKnownOrder(~R::AlgEtQOrd)
-{This procedure checks whether the given order is already in the list of known orders of the parent algebra. If so then it replaces the given order with the stored copy. If not, it is added to the storage.}
-    A:=Algebra(R);
-    // A`KnownOrders is an indexed set: looking up R uses the intrinsic Hash for orders.
-    if not assigned A`KnownOrders then
-        A`KnownOrders:={@ R @};
-    else
-        i:=Index(A`KnownOrders,R);
-        if i gt 0 then
-            R:=A`KnownOrders[i];
-        else
-            // We take the indexed set out of the attribute, so that Include modifies it in place:
-            // otherwise the whole set is copied, and every order in it hashed again, at every new
-            // order.
-            K:=A`KnownOrders;
-            delete A`KnownOrders;
-            Include(~K,R);
-            A`KnownOrders:=K;
-        end if;
-    end if;
 end intrinsic;
 
 ///## Main attributes of an order
@@ -636,10 +637,9 @@ intrinsic Random(O::AlgEtQOrd : CoeffRange:=3, ZeroDivisorsAllowed:=false ) -> A
       return Random(O,CoeffRange : ZeroDivisorsAllowed:=ZeroDivisorsAllowed);
 end intrinsic;
 
-
-//----------
-// Index
-//----------
+///## Index and discriminant
+/// The index of an order $T$ is the absolute value of the determinant of the matrix whose rows are the absolute coordinates of a $\mathbb{Z}$-basis of $T$: if $T\subseteq S$ then $[S:T]$ is the index of $T$ divided by the index of $S$.
+/// The discriminant of an order $S$ is the determinant of the trace form $\mathrm{Tr}_{A/\mathbb{Q}}(z_iz_j)$ on a $\mathbb{Z}$-basis $z_1,\ldots,z_n$ of $S$.
 
 /// Given an order $T$ returns the absolute value of the determinant of the change of basis from a $\mathbb{Z}$-basis of $T$ to the basis of the parent algebra.
 intrinsic Index(T::AlgEtQOrd) -> FldRatElt
@@ -662,8 +662,6 @@ intrinsic Index(S::AlgEtQOrd, T::AlgEtQOrd) -> Any
   end if;
   return elt;
 end intrinsic;
-
-///## Discriminant
 
 /// Returns the discriminant of the order $S$, that is, the determinant of the trace form $\mathrm{Tr}_{A/\mathbb{Q}}(z_iz_j)$ on a $\mathbb{Z}$-basis $z_1,\ldots,z_n$ of $S$. It does not depend on the $\mathbb{Z}$-basis. If $T$ is an overorder of $S$ then the discriminant of $S$ is $[T:S]^2$ times the discriminant of $T$.
 intrinsic Discriminant(S::AlgEtQOrd) -> RngIntElt
@@ -845,7 +843,7 @@ intrinsic IsProductOfOrdersInFactorAlgebras(S::AlgEtQOrd)->BoolElt,SeqEnum[AlgEt
     return Explode(S`IsProductOfOrdersInFactorAlgebras);
 end intrinsic;
 
-///# Example 3
+///## Example 3
 /// ```
 /// _<x>:=PolynomialRing(Integers());
 /// // We consider the following three number fields

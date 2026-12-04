@@ -39,7 +39,7 @@ import "Idl.m" : is_ideal_of;
 
 // we continue the doc of FactPrimes.m
 
-///## Valuations, and primes of the maximal order
+///## Valuations, inertia degree, ramification index and uniformizers
 
 valuation_at_invertible_prime:=function(J,P)
 // Given an integral ideal J and an invertible prime P of the same order S, returns the valuation of

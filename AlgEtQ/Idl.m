@@ -1424,6 +1424,9 @@ end intrinsic;
 // an analogous definition of &* seems to be very slow, probably because the number of generators
 // grows too fast.
 
+///## Random elements
+/// A random element of a fractional ideal is a combination of the elements of its stored $\mathbb{Z}$-basis with random integer coefficients of bounded absolute value.
+
 /// Returns a random element of the given fractional ideal with coefficients with respect to the stored $\mathbb{Z}$-basis bounded by `bd`. One can allow zero-divisors using the parameter `ZeroDivisorsAllowed`, which is set to false by default.
 intrinsic Random(I::AlgEtQIdl , bd::RngIntElt : ZeroDivisorsAllowed:=false ) -> AlgEtQElt
 {Returns a random element of the given fractional ideal with coefficients with respect to the stored Z-basis bounded by bd. One can allow zero-divisors using the parameter ZeroDivisorsAllowed, which is set to false by default.}

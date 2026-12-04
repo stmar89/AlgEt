@@ -37,7 +37,7 @@ declare attributes AlgEtQIdl : CRT_data;
 import "Lattices.m" : crQZ, crZQ, MatrixAtoQ, all_in, zb_dM;
 import "Idl.m" : is_ideal_of;
 
-///## Chinese remainder theorem
+///# Chinese remainder theorem
 /// Let $I$ and $J$ be integral fractional ideals over the same order $S$ in an étale algebra.
 /// Assume that $I$ and $J$ are coprime, that is, $I+J=S$.
 /// Then $I \cap J = I\cdot J$ and we have a canonical $S$-linear isomorphism

@@ -626,27 +626,6 @@ intrinsic FindOverOrders(R::AlgEtQOrd : populateoo_in_oo:=false) -> SeqEnum[AlgE
     return OverOrders(R : populateoo_in_oo:=populateoo_in_oo);
 end intrinsic;
 
-///# Example 5
-/// ```
-/// _<x>:=PolynomialRing(Integers());
-/// f:=(x^4+16)*(x^4+81);
-/// A:=EtaleAlgebra(f);
-/// E:=EquationOrder(A);
-/// oo:=OverOrders(E);
-/// #oo;
-/// pp:=SingularPrimes(E);
-/// // We see that the size of the lattice of inclusions of the overorders is the product of the sizes of local component of the lattice.
-/// #oo eq &*[ #OverOrdersAtPrime(E,P) : P in pp ];
-/// // Now we consider only the P-overorders S for the first singular prime P.
-/// // We verify that there is always a positive integer i such that (R:S)^i is invertible in its multiplicator ring.
-/// ooP:=OverOrdersAtPrime(E,pp[1]);
-/// #ooP;
-/// for S in ooP do
-///     C:=ColonIdeal(E,RestrictToSuborder(OneIdeal(S),E));
-///     [ IsInvertible(ExtendToMultiplicatorRing(C^i)) : i in [1..10]];
-/// end for;
-/// ```
-
 /* TESTS
 
     printf "### Testing OverOrders:";

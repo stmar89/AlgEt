@@ -1,15 +1,16 @@
 AlgEtQ
 {
 AlgEt.m
+AlgEtAttributes.m
 DirectProduct.m
 NF.m
-AlgEtAttributes.m
 Elt.m
 Homs.m
 Lattices.m
 Ord.m
 Idl.m
 ZBasisLLL.m
+ShortEltSmallRep.m
 MinimalGenerators.m
 CRT.m
 FactPrimes.m
@@ -21,7 +22,6 @@ GraphOverOrders.m
 TraceNorm.m
 IntermediateIdeals.m
 IdealsOfIndex.m
-ShortEltSmallRep.m
 PicardGroup.m
 LowCohenMacaulayType.m
 WkTesting.m

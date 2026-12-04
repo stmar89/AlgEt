@@ -264,7 +264,7 @@ intrinsic NonGorensteinPrimes(S::AlgEtQOrd)->SeqEnum,SeqEnum
     return Explode(S`NonGorensteinPrimes);
 end intrinsic;
 
-///# Example 6
+///## Example 6
 /// ```
 /// // Given an étale algebra A of dimension n over Q, the maximum Cohen-Macaulay type that an order can have is n-1 (see Proposition 4.9 of S. Marseglia, "Cohen-Macaulay type of orders, generators and ideal classes", J. Algebra 658 (2024)).
 /// // An order with such maximal Cohen-Macaulay type can be found among the overorders of the order Z+p*O_A where p is an arbitrary rational prime. We verify this statement in an example.

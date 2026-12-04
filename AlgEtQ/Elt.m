@@ -847,7 +847,37 @@ intrinsic Evaluate(f::RngUPolElt,a::AlgEtQElt) -> AlgEtQElt
     return A!out;
 end intrinsic;
 
-///# Example 1
+///## Trace and norm
+/// Let $A$ be an étale algebra over $\mathbb{Q}$, with components $K_1,\ldots,K_n$.
+/// We define the `(absolute) trace` on $A$ as the additive map $\mathrm{Tr}_{A/\mathbb{Q}}\colon A\to \mathbb{Q}$ that sends an element $a=(a_1,\ldots,a_n)\in A$ to $\sum_{i=1}^n \mathrm{Tr}_{K_i/\mathbb{Q}}(a_i)$.
+/// Let $m_a$ be the matrix representing the multiplication-by-$a$ on $A$ with respect to any basis of $A$ over $\mathbb{Q}$. Then $\mathrm{Tr}_{A/\mathbb{Q}}(a)$ equals the trace of $m_a$.
+///
+/// We define the `(absolute) norm` on $A$ as the multiplicative map $\mathrm{N}_{A/\mathbb{Q}}\colon A \to \mathbb{Q}$ that sends a unit $a=(a_1,\ldots,a_n) \in A$ to $\prod_{i=1}^n \mathrm{N}_{K_i/\mathbb{Q}}(a_i)$ and every zero-divisor to $0$.
+/// Then $\mathrm{N}_{A/\mathbb{Q}}(a)$ equals the determinant of the matrix $m_a$.
+
+intrinsic Trace(x::AlgEtQElt) -> FldRatElt
+{Returns the (absolute) trace of the element.}
+    return AbsoluteTrace(x);
+end intrinsic;
+
+///ditto
+intrinsic AbsoluteTrace(x::AlgEtQElt) -> FldRatElt
+{ " } // "
+    return &+[AbsoluteTrace(y) : y in Components(x)];
+end intrinsic;
+
+intrinsic Norm(x::AlgEtQElt) -> FldRatElt
+{Returns the (absolute) norm of the element.}
+    return AbsoluteNorm(x);
+end intrinsic;
+
+///ditto
+intrinsic AbsoluteNorm(x::AlgEtQElt) -> FldRatElt
+{ " } // "
+    return &*[AbsoluteNorm(y) : y in Components(x)];
+end intrinsic;
+
+///## Example 1
 /// ```
 /// _<x>:=PolynomialRing(Integers());
 /// f:=(x^8+16)*(x^8+81);
@@ -870,7 +900,7 @@ end intrinsic;
 /// s1 eq s2;
 /// ```
 
-///# Example 2
+///## Example 2
 /// ```
 /// //We now consider the étale algebra consisting of two copies of the rational field.
 /// _<x>:=PolynomialRing(Integers());
@@ -1160,6 +1190,17 @@ end intrinsic;
         assert not assigned B`MaximalOrder;
         assert ans eq ansB and ans eq [ by_minpoly(t) : t in els ];
         assert exists{ a : a in ans | a } and exists{ a : a in ans | not a };
+    end for;
+    printf ".";
+
+    // Trace is additive and Norm is multiplicative
+    f:=(x^8+16)*(x^8+81);
+    A:=EtaleAlgebra(f);
+    for i in [1..100] do
+        a:=Random(A);
+        b:=Random(A);
+        assert Trace(a)+Trace(b) eq Trace(a+b);
+        assert Norm(a)*Norm(b) eq Norm(a*b);
     end for;
     printf ".";
     SetAssertions(1);

@@ -59,6 +59,8 @@ declare attributes AlgEtQ : DefiningPolynomial,
 /// An étale algebra over $\mathbb{Q}$ of type `AlgEtQ` can be created using either a sequence of number fields, given as absolute extensions of $\mathbb{Q}$, or a polynomial in $\mathbb{Z}[x]$ or $\mathbb{Q}[x]$ with no repeated complex roots.
 /// For such an algebra, the base field coincides with the prime field $\mathbb{Q}$.
 
+///## Creation
+
 intrinsic EtaleAlgebra(seq::SeqEnum[FldNum]) -> AlgEtQ
 {Given a sequence of number fields which are absolute extensions of the rational field, returns the étale algebra corresponding to the direct product. The number fields with DefiningPolynomial of degree one need to be created with DoLinearExtension set to true. A number field defined by more than one polynomial, such as NumberField([x^2-2,x^2-3] : Abs), is replaced by an isomorphic field defined by one polynomial, computed by SimpleExtension: this field is the component of the algebra, and the elements of the given field can still be coerced into the algebra.}
 // funny stuff: ExtendedType([NumberField(g[1]) : g in Factorization(f)]); for

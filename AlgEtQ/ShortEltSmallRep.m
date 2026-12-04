@@ -105,9 +105,9 @@ intrinsic ShortElement(I::AlgEtQIdl) ->AlgEtQElt
         else
             // All the elements of B are zero-divisors, which happens in products of number fields
             // (for example for ideals of the maximal order): we take the first combination of
-            // them which is not a zero-divisor (see short_non_zero_divisors). Until 2026-11-29 the
-            // one of smallest norm among 30 combinations was taken, which cost 30 combinations and
-            // norms at every call (about a sixth of the time of IsPrincipal in a profiled example).
+            // them which is not a zero-divisor (see short_non_zero_divisors). Taking the one of
+            // smallest norm among 30 combinations would cost 30 combinations and norms at every
+            // call, a noticeable part of the time of IsPrincipal.
             N:=30;
             repeat
                 elts:=short_non_zero_divisors(B,N : First:=true);
@@ -124,9 +124,9 @@ end intrinsic;
 // SmallRepresentative
 //------------
 
-/// Given a fractional $R$-ideal $I$, returns the fractional $R$-ideal $a*I$, and the element $a$, where $a$ is a non-zero-divisor chosen such that $a\cdot I \subseteq R$, and the cardinality of $R/aI$ is small. More precisely, $a$ is the output of `ShortElement` when applied to $(R:I)$. Note that if $I$ is invertible then $R/aI$ is isomorphic to $(R:I)/aR$.
+/// Given a fractional $R$-ideal $I$, returns the fractional $R$-ideal $aI$, and the element $a$, where $a$ is a non-zero-divisor chosen such that $aI \subseteq R$, and the cardinality of $R/aI$ is small. More precisely, $a$ is the output of `ShortElement` when applied to $(R:I)$. Note that if $I$ is invertible then $R/aI$ is isomorphic to $(R:I)/aR$.
 intrinsic SmallRepresentative(I::AlgEtQIdl) ->AlgEtQIdl,AlgEtQElt
-{Given a fractional R-ideal I, returns the fractional R-ideal a*I, and the element a, where a is chosen so that a*I is a subset of R, and the cardinality of R/aI is small. More precisely, a is the output of ShortElement when applied to (R:I). Note that if I is invertible then R/aI is isomorphic to (R:I)/aR.}
+{Given a fractional R-ideal I, returns the fractional R-ideal a*I, and the element a, where a is a non-zero-divisor chosen such that a*I is a subset of R, and the cardinality of R/aI is small. More precisely, a is the output of ShortElement when applied to (R:I). Note that if I is invertible then R/aI is isomorphic to (R:I)/aR.}
     if not assigned I`SmallRepresentative then
         R:=Order(I);
         // if I is invertible and its inverse is known, then the inverse is (R:I)
@@ -140,10 +140,10 @@ intrinsic SmallRepresentative(I::AlgEtQIdl) ->AlgEtQIdl,AlgEtQElt
         // If I is known to be invertible, then the inverse of aI is free: (aI)^-1 = a^-1*I^-1, and
         // I^-1 = (R:I). We store a and (R:I), and Inverse(aI) forms a^-1*(R:I) only when it is
         // asked for (see the attribute InverseData in Idl.m): a can be huge, and computing a^-1
-        // then costs more than the rest of SmallRepresentative (forming the inverse at once, as
-        // in dd7dac8, made SmallRepresentative up to 40% slower), while the inverse of a small
-        // representative is used only in some computations (the discrete logarithm and the
-        // negative powers in PicardGroup.m).
+        // then costs more than the rest of SmallRepresentative (forming the inverse at once made
+        // SmallRepresentative noticeably slower), while the inverse of a small representative is
+        // used only in some computations (the discrete logarithm and the negative powers in
+        // PicardGroup.m).
         if assigned I`IsInvertible and I`IsInvertible then
             aI`IsInvertible:=true;
             aI`MultiplicatorRing:=R;

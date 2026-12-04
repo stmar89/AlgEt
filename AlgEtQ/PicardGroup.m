@@ -24,6 +24,13 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 /////////////////////////////////////////////////////
+// References cited in this file:
+// [HPP] F. Hess, S. Pauli, M. E. Pohst, "Computing the multiplicative group of residue class
+//       rings", Math. Comp. 72 (2003).
+// [ICM] S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101
+//       (2020).
+// [KP] J. Klüners, S. Pauli, "Computing residue class rings and Picard groups of orders", J.
+//      Algebra 292 (2005).
 
 
 
@@ -68,31 +75,35 @@ declare attributes AlgEtQIdl: residue_class_ring_unit_subgroup_generators,
 /// If $K_1\times \ldots \times K_n$ are the components of $A$ then $\mathrm{Pic}(\mathcal{O}_A) = \prod_{i=1}^n\mathrm{Cl}(\mathcal{O}_{K_i})$, where $\mathrm{Cl}(\mathcal{O}_{K_i})$ is the class group of the number field $K_i$.
 /// Also, the unit group $\mathcal{O}_A^\times$ of $\mathcal{O}_A$ satisfies $\mathcal{O}_A^\times = \mathcal{O}_{K_1}^\times \times \ldots \times \mathcal{O}_{K_n}^\times$.
 ///
-/// The Picard group and the unit group of the order $R$ can be computed using the well-known exact sequence:
+/// The Picard group and the unit group of the order $R$ can be computed using the well-known exact sequence (see Remark 3.8 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020), and, for orders in number fields, Theorem 5.6 and Proposition 6.2 of J. Klüners, S. Pauli, "Computing residue class rings and Picard groups of orders", J. Algebra 292 (2005)):
 /// ```math
 /// 1 \to R^\times \to \mathcal{O}_A^\times \to \dfrac{\left( \mathcal{O}_A/\mathfrak{f} \right)^\times}{\left( R/\mathfrak{f} \right)^\times} \to \mathrm{Pic}(R)\to \mathrm{Pic}(\mathcal{O}_A) \to 1,
 /// ```
 /// where $\mathfrak{f}$ is the conductor of $R$, the first, second and third map are the natural maps, the fourth is induced by $a \mapsto (a\mathcal{O}_A \cap R)$ and the last one is induced by the extension map $I \mapsto I\mathcal{O}_A$.
 ///
-/// The following intrinsics allow to compute all the elements of the sequence.
+/// The middle term of the sequence, $R^\times$ and $\mathrm{Pic}(R)$ are computed as in Sections 7 and 8 of the paper of Klüners and Pauli, whose methods extend word by word to étale algebras (see Remark 3.8 of the paper of Marseglia): $(R/\mathfrak{f})^\times$ is computed as a subgroup of $(\mathcal{O}_A/\mathfrak{f})^\times$, $R^\times$ as the kernel of the third map, and $\mathrm{Pic}(R)$ from the sequence, with the fourth map. The group $(\mathcal{O}_A/\mathfrak{f})^\times$ is the product of the groups of the components of $\mathcal{O}_A$, computed by `RayResidueRing` (see F. Hess, S. Pauli, M. E. Pohst, "Computing the multiplicative group of residue class rings", Math. Comp. 72 (2003)).
+///
+/// The following intrinsics allow one to compute all the elements of the sequence.
 /// If one wants to perform the computation under the GRH bound one has to use the parameter `GRH`: the class groups of the number fields are otherwise computed unconditionally (`Proof:="Full"`), also after `SetClassGroupBounds("GRH")`.
 
 
 
-/// Given an order $S$ and a proper integral $S$-ideal $I$ whose multiplicator ring is the maximal order, returns the group $(S/I)^\times$ and a map $(S/I)^\times \to  S$ giving representatives.
+/// Given an order $S$ and an integral $S$-ideal $I$ whose multiplicator ring is the maximal order $\mathcal{O}$, returns the group $(S/I)^\times$ and a map to the algebra, which sends each element of $(S/I)^\times$ to a representative in $S$. If $S$ is maximal, the group is computed component by component by `RayResidueRing` (see F. Hess, S. Pauli, M. E. Pohst, "Computing the multiplicative group of residue class rings", Math. Comp. 72 (2003)). If $S$ is not maximal, then $(S/I)^\times$ is returned as a subgroup of $(\mathcal{O}/I)^\times$ (see Proposition 7.1 of J. Klüners, S. Pauli, "Computing residue class rings and Picard groups of orders", J. Algebra 292 (2005)), and the map is defined on $(\mathcal{O}/I)^\times$.
 intrinsic ResidueRingUnits(S::AlgEtQOrd,I::AlgEtQIdl) -> GrpAb,Map
-{Given an order S and a proper integral S-ideal I whose multiplicator ring is the maximal order, returns the group (S/I)^* and a map (S/I)^* -> S giving representatives.}
+{Given an order S and an integral S-ideal I whose multiplicator ring is the maximal order O, returns the group (S/I)^* and a map to the algebra, which sends each element of (S/I)^* to a representative in S. If S is maximal, the group is computed component by component by RayResidueRing (see F. Hess, S. Pauli, M. E. Pohst, "Computing the multiplicative group of residue class rings", Math. Comp. 72 (2003)). If S is not maximal, then (S/I)^* is returned as a subgroup of (O/I)^* (see Proposition 7.1 of J. Klüners, S. Pauli, "Computing residue class rings and Picard groups of orders", J. Algebra 292 (2005)), and the map is defined on (O/I)^*.}
     // the attribute is stored in I, hence for Order(I) only: the order is checked also on cached
     // calls
-    require is_ideal_of(I,S) : "I is not an S-ideal.";
+    require is_ideal_of(I,S) : "I must be an S-ideal.";
     if not assigned I`ResidueRingUnits then
-        require I subset OneIdeal(S) : "I is not a proper S-ideal.";
+        require I subset OneIdeal(S) : "I must be an integral S-ideal.";
         // The maximal order is needed below in both cases (its components, or O itself): computed
         // first, so that IsMaximal is only a comparison (see IsMaximal).
         _:=MaximalOrder(Algebra(S));
-        require IsMaximal(MultiplicatorRing(I)) : "the ideal needs to have maximal multiplicator ring.";
+        require IsMaximal(MultiplicatorRing(I)) : "The multiplicator ring of I must be the maximal order.";
         maximal_order_case:=function(S,I)
-        // if S is maximal
+        // if S is maximal: (S/I)^* is the product of the groups (O_L/I_L)^* of the components, each
+        // computed by Magma's RayResidueRing. For the methods see [HPP]: by the end of [HPP,
+        // Section 6], Magma combines those of [HPP, Sections 3 and 4].
             vprintf ResidueRingUnits,2 : "ResidueRingUnits, maximal_order_case\n";
             test,I_asProd:=IsProductOfIdeals(I);
             assert test;
@@ -143,9 +154,13 @@ intrinsic ResidueRingUnits(S::AlgEtQOrd,I::AlgEtQIdl) -> GrpAb,Map
             IOO:=ExtendToMaximalOrder(I);
             // (OO/IOO)^* from the intrinsic, which stores it in IOO = I`ExtensionToMaximalOrder
             // (see ExtendToMaximalOrder): for the conductor F, PicardGroup and IsPrincipal ask for
-            // the same group, ResidueRingUnits(O,FO) with FO = O!!F, so RayResidueRing is computed
-            // once
+            // the same group, ResidueRingUnits(O,FO) with FO = ExtendToMaximalOrder(F), so
+            // RayResidueRing is computed once
             O_I,map:=ResidueRingUnits(OO,IOO);
+            // (S/I)^* is the subgroup of (OO/IOO)^* generated by the classes of the generators of
+            // (S/I)^*: the map (S/I)^* -> (OO/IOO)^* is injective since IOO meet S = I ([KP,
+            // Proposition 7.1], there locally at a prime). This is the second method of [KP,
+            // Section 7] to compute (S/I)^*.
             gens:=ResidueRingUnitsSubgroupGenerators(I);
             assert2 forall{ g : g in gens | map(g@@map)-g in IOO };
             //assert2 forall{ g : g in gens | map(g@@map)-g in I };
@@ -161,20 +176,29 @@ end intrinsic;
 
 ///ditto
 intrinsic ResidueRingUnits(I::AlgEtQIdl) -> GrpAb,Map
-{Returns the group (S/I)^* and a map (S/I)^* -> S, where S=Order(I) and the multiplicator ring of I is maximal.}
+{Given an integral ideal I whose multiplicator ring is the maximal order O, returns, for its order S, the group (S/I)^* and a map to the algebra, which sends each element of (S/I)^* to a representative in S. If S is maximal, the group is computed component by component by RayResidueRing (see F. Hess, S. Pauli, M. E. Pohst, "Computing the multiplicative group of residue class rings", Math. Comp. 72 (2003)). If S is not maximal, then (S/I)^* is returned as a subgroup of (O/I)^* (see Proposition 7.1 of J. Klüners, S. Pauli, "Computing residue class rings and Picard groups of orders", J. Algebra 292 (2005)), and the map is defined on (O/I)^*.}
     return ResidueRingUnits(Order(I),I);
 end intrinsic;
 
-/// Given an integral $S$-ideal $F$ which is also an ideal of the maximal order of the algebra (for example, the conductor of $S$), returns generators of $(S/F)^\times$.
-intrinsic ResidueRingUnitsSubgroupGenerators(F::AlgEtQIdl) -> SeqEnum[AlgEtQElt]
-{Given an integral S-ideal F which is also an ideal of the maximal order of the algebra (for example, the conductor of S), returns generators of (S/F)^*.}
+/// Given an integral $S$-ideal $F$ which is also an ideal of the maximal order of the algebra (for example, the conductor of $S$), returns a set of elements of $S$ whose classes generate $(S/F)^\times$. They are computed prime by prime, as in Section 7 of J. Klüners, S. Pauli, "Computing residue class rings and Picard groups of orders", J. Algebra 292 (2005).
+intrinsic ResidueRingUnitsSubgroupGenerators(F::AlgEtQIdl) -> SetEnum[AlgEtQElt]
+{Given an integral S-ideal F which is also an ideal of the maximal order of the algebra (for example, the conductor of S), returns a set of elements of S whose classes generate (S/F)^*. They are computed prime by prime, as in Section 7 of J. Klüners, S. Pauli, "Computing residue class rings and Picard groups of orders", J. Algebra 292 (2005).}
     if not assigned F`residue_class_ring_unit_subgroup_generators then
         S:=Order(F);
         A:=Algebra(S);
         // the maximal order is needed below: computed first, so that IsMaximal is only a comparison
         // (see IsMaximal)
         O:=MaximalOrder(A);
-        require F subset OneIdeal(S) and IsMaximal(MultiplicatorRing(F)) : "F must be an integral ideal of S which is also an ideal of the maximal order.";
+        require F subset OneIdeal(S) and IsMaximal(MultiplicatorRing(F)) : "F must be an integral ideal of its order which is also an ideal of the maximal order.";
+        // The method of [KP, Section 7]: (S/F)^* is the product of the groups (S_P/F_P)^* for the
+        // primes P of S containing F ([KP, Theorem 4.1]), and (S_P/F_P)^* is generated by a lift of
+        // a generator of (S/P)^* and by generators of (1+P)/(1+P^2), (1+P^2)/(1+P^4), ..., up to a
+        // power P^m contained in F locally at P ([KP, Lemma 4.3 (ii)] and the text after [KP, Lemma
+        // 7.4]). By [KP, Lemma 4.3 (iii)], (1+P^b)/(1+P^(2b)) is isomorphic to P^b/P^(2b), hence it
+        // is generated by the elements 1+x for x in a Z-basis of P^b (the chain P, P^2, P^4, ... of
+        // the quadratic method of [HPP, Section 4]). Each generator is chosen congruent to 1 modulo
+        // the powers of the other primes, by the Chinese remainder theorem, as in [KP, Algorithm
+        // 4.4].
         Fm:=ExtendToMaximalOrder(F);
         l:=Factorization(Fm);
         // the primes of S below the primes of O in the factorization: PrimeBelow returns the stored
@@ -182,6 +206,10 @@ intrinsic ResidueRingUnitsSubgroupGenerators(F::AlgEtQIdl) -> SeqEnum[AlgEtQElt]
         // IsPrime is not needed)
         l2:=[ <PrimeBelow(S,x[1]),x[2]>: x in l];
         primes:={x[1]:x in l2};
+        // The exponent m of P, the second entry of its pair: the largest exponent in Fm = F*O of a
+        // prime of O above P. Then P^m is contained in F locally at P: m is at least the largest
+        // ceil(m_Q/e_Q) over the primes Q of O above P, with m_Q and e_Q the exponents of Q in Fm
+        // and in P*O, which is the smallest such exponent (the proof of [KP, Lemma 7.4]).
         primes:=[<x, Maximum([y[2]: y in l2 |y[1] eq x])>:x in primes];
         primes_powers:=[ p[1]^p[2] : p in primes ];
         // rests[i] is the intersection of the prime powers other than the i-th (they are coprime,
@@ -222,8 +250,7 @@ intrinsic ResidueRingUnitsSubgroupGenerators(F::AlgEtQIdl) -> SeqEnum[AlgEtQElt]
         end for;
         assert2 forall{x : x in elts | x in S and not x in F};
         F`residue_class_ring_unit_subgroup_generators:=elts;
-        vprintf AlgEtQPicardGroup, 2 :"residue_class_ring_unit_subgroup_generators:\n
-                                         elts = %o\n",PrintSeqAlgEtQElt(Setseq(elts));
+        vprintf AlgEtQPicardGroup, 2 :"residue_class_ring_unit_subgroup_generators:\n  elts = %o\n",PrintSeqAlgEtQElt(Setseq(elts));
     end if;
     return F`residue_class_ring_unit_subgroup_generators;
 end intrinsic;
@@ -372,9 +399,8 @@ principal_by_short_element:=function(I)
 // I_i = e_i*I, the projections of I, and the short element is built component by component: in
 // each component, the element of smallest norm in an LLL-reduced basis of I_i. A short element of
 // the whole algebra would be a combination of the zero-divisors e_i*z, whose components are
-// almost never all generators (in the timing test PicardGroup_1.11, in K x K x K, it generated
-// none of the ideals met in 20 discrete logarithms). An element g of I generates I if and only if
-// |N(g)| = [S:I].
+// almost never all generators (in an example in K x K x K, it generated none of the ideals met in
+// 20 discrete logarithms). An element g of I generates I if and only if |N(g)| = [S:I].
     if #Generators(I) eq 1 then
         return true,Generators(I)[1];
     end if;
@@ -413,8 +439,7 @@ is_principal_maximal_components:=function(II, GRH)
     assert IsMaximal(Order(II)); // this function should be called only for ideals of the maximal
                                  // order
     I,a:=SmallRepresentative(II); //a*II=I
-    vprintf AlgEtQPicardGroup, 3:"is_principal_maximal_components:\n
-                                    ZBasis(II) = %o\n,ZBasis(I) = %o\n",
+    vprintf AlgEtQPicardGroup, 3:"is_principal_maximal_components:\n  ZBasis(II) = %o\n  ZBasis(I) = %o\n",
                                     PrintSeqAlgEtQElt(ZBasis(II)),PrintSeqAlgEtQElt(ZBasis(I));
     test,I_asProd:=IsProductOfIdeals(I);
     assert test; // this function should be called only for ideals of the maximal order, hence I is
@@ -443,8 +468,7 @@ is_principal_maximal_components:=function(II, GRH)
     assert2 gen*S eq I;
 
     gen:=gen/a;
-    vprintf AlgEtQPicardGroup, 3:"is_principal_maximal_components:\n
-                            [gen,a] = %o\n",PrintSeqAlgEtQElt([gen,a]);
+    vprintf AlgEtQPicardGroup, 3:"is_principal_maximal_components:\n  [gen,a] = %o\n",PrintSeqAlgEtQElt([gen,a]);
     return true,gen;
 end function;
 
@@ -500,7 +524,7 @@ picard_group_maximal:=function(O, GRH)
     // component Q)
     assert2 Ideal(O,&cat[ [ T[4](y) : y in Basis(T[2](Zero(T[1])),T[3]) ] : T in groups_maps_fields_maps ])
                                                                                         eq OneIdeal(O);
-    geninO:=[]; //this will contain the the ideals of O corresponding to the generators of G
+    geninO:=[]; //this will contain the ideals of O corresponding to the generators of G
     for i in [1..#Generators(G)] do
         gen:=G.i;
         gens_inA:=[];
@@ -539,8 +563,7 @@ picard_group_maximal:=function(O, GRH)
     Codomain:=Parent(rep_idinA(Zero(G)));
     mapGtoO:=map<G -> Codomain | rep:-> rep_idinA(rep) , y:->inverse_map(y) >;
     assert2 forall{a : a in Generators(G)| (mapGtoO(a))@@mapGtoO eq a};
-    vprintf AlgEtQPicardGroup, 2:"picard_group_maximal:\n
-                          geninO = %o\n",[PrintSeqAlgEtQElt(ZBasis(I)) : I in geninO];
+    vprintf AlgEtQPicardGroup, 2:"picard_group_maximal:\n  geninO = %o\n",[PrintSeqAlgEtQElt(ZBasis(I)) : I in geninO];
     return G,mapGtoO,small_log;
 end function;
 
@@ -576,8 +599,7 @@ unit_group_maximal:=function(O, GRH)
     end function;
 
     maptoA:=map<Udp -> A | rep :-> rep_inA(rep) , y :-> disc_log(y) >;
-    vprintf AlgEtQPicardGroup, 2:"unit_group_maximal:\n
-                                    gensinA = %o\n",PrintSeqAlgEtQElt(gensinA);
+    vprintf AlgEtQPicardGroup, 2:"unit_group_maximal:\n  gensinA = %o\n",PrintSeqAlgEtQElt(gensinA);
     return Udp,maptoA;
 end function;
 
@@ -586,7 +608,8 @@ end function;
 //------------
 
 // For a non-maximal order S with conductor F and maximal order O, with FO = F*O, the data of the
-// exact sequence
+// exact sequence ([ICM, Remark 3.8]; for orders in number fields, [KP, Theorem 5.6], whose middle
+// term is B by [KP, Proposition 6.2] and the Chinese remainder theorem)
 //      1 -> S^* -> O^* --h--> B = (O/FO)^*/(S/F)^* -> Pic(S) -> Pic(O) -> 1,
 // computed once by conductor_sequence and shared by UnitGroup and IsPrincipal (and by
 // TotRealTotPos.m). PicardGroup reads R, (S/F)^* and UO from the same stored results, but not the
@@ -692,7 +715,7 @@ end function;
 
 unit_group_non_maximal:=function(S, GRH)
 // Given a non-maximal order S, returns its unit group, the kernel K of h : O^* -> B (see
-// conductor_sequence), and the map to the algebra, with preimages.
+// conductor_sequence), as in [KP, Section 8], and the map to the algebra, with preimages.
     data:=conductor_sequence(S,GRH);
     UO:=data`UO; uO:=data`uO; B:=data`B; m:=data`h;
     P:=data`K;
@@ -709,7 +732,7 @@ unit_group_non_maximal:=function(S, GRH)
         // exponent would have billions of digits anyway.
         max_exp:=Max([ Abs(c) : c in Eltseq(u) ]);
         if max_exp ge 2^30 then
-            error Sprintf("UnitGroup: this unit of the order is too large to be computed: its exponents on the generators of the unit group of the maximal order have up to %o digits. This happens when the index of the unit group of the order in the one of the maximal order is huge.", #Sprint(max_exp));
+            error Sprintf("This unit of the order is too large to be computed: its exponents on the generators of the unit group of the maximal order have up to %o digits. This happens when the index of the unit group of the order in the one of the maximal order is huge.", #Sprint(max_exp));
         end if;
         elt:=uO(u);
         assert2 elt in S and elt^-1 in S;
@@ -724,8 +747,7 @@ unit_group_non_maximal:=function(S, GRH)
         return elt;
     end function;
     p:=map<P -> Algebra(S) | x:->map_P_to_S(x), y:->map_S_to_P(y)  >;
-    vprintf AlgEtQPicardGroup, 2:"UnitGroup:\n
-                                exponents of the generators on the ones of O^* = %o\n",[ Eltseq(UO!P.i) : i in [1..Ngens(P)] ];
+    vprintf AlgEtQPicardGroup, 2:"UnitGroup:\n  exponents of the generators on the ones of O^* = %o\n",[ Eltseq(UO!P.i) : i in [1..Ngens(P)] ];
     return P,p;
 end function;
 
@@ -866,8 +888,8 @@ end function;
 
 too_big:=function(X)
 // Whether the ideal X is too big to be kept as it is in compact_power and compact_power_product:
-// whether its generators have more than 256 bits (see max_bits). The bound was chosen with the
-// timing tests: see the comment of compact_power.
+// whether its generators have more than 256 bits (see max_bits). The bound was chosen
+// experimentally: see the comment of compact_power.
     return max_bits(X) gt 256;
 end function;
 
@@ -876,12 +898,13 @@ compact_power:=function(g, e, FO, r)
 // mu^-1*K, K coprime to FO and not too big (see too_big), and rho the class of mu in R = (O/FO)^*.
 // Repeated squaring, in which a product is replaced by compact_rep only when it is too big: so g^e
 // itself, with mu = 1, when the exponent is small, and for big exponents the power, whose Z-basis
-// and generators grow linearly with e, is never formed. Reducing at every step, as until 2026-11-29
-// (B2, c444323), costs a CoprimeRepresentative per step, and makes the final ideal of a principal
-// power hard to test for principality: the cheap test of is_principal_maximal works on g^e when e
-// is small, not on the reduced ideal (TR2: PicardGroup_1.11, whose class group of O is (Z/5)^3,
-// 2.5 times slower). The powers met along the way are stored in g`compact_powers, for the next
-// calls (the discrete logarithms use the same powers again and again), together with FO.
+// and generators grow linearly with e, is never formed. Reducing at every step would cost a
+// CoprimeRepresentative per step, and would make the final ideal of a principal power hard to test
+// for principality: the cheap test of is_principal_maximal works on g^e when e is small, not on
+// the reduced ideal (reducing at every step was much slower, for example for an order whose
+// maximal order has class group (Z/5)^3). The powers met along the way are stored in
+// g`compact_powers, for the next calls (the discrete logarithms use the same powers again and
+// again), together with FO.
     if not assigned g`compact_powers or not IsIdentical(g`compact_powers[1],FO) then
         g`compact_powers:=<FO,AssociativeArray()>;
     end if;
@@ -959,11 +982,11 @@ picard_discrete_log:=function(data, id)
                                               // coprime with F
     idO:=ExtendToMaximalOrder(crep*id); //idO is coprime with FO
     if #data`GO eq 1 then
-        // Pic(O) is trivial: O!!id is not needed
+        // Pic(O) is trivial: ExtendToMaximalOrder(id) is not needed
         GOrep:=Zero(data`GO);
     else
-        // idO and O!!id have the same class, and O!!id is small: its class is computed without the
-        // SmallRepresentative of the inverse of gO
+        // idO and ExtendToMaximalOrder(id) have the same class, and the latter is small: its class
+        // is computed without the SmallRepresentative of the inverse of gO
         GOrep:=data`gO_small_log(ExtendToMaximalOrder(id));
         assert2 GOrep eq idO@@data`gO;
     end if;
@@ -981,7 +1004,8 @@ end function;
 picard_group_non_maximal:=function(S, GRH)
 // Given a non-maximal order S, returns its Picard group, from the exact sequence (see
 // conductor_sequence), and the map from it to small representatives of the ideal classes, with
-// preimages.
+// preimages. As in [KP, Section 8], the class of an element x of (O/FO)^* is sent to the class of
+// x*O meet S.
     A:=Algebra(S);
     O:=MaximalOrder(A);
     GO,gO:=PicardGroup(O : GRH:=GRH); //stored in O
@@ -996,9 +1020,7 @@ picard_group_non_maximal:=function(S, GRH)
         gens_GO_in_S:=[];
         gens_GO_in_O:=[];
     end if;
-    vprintf AlgEtQPicardGroup, 2:"PicardGroup:\n
-                        gens_GO_in_S = %o\n
-                        gens_GO_in_O = %o\n",
+    vprintf AlgEtQPicardGroup, 2:"PicardGroup:\n  gens_GO_in_S = %o\n  gens_GO_in_O = %o\n",
                         [PrintSeqAlgEtQElt(ZBasis(I)) : I in gens_GO_in_S],
                         [PrintSeqAlgEtQElt(ZBasis(I)) : I in gens_GO_in_O];
 
@@ -1062,8 +1084,7 @@ picard_group_non_maximal:=function(S, GRH)
     p:=map<P -> cod | rep:->picard_representative(data,rep), id:->picard_discrete_log(data,id) >;
     // as in the maximal case: the discrete logarithm inverts the representatives
     assert2 forall{ g : g in Generators(P) | p(g)@@p eq g };
-    vprintf AlgEtQPicardGroup, 2:"PicardGroup: computation is concluded\n
-                        generators_ideals = %o\n",
+    vprintf AlgEtQPicardGroup, 2:"PicardGroup: computation is concluded\n  generators_ideals = %o\n",
                         [PrintSeqAlgEtQElt(ZBasis(I)) : I in generators_ideals];
     return P,p;
 end function;
@@ -1072,7 +1093,6 @@ end function;
 // Intrinsics
 //------------
 
-/// Returns whether the given fractional ideal is a principal ideal (over its order of definition), and, if so, also a generator. The parameter `GRH` (default false) can be set to true to assume GRH.
 intrinsic IsPrincipal(I1::AlgEtQIdl : GRH:=false )->BoolElt, AlgEtQElt
 {Returns whether the given fractional ideal is a principal ideal (over its order of definition), and, if so, also a generator. The parameter GRH (default false) can be set to true to assume GRH.}
     if not IsInvertible(I1) then
@@ -1097,9 +1117,9 @@ intrinsic IsPrincipal(I1::AlgEtQIdl : GRH:=false )->BoolElt, AlgEtQElt
     return true,gen;
 end intrinsic;
 
-/// Returns the Picard group $\mathrm{Pic}(S)$ of the order $S$, which is not required to be maximal, and a map from the group to a set of representatives of the ideal classes. The parameter `GRH` (default false) can be set to true to assume GRH. The output is stored in $S$: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.
+/// Returns the Picard group $\mathrm{Pic}(S)$ of the order $S$, which is not required to be maximal, and a map from the group to a set of representatives of the ideal classes. The parameter `GRH` (default false) can be set to true to assume GRH. The output is stored in $S$: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH. If $S$ is not maximal, the Picard group is computed from the exact sequence of Remark 3.8 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020), as in Section 8 of J. Klüners, S. Pauli, "Computing residue class rings and Picard groups of orders", J. Algebra 292 (2005).
 intrinsic PicardGroup( S::AlgEtQOrd : GRH:=false ) -> GrpAb, Map
-{Returns the Picard group of the order S, which is not required to be maximal, and a map from the group to a set of representatives of the ideal classes. The parameter GRH (default false) can be set to true to assume GRH. The output is stored in S: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.}
+{Returns the Picard group of the order S, which is not required to be maximal, and a map from the group to a set of representatives of the ideal classes. The parameter GRH (default false) can be set to true to assume GRH. The output is stored in S: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH. If S is not maximal, the Picard group is computed from the exact sequence of Remark 3.8 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020), as in Section 8 of J. Klüners, S. Pauli, "Computing residue class rings and Picard groups of orders", J. Algebra 292 (2005).}
     if not assigned S`PicardGroup or not valid_for(S`PicardGroup[3],GRH) then
         // The maximal order is needed in both cases (the class groups of its components, or the
         // conductor): computed first, so that IsMaximal(S) is only a comparison (see IsMaximal).
@@ -1118,8 +1138,8 @@ end intrinsic;
 
 /// Given orders $S$ and $T$ such that $S \subseteq T$, returns the surjective extension map $\mathrm{Pic}(S) \to \mathrm{Pic}(T)$. The parameter `GRH`, default false, is passed to `PicardGroup`.
 intrinsic ExtensionHomPicardGroups(S::AlgEtQOrd,T::AlgEtQOrd : GRH:=false)->Map
-{Given orders S and T such that S subseteq T, returns the surjective extension map from PicardGroup(S) to PicardGroup(T). The vararg GRH, default false, is passed to PicardGroup.}
-    require S subset T : "The second order is not an overorder of the first.";
+{Given orders S and T such that S subseteq T, returns the surjective extension map from PicardGroup(S) to PicardGroup(T). The parameter GRH, default false, is passed to PicardGroup.}
+    require S subset T : "T must be an overorder of S.";
     PS,pS:=PicardGroup(S:GRH:=GRH);
     PT,pT:=PicardGroup(T:GRH:=GRH);
     if S eq T then
@@ -1129,9 +1149,9 @@ intrinsic ExtensionHomPicardGroups(S::AlgEtQOrd,T::AlgEtQOrd : GRH:=false)->Map
     end if;
 end intrinsic;
 
-/// Returns the unit group of the given order. The parameter `GRH` (default false) can be set to true to assume GRH. The output is stored in $S$: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.
+/// Returns the unit group of the order $S$ and a map from it to the algebra. The parameter `GRH` (default false) can be set to true to assume GRH. The output is stored in $S$: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH. If $S$ is not maximal, the unit group is computed, as a subgroup of the unit group of the maximal order, from the exact sequence of Remark 3.8 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020), as in Section 8 of J. Klüners, S. Pauli, "Computing residue class rings and Picard groups of orders", J. Algebra 292 (2005). Then the map computes a unit only when it is evaluated, as a product of powers of the generators of the unit group of the maximal order; it raises an error if one of the exponents has absolute value at least $2^{30}$: such a unit is too large to be written down.
 intrinsic UnitGroup(S::AlgEtQOrd : GRH:=false ) -> GrpAb, Map
-{Returns the unit group of the given order. The parameter GRH (default false) can be set to true to assume GRH. The output is stored in S: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.}
+{Returns the unit group of the order S and a map from it to the algebra. The parameter GRH (default false) can be set to true to assume GRH. The output is stored in S: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH. If S is not maximal, the unit group is computed, as a subgroup of the unit group of the maximal order, from the exact sequence of Remark 3.8 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020), as in Section 8 of J. Klüners, S. Pauli, "Computing residue class rings and Picard groups of orders", J. Algebra 292 (2005). Then the map computes a unit only when it is evaluated, as a product of powers of the generators of the unit group of the maximal order; it raises an error if one of the exponents has absolute value at least 2^30: such a unit is too large to be written down.}
     if not assigned S`UnitGroup or not valid_for(S`UnitGroup[3],GRH) then
         // The maximal order is needed in both cases (the unit groups of its components, or the
         // conductor): computed first, so that IsMaximal(S) is only a comparison (see IsMaximal).
@@ -1146,11 +1166,11 @@ intrinsic UnitGroup(S::AlgEtQOrd : GRH:=false ) -> GrpAb, Map
     return S`UnitGroup[1],S`UnitGroup[2];
 end intrinsic;
 
-/// Given two fractional ideals $I$ and $J$ over the same order, checks whether $I=x\cdot J$, for some unit $x$. If so, $x$ is also returned. The parameter `GRH` (default false) can be set to true determines if the test is done under GRH.
+/// Given two fractional ideals $I$ and $J$ over the same order, checks whether $I=x\cdot J$, for some unit $x$. If so, $x$ is also returned. The parameter `GRH` (default false) can be set to true to assume GRH. The ideals $I$ and $J$ are isomorphic if and only if they are weakly equivalent and $(I:J)$ is a principal ideal of their multiplicator ring: see Corollary 4.5 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).
 intrinsic IsIsomorphic(I::AlgEtQIdl, J::AlgEtQIdl : GRH:=false ) -> BoolElt, AlgEtQElt
-{Given two fractional ideals I and J over the same order, checks whether I=x*J, for some unit x. If so, x is also returned. The parameter GRH (default false) can be set to true determines if the test is done under GRH.}
+{Given two fractional ideals I and J over the same order, checks whether I=x*J, for some unit x. If so, x is also returned. The parameter GRH (default false) can be set to true to assume GRH. The ideals I and J are isomorphic if and only if they are weakly equivalent and (I:J) is a principal ideal of their multiplicator ring: see Corollary 4.5 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).}
     test,CIJ:=IsWeakEquivalent(I,J); // if so I=(I:J)*J and (I:J) is invertible in its
-                                     // MultiplicatorRing
+                                     // MultiplicatorRing ([ICM, Corollary 4.5])
     if test then
         test2,x:= IsPrincipal(CIJ : GRH:=GRH );
         if test2 then
@@ -1184,8 +1204,8 @@ end intrinsic;
     end for;
 
     // IsPrincipal and UnitGroup for a non-maximal order: E = Z[2000^(1/3)], #Pic(E) = 24, [O^*:E^*]
-    // = 40 (Kluners-Pauli). The principal ideals p(g)*p(-g) with their generators, and p(g) for g
-    // ne 0.
+    // = 40 ([KP, Example 9.1]). The principal ideals p(g)*p(-g) with their generators, and p(g) for
+    // g ne 0.
     _<x>:=PolynomialRing(Integers());
     A:=EtaleAlgebra(x^3-2000);
     E:=EquationOrder(A);
@@ -1357,8 +1377,8 @@ end intrinsic;
 
     // compact_rep: the element a of CoprimeRepresentative(X,FO : MakeSmall) is in X^-1, which
     // contains O when X is integral, so it can have denominators. Its class in (O/FO)^* was taken
-    // with r directly, which accepts only elements of O: PicardGroup of this overorder (from
-    // PicardGroup_1.8) failed with "Element is not in the codomain of the map".
+    // with r directly, which accepts only elements of O: PicardGroup of this overorder failed with
+    // "Element is not in the codomain of the map".
     SetAssertions(2);
     _<x>:=PolynomialRing(Integers());
     A:=EtaleAlgebra(x^6-3*x^5-3*x^4+65*x^3-48*x^2-768*x+4096);
@@ -1376,7 +1396,8 @@ end intrinsic;
     failed:=false; try _:=ResidueRingUnits(O,F); catch e failed:=true; end try; assert failed;
     assert #ResidueRingUnits(O,ExtendToMaximalOrder(F)) eq 8;
     printf ".";
-    // ResidueRingUnits(E,F) stores (O/FO)^* in FO = O!!F, where PicardGroup finds it.
+    // ResidueRingUnits(E,F) stores (O/FO)^* in FO = ExtendToMaximalOrder(F), where PicardGroup
+    // finds it.
     A:=EtaleAlgebra((x^2+5)*(x^2+20)); E:=EquationOrder(A); O:=MaximalOrder(A);
     F:=Conductor(E); FO:=ExtendToMaximalOrder(F);
     D,m:=ResidueRingUnits(E,F);
@@ -1452,7 +1473,7 @@ end intrinsic;
     _<x>:=PolynomialRing(Integers());
     A:=EtaleAlgebra(x^2+5); B:=EtaleAlgebra(x^2+5);
     J:=Ideal(EquationOrder(B),[B!2,PrimitiveElement(B)+1]);
-    failed:=false; try _:=ResidueRingUnits(MaximalOrder(A),J); catch e failed:="I is not an S-ideal." in words(e); end try; assert failed;
+    failed:=false; try _:=ResidueRingUnits(MaximalOrder(A),J); catch e failed:="I must be an S-ideal." in words(e); end try; assert failed;
     printf ".";
     SetAssertions(1);
     printf " all good!";

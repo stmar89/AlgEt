@@ -710,13 +710,15 @@ end intrinsic;
     printf ".";
 
     // compute_multiplicator_overorder from the DirectSumRep also with assertions off: the
-    // multiplicator ring was found inside an assert
+    // multiplicator ring was found inside an assert. The computations run at level 0, and the
+    // checks are plain errors, because an assert would not be evaluated at level 0.
     SetAssertions(0);
     A:=EtaleAlgebra(x^2+x+2);
     R:=Order([2*PrimitiveElement(A)]);
     cl:=IsomorphismClassesOverBassOrder(R,2);
-    assert #cl eq 3 and
-           [ Index(MaximalOrder(A),compute_multiplicator_overorder(M)) : M in cl ] eq [ 2, 2, 1 ];
+    error if not ( #cl eq 3 and
+           [ Index(MaximalOrder(A),compute_multiplicator_overorder(M)) : M in cl ] eq [ 2, 2, 1 ] ),
+           "IsomorphismClassesOverBassOrder: wrong classes or multiplicator rings";
     printf ".";
     // a universe algebra which is not a power: the error of the require
     _<x>:=PolynomialRing(Integers());
@@ -731,7 +733,7 @@ end intrinsic;
     catch e
         failed:="not of the form" in Join(Split(e`Object," \n")," ");
     end try;
-    assert failed;
+    error if not failed, "DirectSumRepresentation: the error of the require was not raised";
     printf ".";
     // DirectSumRepresentation of a module rebuilt in a universe algebra which is a copy of
     // Algebra(R)
@@ -740,7 +742,8 @@ end intrinsic;
     cl:=IsomorphismClassesOverBassOrder(R,1);
     V,m:=UniverseAlgebra(cl[1]);
     N:=Module(R,m,ZBasis(cl[1]));
-    assert #DirectSumRepresentation(N) eq 1 and IsIsomorphic(N,cl[1]);
+    error if not ( #DirectSumRepresentation(N) eq 1 and IsIsomorphic(N,cl[1]) ),
+        "DirectSumRepresentation of the rebuilt module is wrong";
     printf ".";
     // IsomorphismClassesOverBassOrder reads the hashes and the HNF bases of the ideals of the
     // DirectSumRep from the hashes of the overorders and of the Picard representatives: they are

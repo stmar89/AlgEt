@@ -42,7 +42,7 @@ import "Lattices.m" : hnf, zb_dM;
 intrinsic IdealsOfIndex(O::RngOrd, N::RngIntElt) -> SeqEnum[RngOrdIdl]
 {Given an order O in a number field and a positive integer N, returns all the integral fractional O-ideals I of index [O:I]=N.}
   vprintf IdealsOfIndex,2 : "IdealsOfIndex RngOrd Int\n";
-  require N gt 0 : "N must be a strictly positive integer";
+  require N gt 0 : "N must be a strictly positive integer.";
   if N eq 1 then
         return [1*O];
   end if;
@@ -81,14 +81,14 @@ end intrinsic;
 intrinsic IdealsOfIndex(I::RngOrdIdl, N::RngIntElt) -> SeqEnum[RngOrdIdl]
 {Given a fractional O-ideal I in a number field and a positive integer N, with N coprime with the conductor, returns all the fractional O-ideals J contained in I with index [I:J]=N.}
     vprintf IdealsOfIndex,2 : "IdealsOfIndex RngOrdIdl\n";
-    require N gt 0 : "N must be a strictly positive integer";
+    require N gt 0 : "N must be a strictly positive integer.";
     if N eq 1 then
         return [I];
     end if;
     O := Order(I);
     OK := MaximalOrder(NumberField(O));
     index_OK_O := Index(OK, O);
-    require N gt 0 and GCD(index_OK_O, N) eq 1 : "N is not coprime with the conductor of Order(I)";
+    require GCD(index_OK_O, N) eq 1 : "N must be coprime to the conductor of Order(I).";
     Js := IdealsOfIndex(OK, N);
     // the conductor is needed only for the check
     if GetAssertions() ge 2 then
@@ -109,7 +109,7 @@ end intrinsic;
 intrinsic IdealsOfIndex(I::RngOrdFracIdl, N::RngIntElt) -> SeqEnum[RngOrdFracIdl]
 { " } // "
     vprintf IdealsOfIndex,2 : "IdealsOfIndex RngOrdFracIdl\n";
-    require N gt 0 : "N must be a strictly positive integer";
+    require N gt 0 : "N must be a strictly positive integer.";
     if N eq 1 then
         return [I];
     end if;
@@ -209,8 +209,8 @@ end function;
 /// Given a fractional $O$-ideal $I$ and a positive integer $N$, returns all the fractional $O$-ideals $J$ satisfying $J \subseteq I$ and $[I:J]=N$. Write $N=N_1N_2$, where $N_2$ is the product of the prime powers $p^e$ exactly dividing $N$ such that the primes of $O$ above $p$ are invertible, that is, the largest divisor of $N$ coprime to the conductor of $O$. The ideals of index $N_2$ in $I$ are the products of $I$ and of the powers of these primes, which is very fast. For each prime power $p^e$ exactly dividing $N_1$, the ideals of index $p^e$ in $I$ are computed with a slower algorithm, which enumerates the intermediate ideals between $p^eI$ and $I$. The ideals $J$ are the intersections of one ideal of index $N_2$ and one ideal of index $p^e$ for each $p^e$ exactly dividing $N_1$. So the intrinsic is very fast if $N$ is coprime to the conductor of $O$, and otherwise the slower algorithm is used only for the prime powers exactly dividing $N_1$, one at a time. The maximal order is not computed. One can force the slower algorithm for the whole $N$, on the intermediate ideals between $NI$ and $I$, by setting the parameter `Method:="Slow"`.
 intrinsic IdealsOfIndex(I::AlgEtQIdl, N::RngIntElt : Method := "Default") -> SeqEnum[AlgEtQIdl]
 {Given a fractional O-ideal I and a positive integer N, returns all the fractional O-ideals J satisfying J subseteq I and [I:J]=N. Write N=N1*N2, where N2 is the product of the prime powers p^e exactly dividing N such that the primes of O above p are invertible, that is, the largest divisor of N coprime to the conductor of O. The ideals of index N2 in I are the products of I and of the powers of these primes, which is very fast. For each prime power p^e exactly dividing N1, the ideals of index p^e in I are computed with a slower algorithm, which enumerates the intermediate ideals between p^e*I and I. The ideals J are the intersections of one ideal of index N2 and one ideal of index p^e for each p^e exactly dividing N1. So the intrinsic is very fast if N is coprime to the conductor of O, and otherwise the slower algorithm is used only for the prime powers exactly dividing N1, one at a time. The maximal order is not computed. One can force the slower algorithm for the whole N, on the intermediate ideals between N*I and I, by setting the parameter Method:="Slow".}
-    require Method in {"Default","Slow"} : "The method is not recognized. It should be either Default or Slow";
-    require N gt 0 : "N must be a strictly positive integer";
+    require Method in {"Default","Slow"} : "The method must be \"Default\" or \"Slow\".";
+    require N gt 0 : "N must be a strictly positive integer.";
     if N eq 1 then
         return [I];
     end if;

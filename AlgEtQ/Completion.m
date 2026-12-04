@@ -32,7 +32,7 @@ freeze;
 intrinsic Completion(P::AlgEtQIdl : MinPrecision:=20) -> FldPad,Map
 {Given a prime P of the maximal order of an étale algebra A, returns the p-adic field corresponding to the completion A_P and the natural homomorphism A->A_P (with preimages). The parameter MinPrecision is passed to Completion.}
     L:=Algebra(P);
-    require IsMaximal(Order(P)) and IsPrime(P) : "the ideal must be a prime ideal of the maximal order";
+    require IsMaximal(Order(P)) and IsPrime(P) : "P must be a prime of the maximal order.";
     nfs,embs:=Components(L);
     test,PKs:=IsProductOfIdeals(P);
     assert test;

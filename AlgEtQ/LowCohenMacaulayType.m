@@ -34,7 +34,7 @@ import "Idl.m" : all_but_one;
 
 ///# Gorenstein, Bass and Cohen-Macaulay
 /// Let $R$ be an order in an étale algebra $A$ over $\mathbb{Q}$.
-/// The `(Cohen-Macaulay) type` of $R$ `at a prime` $\mathfrak{p}$ is defined as minimal number of generators at $\mathfrak{p}$ of the trace dual ideal $R^t$, that is, the dimension $\dim_{R/\mathfrak{p}}(R^t/\mathfrak{p}R^t$.
+/// The `(Cohen-Macaulay) type` of $R$ `at a prime` $\mathfrak{p}$ is defined as the minimal number of generators at $\mathfrak{p}$ of the trace dual ideal $R^t$, that is, the dimension $\dim_{R/\mathfrak{p}}(R^t/\mathfrak{p}R^t)$.
 /// The `(Cohen-Macaulay) type` of $R$ is the maximum of all the local types.
 ///
 /// If the type of $R$ at $\mathfrak{p}$ is one, we say that $R$ is `Gorenstein at the prime` $\mathfrak{p}$.
@@ -52,11 +52,11 @@ import "Idl.m" : all_but_one;
 // CohenMacaulayType
 //------------
 
-/// Given an order $S$ and a prime $P$, returns the Cohen-Macaulay type of $S$ at $P$.
+/// Given an order $S$ and a prime $P$, returns the Cohen-Macaulay type of $S$ at $P$. This integer equals the dimension of $S^t/PS^t$ over $S/P$, where $S^t$ is the trace dual of $S$.
 intrinsic CohenMacaulayTypeAtPrime(S::AlgEtQOrd,P::AlgEtQIdl)->RngIntElt
 {Given an order S and a prime P, returns the Cohen-Macaulay type of S at P. This integer equals the dimension of S^t/P*S^t where S^t is the trace dual of S.}
     // free for the primes computed by the package
-    require Order(P) eq S and IsPrime(P) : "P must be a prime of S";
+    require Order(P) eq S and IsPrime(P) : "P must be a prime of S.";
     // An invertible prime P is regular: S_P is a discrete valuation ring, so the S_P-ideal S^t_P is
     // principal and S^t/P*S^t has dimension 1 over S/P. The attribute is free for most primes
     // computed by the package (see primes_above_p_fp and SingularPrimes in FactPrimes.m), while
@@ -77,7 +77,7 @@ intrinsic CohenMacaulayTypeAtPrime(S::AlgEtQOrd,P::AlgEtQIdl)->RngIntElt
             return dPs[i];
         end if;
     end if;
-    // No early exit ocured. We compute it.
+    // No early exit occurred. We compute it.
     St:=TraceDualIdeal(S);
     k:=Integers() ! Index(S,P);
     v:=Integers() ! Index(St,P*St);
@@ -85,9 +85,9 @@ intrinsic CohenMacaulayTypeAtPrime(S::AlgEtQOrd,P::AlgEtQIdl)->RngIntElt
     return dP;
 end intrinsic;
 
-/// Given an order $S$, returns its Cohen-Macaulay type.
+/// Given an order $S$, returns its Cohen-Macaulay type. This integer equals the maximum dimension of $S^t/PS^t$, where $S^t$ is the trace dual of $S$ and $P$ runs over all (non-Gorenstein) primes of $S$.
 intrinsic CohenMacaulayType(S::AlgEtQOrd)->RngIntElt
-{Given an order S, returns its Cohen-Macaulay type. This integer equals the max dimension of S^t/P*S^t where S^t is the trace dual of S and P runs over all (non-Gorenstein) primes of S.}
+{Given an order S, returns its Cohen-Macaulay type. This integer equals the maximum dimension of S^t/P*S^t where S^t is the trace dual of S and P runs over all (non-Gorenstein) primes of S.}
     if not assigned S`CohenMacaulayType then
         pp,dps:=NonGorensteinPrimes(S);
         if #pp eq 0 then
@@ -103,12 +103,12 @@ end intrinsic;
 // Gorenstein
 //------------
 
-/// Given an order $S$ and a prime $P$, returns whether $S$ is Gorenstein at $P$.
+/// Given an order $S$ and a prime $P$, returns whether $S$ is Gorenstein at $P$, that is, if every fractional ideal $I$ with $(I:I)=S$ is locally principal at $P$.
 intrinsic IsGorensteinAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
 {Given an order S and a prime P, returns whether S is Gorenstein at P, that is, if every fractional ideal I with (I:I)=S is locally principal at P.}
 // Let St be the trace dual ideal of S. We check if St/PSt is one dimensional over S/P
     // free for the primes computed by the package
-    require Order(P) eq S and IsPrime(P) : "P must be a prime of S";
+    require Order(P) eq S and IsPrime(P) : "P must be a prime of S.";
     if assigned S`IsGorenstein and S`IsGorenstein then
         return true;
     end if;
@@ -123,8 +123,9 @@ intrinsic IsGorensteinAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
     if assigned S`NonGorensteinPrimes then
         return not P in NonGorensteinPrimes(S);
     end if;
-    if assigned S`IsMaximal and S`IsMaximal then // we dont want to trigger the computation of the
-                                                 // maximal order
+    // Only the stored attribute is read: IsMaximal(S) would have to test the primes above the p
+    // with p^2 dividing the discriminant, which costs more than the test below.
+    if assigned S`IsMaximal and S`IsMaximal then
         return true;
     else
         k:=Integers() ! Index(S,P);
@@ -137,7 +138,7 @@ intrinsic IsGorensteinAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
     end if;
 end intrinsic;
 
-/// Returns whether the given order is Gorenstein.
+/// Checks if the order $O$ is Gorenstein, that is if the TraceDualIdeal of $O$ is invertible, or equivalently, if all fractional ideals $I$ with $(I:I)=O$ are invertible.
 intrinsic IsGorenstein(O::AlgEtQOrd)->BoolElt
 {Checks if the order O is Gorenstein, that is if the TraceDualIdeal of O is invertible, or equivalently, if all fractional ideals I with (I:I)=O are invertible.}
     if not assigned O`IsGorenstein then
@@ -155,13 +156,13 @@ end intrinsic;
 // Bass
 //------------
 
-/// Given an order $S$ and prime $P$ of $S$, returns whether $S$ is Bass at $P$.
+/// Check if the order $S$ is Bass at the prime ideal $P$, that is, if every overorder of $S$ is Gorenstein at the primes above $P$.
 intrinsic IsBassAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
 {Check if the order S is Bass at the prime ideal P, that is, if every overorder of S is Gorenstein at the primes above P.}
-// we compute the maximal order O and check if O/PO is at most 2-dimensional over S/P
-// see Hofman,Sircana, On the computations of over-orders, Definition 5.23
+// We check if O/PO is at most 2-dimensional over S/P, where O is the maximal order.
+// See Hofmann, Sircana, On the computation of overorders, Definition 5.23.
     // free for the primes computed by the package
-    require Order(P) eq S and IsPrime(P) : "P must be a prime of S";
+    require Order(P) eq S and IsPrime(P) : "P must be a prime of S.";
     if assigned S`IsBass and S`IsBass then
         return true;
     end if;
@@ -179,7 +180,6 @@ intrinsic IsBassAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
     if IsMaximal(S) then
         return true;
     else
-        O:=MaximalOrder(Algebra(S));
         k:=Integers() ! Index(S,P);
         OS:=RestrictToSuborder(OneIdeal(O),S : Check:=false);
         N:=Integers() ! Index(OS,P*OS);
@@ -190,13 +190,14 @@ intrinsic IsBassAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
     end if;
 end intrinsic;
 
-/// Returns whether the given order is Bass.
+/// Check if the order $S$ is Bass, that is, if every overorder of $S$ is Gorenstein.
 intrinsic IsBass(S::AlgEtQOrd) -> BoolElt
 {Check if the order is Bass, that is, if every overorder of S is Gorenstein.}
-// we compute the maximal order O and check if O/PO is at most 2-dimensional over S/P for every
-// singular prime P This coincides with the usual definition since O has the maximal number of
-// generators as a fractional S ideal and S is Bass iff every ideal can be generated by at most
-// 2-elements. see Hofman,Sircana, On the computations of over-orders, Definition 5.23
+// S is Bass iff O/PO is at most 2-dimensional over S/P for every singular prime P, where O is
+// the maximal order (see IsBassAtPrime). This coincides with the usual definition since O has the
+// maximal number of generators as a fractional S-ideal and S is Bass iff every ideal can be
+// generated by at most 2 elements. See Hofmann, Sircana, On the computation of overorders,
+// Definition 5.23.
     if not assigned S`IsBass then
         if assigned S`IsMaximal and S`IsMaximal then
             S`IsBass:=true;
@@ -226,9 +227,9 @@ end intrinsic;
 // NonGorensteinPrimes
 //------------
 
-/// Given an order $S$, returns two sequences: the first contains the primes at which $S$ is locally not Gorenstein; the second contains the Cohen-Macaulay types of $S$ at these primes.
+/// Given an order $S$, returns two sequences: the first contains the primes at which $S$ is locally not Gorenstein; the second contains the Cohen-Macaulay types of $S$ at these primes, that is, the dimension of $S^t/PS^t$ over $S/P$, where $S^t$ is the TraceDualIdeal of $S$.
 intrinsic NonGorensteinPrimes(S::AlgEtQOrd)->SeqEnum,SeqEnum
-{Given an order S, returns two sequences: the first containis the primes at which S is locally not Gorenstein; the second containis the CohenMacaulay types of S at these primes, that is, the dimension of S^t/PS^t over S/P, where S^t is the TraceDualIdeal of S.}
+{Given an order S, returns two sequences: the first contains the primes at which S is locally not Gorenstein; the second contains the Cohen-Macaulay types of S at these primes, that is, the dimension of S^t/PS^t over S/P, where S^t is the TraceDualIdeal of S.}
     if not assigned S`NonGorensteinPrimes then
         if IsGorenstein(S) then
             S`NonGorensteinPrimes:=<[],[]>;
@@ -255,7 +256,7 @@ end intrinsic;
 ///# Example 6
 /// ```
 /// // Given an étale algebra A of dimension n over Q, the maximum Cohen-Macaulay type that an order can have is n-1.
-/// // An order with such maximal Cohen-Macaualay type can be found among the overorders of the order Z+p*O_A where p an arbitrary rational prime. We verify this statement in an example.
+/// // An order with such maximal Cohen-Macaulay type can be found among the overorders of the order Z+p*O_A where p is an arbitrary rational prime. We verify this statement in an example.
 /// _<x>:=PolynomialRing(Integers());
 /// f:=x^4+8;
 /// A:=EtaleAlgebra(f);
@@ -278,7 +279,6 @@ end intrinsic;
 wkicm_bar_CM_type2:=function(S,pp)
 // Input:
 //  S is an order such that for all primes P we have d(P) le 2.
-//  St is the trace dual of S
 //  pp is the list of primes P at which d(P)=2.
 // Output: a sequence of ideals of S containing all weak equivalence
 //  classes of fractional ideals with multiplicator ring S.

@@ -67,27 +67,27 @@ quotient_from_zbases:=function(A, Minv, zbI, zbJ)
     return Q,q;
 end function;
 
-/// Given a fractional ideal $I$ and the $\mathbb{Z}$-basis of an ideal or order $J$ such that $J \subseteq I$, returns the abelian group $Q=I/J$ together with the quotient map $q:I\to Q$.
+/// Given a fractional ideal $I$ and the $\mathbb{Z}$-basis of an ideal or order $J$ such that $J \subseteq I$, returns the abelian group $Q=I/J$ together with the quotient map $q:A\to Q$ (with preimages), where $A$ is the algebra of $I$.
 intrinsic Quotient(I::AlgEtQIdl, zbJ::SeqEnum[AlgEtQElt]) -> GrpAb, Map
-{Given a fractional ideal I and the ZBasis of an ideal or order J such that  J subset I, returns the abelian group Q=I/J together with the quotient map q:I->Q.}
+{Given a fractional ideal I and the ZBasis of an ideal or order J such that J subset I, returns the abelian group Q=I/J together with the quotient map q:A->Q (with preimages), where A is the algebra of I.}
     A:=Algebra(I);
-    require forall{ z : z in zbJ | Algebra(z) cmpeq A } : "the algebra is not the same";
+    require forall{ z : z in zbJ | Algebra(z) cmpeq A } : "The elements of zbJ must lie in the algebra of I.";
     Minv:=inclusion_matrix(I);
     zbI:=ZBasis(I); // the Z-basis of the same record as Minv
     return quotient_from_zbases(A,Minv,zbI,zbJ);
 end intrinsic;
 
-/// Given fractional ideals $I$ and $J$ such that $J \subseteq I$, returns the abelian group $Q=I/J$ together with the quotient map $q:I \to Q$.
+/// Given fractional ideals $I$ and $J$ such that $J \subseteq I$, returns the abelian group $Q=I/J$ together with the quotient map $q:A \to Q$ (with preimages), where $A$ is the algebra of $I$.
 intrinsic Quotient(I::AlgEtQIdl, J::AlgEtQIdl) -> GrpAb, Map
-{Given fractional ideals I and J such that J subset I, returns the abelian group Q=I/J together with the quotient map q:I->Q.}
+{Given fractional ideals I and J such that J subset I, returns the abelian group Q=I/J together with the quotient map q:A->Q (with preimages), where A is the algebra of I.}
     return Quotient(I,ZBasis(J));
 end intrinsic;
 
-/// Given an order $S$ and the $\mathbb{Z}$-basis of an ideal or order $J$ such that $J \subseteq S$, returns the abelian group $Q=S/J$ together with the quotient map $q:S\to Q$.
+/// Given an order $S$ and the $\mathbb{Z}$-basis of an ideal or order $J$ such that $J \subseteq S$, returns the abelian group $Q=S/J$ together with the quotient map $q:A\to Q$ (with preimages), where $A$ is the algebra of $S$.
 intrinsic Quotient(S::AlgEtQOrd, zbJ::SeqEnum[AlgEtQElt]) -> GrpAb, Map
-{Given an order S and the ZBasis of an ideal or order J such that J subset S, returns the abelian group Q=S/J together with the quotient map q:S->Q.}
+{Given an order S and the ZBasis of an ideal or order J such that J subset S, returns the abelian group Q=S/J together with the quotient map q:A->Q (with preimages), where A is the algebra of S.}
     A:=Algebra(S);
-    require forall{ z : z in zbJ | Algebra(z) cmpeq A } : "the algebra is not the same";
+    require forall{ z : z in zbJ | Algebra(z) cmpeq A } : "The elements of zbJ must lie in the algebra of S.";
     Minv:=inclusion_matrix(S);
     zbS:=ZBasis(S); // the Z-basis of the same record as Minv
     return quotient_from_zbases(A,Minv,zbS,zbJ);
@@ -96,15 +96,15 @@ end intrinsic;
 /// Given an order $S$ and integral fractional $S$-ideal $I$, returns the abelian group $S/I$ and the quotient map $q:S \to S/I$ (with preimages). Important: the domain of $q$ is the parent algebra of $S$, since the elements of $S$ are expressed as elements of $A$. We stress that the output is a group and does not have a multiplication. This can be obtained by first taking preimages, doing the multiplication, and then applying the projection.
 intrinsic ResidueRing(S::AlgEtQOrd,I::AlgEtQIdl) -> GrpAb , Map
 {Given an order S and integral fractional S-ideal I, returns the abelian group S/I and the quotient map q:S -> S/I (with preimages). Important: the domain of q is the Algebra of S, since the elements of S are expressed as elements of A. We stress that the output is a group and does not have a multiplication. This can be obtained by first taking preimages, doing the multiplication, and then applying the projection.}
-    require Order(I) eq S : "wrong order";
+    require Order(I) eq S : "I must be an ideal of S.";
     return Quotient(S,ZBasis(I));
 end intrinsic;
 
-/// Given a prime $P$ of $S$, returns a finite field $F$ isomorphic to $S/P$ and a surjection (with inverse) $S \to F$.
+/// Given a prime $P$ of $S$, returns a finite field $F$ isomorphic to $S/P$ and a surjection (with inverse) $A \to F$, where $A$ is the algebra of $S$ (the elements of $S$ are expressed as elements of $A$).
 intrinsic ResidueField(P::AlgEtQIdl) -> FldFin, Map
-{Given a prime P of S, returns a finite field F isomorphic to S/P and a surjection (with inverse) S->F.}
+{Given a prime P of S, returns a finite field F isomorphic to S/P and a surjection (with inverse) A->F, where A is the algebra of S (the elements of S are expressed as elements of A).}
     if not assigned P`ResidueField then
-        require IsPrime(P) : "the ideal must be prime";
+        require IsPrime(P) : "P must be a prime.";
         S := Order(P);
         A := Algebra(S);
         Q,q := ResidueRing(S,P); // q:A->Q, where Q=S/P is an abelian group isomorphic to GF(p)^d
@@ -173,9 +173,9 @@ intrinsic ResidueField(P::AlgEtQIdl) -> FldFin, Map
     return P`ResidueField[1], P`ResidueField[2];
 end intrinsic;
 
-/// Returns an element of the given prime $P$ of $S$ that maps to the primitive element of the residue field $S/P$, that is, a generator of the multiplicative group $(S/P)^*$.
+/// Returns an element of the order $S$ of the given prime $P$ that maps to the primitive element of the residue field $S/P$, that is, a generator of the multiplicative group $(S/P)^*$.
 intrinsic PrimitiveElementResidueField(P::AlgEtQIdl)->AlgEtQElt
-{Returns an element of the prime P of S that maps to the primitive element of the residue field S/P, that is, a generator of the multiplicative group (S/P)^*.}
+{Returns an element of the order S of the prime P that maps to the primitive element of the residue field S/P, that is, a generator of the multiplicative group (S/P)^*.}
     if not assigned P`PrimitiveElementResidueField then
         F,f:=ResidueField(P);
         P`PrimitiveElementResidueField:=PrimitiveElement(F)@@f;
@@ -183,46 +183,46 @@ intrinsic PrimitiveElementResidueField(P::AlgEtQIdl)->AlgEtQElt
     return P`PrimitiveElementResidueField;
 end intrinsic;
 
-/// Let $I$, $J$ be orders or fractional ideals, $P$ a fractional $R$-ideals such that:
+/// Let $I$, $J$ be orders or fractional ideals, $P$ a fractional $R$-ideal such that:
 /// - $P$ is prime of some order $R$, with residue field $K$;
 /// - $J \subseteq I$ and $I/J$ is a vector space $V$ over $K$, say of dimension $d$.
 /// The intrinsic returns the $K$-vector space $K^d=V$ and the natural surjection $I \to V$ (with preimages).
 intrinsic QuotientVS(I::AlgEtQOrd, J::AlgEtQOrd, P::AlgEtQIdl) -> ModRng, Map
-{Let I, J be orders, P a fractional R-ideal such that:
+{Let I, J be orders or fractional ideals, P a fractional R-ideal such that:
  - P is prime of some order R, with residue field K;
  - J subset I and I/J is a vector space V over K, say of dimension d.
  The function returns the KModule K^d=V and the natural surjection I->V (with preimages).}
     S := Order(P);
     IS:=S!!OneIdeal(I); JS:=S!!OneIdeal(J); // S*I and S*J: equal to I and J if and only if they are
                                             // S-modules
-    require Index(IS) eq Index(I) : "the first argument must be an S-module, where S is the order of P";
-    require Index(JS) eq Index(J) : "the second argument must be an S-module, where S is the order of P";
+    require Index(IS) eq Index(I) : "I must be an S-module, where S is the order of P.";
+    require Index(JS) eq Index(J) : "J must be an S-module, where S is the order of P.";
     return QuotientVS(IS,JS,P);
 end intrinsic;
 
 ///ditto
 intrinsic QuotientVS(I::AlgEtQOrd, J::AlgEtQIdl, P::AlgEtQIdl) -> ModRng, Map
-{Let I be an order, J and  P be fractional R-ideals such that:
+{Let I, J be orders or fractional ideals, P a fractional R-ideal such that:
  - P is prime of some order R, with residue field K;
- - J in I and I/J is a vector space V over K, say of dimension d.
+ - J subset I and I/J is a vector space V over K, say of dimension d.
  The function returns the KModule K^d=V and the natural surjection I->V (with preimages).}
     S := Order(P);
     IS:=S!!OneIdeal(I); JS:=S!!J; // S*I and S*J: equal to I and J if and only if they are S-modules
-    require Index(IS) eq Index(I) : "the first argument must be an S-module, where S is the order of P";
-    require Index(JS) eq Index(J) : "the second argument must be an S-module, where S is the order of P";
+    require Index(IS) eq Index(I) : "I must be an S-module, where S is the order of P.";
+    require Index(JS) eq Index(J) : "J must be an S-module, where S is the order of P.";
     return QuotientVS(IS,JS,P);
 end intrinsic;
 
 ///ditto
 intrinsic QuotientVS(I::AlgEtQIdl, J::AlgEtQOrd, P::AlgEtQIdl) -> ModRng, Map
-{Let J be an order, I and  P be fractional R-ideals such that:
+{Let I, J be orders or fractional ideals, P a fractional R-ideal such that:
  - P is prime of some order R, with residue field K;
- - J in I and I/J is a vector space V over K, say of dimension d.
+ - J subset I and I/J is a vector space V over K, say of dimension d.
  The function returns the KModule K^d=V and the natural surjection I->V (with preimages).}
     S := Order(P);
     IS:=S!!I; JS:=S!!OneIdeal(J); // S*I and S*J: equal to I and J if and only if they are S-modules
-    require Index(IS) eq Index(I) : "the first argument must be an S-module, where S is the order of P";
-    require Index(JS) eq Index(J) : "the second argument must be an S-module, where S is the order of P";
+    require Index(IS) eq Index(I) : "I must be an S-module, where S is the order of P.";
+    require Index(JS) eq Index(J) : "J must be an S-module, where S is the order of P.";
     return QuotientVS(IS,JS,P);
 end intrinsic;
 
@@ -385,21 +385,21 @@ end function;
 
 ///ditto
 intrinsic QuotientVS(I::AlgEtQIdl, J::AlgEtQIdl, P::AlgEtQIdl) -> ModRng, Map
-{Let I, J, P be fractional R-ideals such that:
- - P is prime of some order R;
- - J in I and I/J is a vector space over R/P, say of dimension d;
- the function returns the KModule K^d=V and the natural surjection I->V (with preimages).}
+{Let I, J be orders or fractional ideals, P a fractional R-ideal such that:
+ - P is prime of some order R, with residue field K;
+ - J subset I and I/J is a vector space V over K, say of dimension d.
+ The function returns the KModule K^d=V and the natural surjection I->V (with preimages).}
     S := Order(P);
-    require Order(I) eq S and Order(J) eq S : "the ideals must be over the same order ";
-    require J subset I : "The second argument should be a subset of the first.";
+    require Order(I) eq S and Order(J) eq S : "The ideals must be defined over the order of P.";
+    require J subset I : "J must be a subset of I.";
     // P*I c J is checked only at assertion level 2: forming P*I costs an ideal product at every
     // call. Without it an invalid input can give a wrong map silently (see the TESTS block).
     if GetAssertions() ge 2 then
-        require P*I subset J : "I/J is not an R/P vector space";
+        require P*I subset J : "I/J must be a vector space over R/P.";
     end if;
     K:=ResidueField(P);
     d := Ilog(#K,Integers() ! (Index(J)/Index(I))); // d = dim(I/J) over (S/P)
-    require (#K)^d eq Integers()!(Index(J)/Index(I)) : "I/J is not a vector space over the residue field of P";
+    require (#K)^d eq Integers()!(Index(J)/Index(I)) : "I/J must be a vector space over the residue field of P.";
     V,m:=quotient_vs_data(I,J,P);
     assert Dimension(V) eq d;
     return V,m;
@@ -491,7 +491,7 @@ end intrinsic;
     catch e
         msg:=Join(Split(e`Object," \n")," ");
     end try;
-    assert "not an R/P vector space" in msg;
+    assert "must be a vector space over R/P" in msg;
     printf ".";
 
     // I/I is the zero vector space over the residue field of P, also when the arguments are orders:

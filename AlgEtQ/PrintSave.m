@@ -43,6 +43,7 @@ end function;
 // Print to string
 //------------
 
+/// Given a sequence of elements, returns a sequence of tuples of sequence of rational numbers that can be coerced into the original algebra to obtain the input sequence. As a second output, returns a string that can be printed to file.
 intrinsic PrintSeqAlgEtQElt(seq::SeqEnum[AlgEtQElt]) -> SeqEnum,MonStgElt
 {Given a sequence of elements, returns a sequence of tuples of sequence of rational numbers that can be coerced into the original algebra to obtain the input sequence. As a second output, returns a string that can be printed to file.}
     seq:=[ < Eltseq(c) : c in Components(elt) > : elt in seq ];
@@ -50,22 +51,18 @@ intrinsic PrintSeqAlgEtQElt(seq::SeqEnum[AlgEtQElt]) -> SeqEnum,MonStgElt
     return seq,str;
 end intrinsic;
 
+/// Given an order $R$, returns a string that contains the data about the weak equivalence classes of $R$, sorted by multiplicator ring. In particular, the overorders of $R$ can be recovered from this string. Such a string can be easily printed to file. To load the string, after using `Read()` on the file, use the intrinsic `LoadWKICM`.
 intrinsic PrintWKICM(R::AlgEtQOrd) -> MonStgElt
-{Given an order R, returns a string that contains the data about the weak equivalence classes of R, sorted by multiplicator ring. In particular, the overorders of R can be recovered from this string. Such string can be easily printed to file. To load the string, after using Read() on the file, use the intrinsic LoadWKICM.}
+{Given an order R, returns a string that contains the data about the weak equivalence classes of R, sorted by multiplicator ring. In particular, the overorders of R can be recovered from this string. Such a string can be easily printed to file. To load the string, after using Read() on the file, use the intrinsic LoadWKICM.}
     str:="<\n";
     A:=Algebra(R);
     nf:=Components(A);
     nf_poly:=[ Coefficients((DefiningPolynomial(K))) : K in nf ];
     str cat:=RemoveBlanks(Sprint(nf_poly)) cat ",\n";
     oo:=FindOverOrders(R);
-    // we make sure that R is oo[1]
-    if R ne oo[1] then
-        ind:=Index(oo,R);
-        assert ind ne 0;
-        S:=oo[1];
-        oo[ind]:=S;
-        oo[1]:=R;
-    end if;
+    // the overorders are sorted by the index [S:R] (see sort_overorders in OverOrders.m): R is the
+    // first one, as LoadWKICM expects
+    assert R eq oo[1];
     // init the string
     str cat:="<\n";
     for iS->S in oo do
@@ -96,11 +93,12 @@ intrinsic PrintWKICM(R::AlgEtQOrd) -> MonStgElt
     return str;
 end intrinsic;
 
+/// Given a string produced with `PrintWKICM` it returns the corresponding order $R$ with populated attributes regarding overorders and weak equivalence classes. These can be recovered with the appropriate intrinsics.
 intrinsic LoadWKICM(str::MonStgElt) -> AlgEtQOrd
 {Given a string produced with PrintWKICM it returns the corresponding order R with populated attributes regarding overorders and weak equivalence classes. These can be recovered with the appropriate intrinsics.}
 
     data:=eval(str);
-    require #data eq 2 : "the string is not in the format of PrintWKICM";
+    require #data eq 2 : "The string must be in the format of PrintWKICM.";
     PP:=PolynomialRing(Rationals());
     ff:=[ PP!f : f in data[1]];
     // DoLinearExtension: for the Q components, as in EtaleAlgebra(f)
@@ -118,14 +116,14 @@ intrinsic LoadWKICM(str::MonStgElt) -> AlgEtQOrd
     ooR:=[];
     for j in [1..#wk] do
         zbS:=[ A!s : s in wk[j][1] ];
-        require #zbS eq dim : "the first ideal of each overorder must be given by a Z-basis";
+        require #zbS eq dim : "The first ideal of each overorder must be given by a Z-basis.";
         H,d:=lattice_hnf(zbS);
-        require Nrows(H) eq dim : "the first ideal of each overorder must be given by a Z-basis";
+        require Nrows(H) eq dim : "The first ideal of each overorder must be given by a Z-basis.";
         Append(~ooR,create_order(A : H:=H, d:=d, Z:=zb_from_seq(A,zbS), Reduce:=false));
     end for;
-    require #{@ S : S in ooR @} eq #ooR : "the string contains repeated overorders";
+    require #{@ S : S in ooR @} eq #ooR : "The string must not contain repeated overorders.";
     indices:=[ Index(S,ooR[1]) : S in ooR ];
-    require forall{ i : i in indices | Denominator(i) eq 1 } : "the first order must be contained in the others";
+    require forall{ i : i in indices | Denominator(i) eq 1 } : "The first order must be contained in the others.";
     assert2 forall{ S : S in ooR | ooR[1] subset S };
     max,indO:=Max(indices);
     assert #[ i : i in indices | i eq max ] eq 1; //sanity check
@@ -162,7 +160,7 @@ intrinsic LoadWKICM(str::MonStgElt) -> AlgEtQOrd
             // that is, that L is an order. Indeed a full lattice L with L*L = L contains 1: it is a
             // finitely generated module over the ring T = (L:L) and an ideal of T, so (1-e)*L = 0
             // for some e in L, and L contains a non-zero-divisor, hence e = 1.
-            require iI ne 1 or myHash(IS) eq myHash(S) : "the first ideal of each overorder must be the order";
+            require iI ne 1 or myHash(IS) eq myHash(S) : "The first ideal of each overorder must be the order.";
             IS`MultiplicatorRing:=S;
             IS`ZBasis:=zb_from_seq(A,zbI);
             IS`IsInvertible:=iI eq 1; //only the first is invertible

@@ -100,8 +100,8 @@ intrinsic ChineseRemainderTheorem(I::AlgEtQIdl,J::AlgEtQIdl,a::AlgEtQElt,b::AlgE
     // the following code works only if N = 2
     N:=2;
     S:=Order(Is[1]);
-    require a in S and b in S:"the elements must lie in order of definition of the ideals";
-    require Order(J) eq S:"the ideals must be of the same order";
+    require a in S and b in S:"The elements must lie in the order of definition of the ideals.";
+    require Order(J) eq S:"The ideals must be defined over the same order.";
     Is_min:=[ MinimalInteger(I) : I in Is ];
     g,c1s:=XGCD(Is_min);
     if g ne 1 then
@@ -121,7 +121,7 @@ intrinsic ChineseRemainderTheorem(I::AlgEtQIdl,J::AlgEtQIdl,a::AlgEtQElt,b::AlgE
         cs:=[ DotProduct(cc[i],zIs[i]) : i in [1..N] ];
         vprintf CRT,2 : "c1,c2=\n%o\n",cs;
         // cs[i] in Is[i] by construction, and \sum_i cs[i] = 1 if and only if I and J are coprime
-        require &+cs eq One(K) : "the ideals must be coprime";
+        require &+cs eq One(K) : "The ideals must be coprime.";
     else
         //1 = g = \sum_i c1s[i]*Is_min[i]
         cs:=[c1s[i]*Is_min[i] : i in [1..N]];// only integers here. very fast
@@ -139,9 +139,9 @@ intrinsic ChineseRemainderTheorem(Is::SeqEnum[AlgEtQIdl],as::SeqEnum[AlgEtQElt])
 {Given a sequence Is of integral fractional S-ideals, pairwise coprime, and a sequence as of elements of S, it returns an element e such that e-as[i] in Is[i] for every i.}
     N:=#as;
     S:=Order(Is[1]);
-    require #Is eq N: "The number of ideals is not the same as the number of elements";
-    require all_in(as,S):"the elements must lie in order of definition of the ideals";
-    require forall{i : i in [2..N] | Order(Is[i]) eq S}:"the ideals must be of the same order";
+    require #Is eq N: "The number of ideals must be the number of elements.";
+    require all_in(as,S):"The elements must lie in the order of definition of the ideals.";
+    require forall{i : i in [2..N] | Order(Is[i]) eq S}:"The ideals must be defined over the same order.";
     // From the last ideal to the first: e = as[i] modulo Is[i], and e is the element of the
     // previous step modulo suf, the intersection of Is[i+1..N]. suf is updated with one meet per
     // step, N-2 in all: computing, for each i, the intersection of all the ideals but Is[i] would
@@ -163,7 +163,7 @@ intrinsic ChineseRemainderTheoremFunctions(Is::SeqEnum[AlgEtQIdl])-> UserProgram
 {Given a sequence Is of N integral fractional S-ideals I1,...,IN, pairwise coprime, returns a function S->S^N representing the natural isomorphism S/I -> S/I1 x ... x S/IN, where I is the product of the Ii's, and a function S^N->S representing the inverse. They are functions (of type UserProgram), not maps: they are applied as f(x), not as x@f. The first one sends an element to a sequence of N elements of S, and the second one sends a sequence of N elements of S to an element of S.}
     S:=Order(Is[1]);
     N:=#Is;
-    require forall{i : i in [2..N] | Order(Is[i]) eq S}:"the ideals must be of the same order";
+    require forall{i : i in [2..N] | Order(Is[i]) eq S}:"The ideals must be defined over the same order.";
     OS:=OneIdeal(S);
     II:=&meet(Is);
     Q,q:=Quotient(OS,II);

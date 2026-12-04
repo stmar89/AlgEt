@@ -89,7 +89,7 @@ end function;
 /// We say that $A$ is `totally real` if $\varphi(A)\subseteq\mathbb{R}$ for every homomorphism $\varphi:A\to\mathbb{C}$, that is, if every component $K_i$ is a totally real field (see `IsTotallyReal`). A `CM-field` is a totally imaginary quadratic extension of a totally real field.
 /// We say that $A$ `has complex conjugation` if it has an involution $\overline{\cdot}$ such that $\varphi(\overline{a})=\overline{\varphi(a)}$ for every $a\in A$ and every homomorphism $\varphi:A\to\mathbb{C}$. This happens if and only if every component $K_i$ is a CM-field or a totally real field, on which the involution is the identity (see `HasComplexConjugate`). We say that $A$ is a `CM-étale algebra` if every component $K_i$ is a CM-field (see `IsCMEtaleAlgebra`).
 ///
-/// Let $A$ be an étale algebra with complex conjugation. Given an element of $A$, an order or a fractional ideal in $A$, we say that it is `conjugate stable` if it equals its complex conjugate.
+/// Let $A$ be an étale algebra with complex conjugation. Given an element of $A$, an order or a fractional ideal in $A$, we say that it is `conjugate stable` if it equals its complex conjugate. An ideal is considered as an ideal of its order: if this order is not conjugate stable, then the ideal is not conjugate stable, even if it equals its complex conjugate as a lattice.
 /// An element $a$ of $A$ is called `totally imaginary` if $a=-\overline{a}$. An element $a$ of $A$ is totally real, that is, $\varphi(a)$ is real for every homomorphism $\varphi:A\to\mathbb{C}$, if and only if $a=\overline{a}$. Totally real and totally positive elements are defined in every étale algebra, also when it has no complex conjugation: see the section on them below.
 
 /// Returns whether the étale algebra $A$ is totally real, that is, whether every component is a totally real field.
@@ -125,10 +125,11 @@ intrinsic IsCMEtaleAlgebra(A::AlgEtQ) -> BoolElt
     return forall{ t : t in component_types(A) | t eq "CM" };
 end intrinsic;
 
+/// Returns the complex conjugate of the argument, an element of an étale algebra with complex conjugation (see `HasComplexConjugate`).
 intrinsic ComplexConjugate(x::AlgEtQElt) -> AlgEtQElt
-{Returns the complex conjugate of the argument.}
+{Returns the complex conjugate of the argument, an element of an étale algebra with complex conjugation (see HasComplexConjugate).}
     A:=Parent(x);
-    require HasComplexConjugate(A) : "the algebra must have a complex conjugation: every component must be a CM-field or totally real";
+    require HasComplexConjugate(A) : "The algebra must have a complex conjugation: every component must be a CM-field or totally real.";
     return A!<ComplexConjugate(xi) : xi in Components(x)>;
 end intrinsic;
 
@@ -136,7 +137,7 @@ end intrinsic;
 intrinsic IsConjugateStable(O::AlgEtQOrd) -> BoolElt,AlgEtQOrd
 {Given an order O in an étale algebra with complex conjugation (see HasComplexConjugate), returns whether O is conjugate stable and the complex conjugate.}
     if not assigned O`IsConjugateStable then
-        require HasComplexConjugate(Algebra(O)) : "the algebra must have a complex conjugation: every component must be a CM-field or totally real";
+        require HasComplexConjugate(Algebra(O)) : "The algebra must have a complex conjugation: every component must be a CM-field or totally real.";
         Ob:=conjugate_order(O); // O itself, with its attributes, if O is conjugate stable
         if IsIdentical(Ob,O) then
             O`IsConjugateStable:=<true,O>;
@@ -156,11 +157,11 @@ intrinsic ComplexConjugate(O::AlgEtQOrd) -> AlgEtQOrd
     return Ob;
 end intrinsic;
 
-/// Given a fractional ideal $I$ in an étale algebra with complex conjugation (see `HasComplexConjugate`), returns whether $I$ is conjugate stable and the complex conjugate. If the order of $I$ is not conjugate stable, then the second output will be defined over the complex conjugate of the order.
+/// Given a fractional ideal $I$ in an étale algebra with complex conjugation (see `HasComplexConjugate`), returns whether $I$ is conjugate stable, as an ideal of its order, and the complex conjugate. If the order of $I$ is not conjugate stable, then the answer is false, even if the lattice $I$ equals its complex conjugate, and the second output will be defined over the complex conjugate of the order.
 intrinsic IsConjugateStable(I::AlgEtQIdl) -> BoolElt,AlgEtQIdl
-{Given a fractional ideal I in an étale algebra with complex conjugation (see HasComplexConjugate), returns whether I is conjugate stable and the complex conjugate. If the order of I is not conjugate stable, then the second output will be defined over the complex conjugate of the order.}
+{Given a fractional ideal I in an étale algebra with complex conjugation (see HasComplexConjugate), returns whether I is conjugate stable, as an ideal of its order, and the complex conjugate. If the order of I is not conjugate stable, then the answer is false, even if the lattice I equals its complex conjugate, and the second output will be defined over the complex conjugate of the order.}
     if not assigned I`IsConjugateStable then
-        require HasComplexConjugate(Algebra(I)) : "the algebra must have a complex conjugation: every component must be a CM-field or totally real";
+        require HasComplexConjugate(Algebra(I)) : "The algebra must have a complex conjugation: every component must be a CM-field or totally real.";
         is_stableO,Ob:=IsConjugateStable(Order(I));
         Ib:=conjugate_ideal(I,Ob);
         // if the order is not conjugate stable, I and Ib are not compared: they are defined over
@@ -179,9 +180,9 @@ intrinsic IsConjugateStable(I::AlgEtQIdl) -> BoolElt,AlgEtQIdl
     return Explode(I`IsConjugateStable);
 end intrinsic;
 
-/// Given a fractional ideal $I$ in an étale algebra with complex conjugation (see `HasComplexConjugate`), returns the complex conjugate of $I$. If the order of $I$ is not conjugate stable, then the second output will be defined over the complex conjugate of the order.
+/// Given a fractional ideal $I$ in an étale algebra with complex conjugation (see `HasComplexConjugate`), returns the complex conjugate of $I$. If the order of $I$ is not conjugate stable, then the result will be defined over the complex conjugate of the order.
 intrinsic ComplexConjugate(I::AlgEtQIdl) -> AlgEtQIdl
-{Given a fractional ideal I in an étale algebra with complex conjugation (see HasComplexConjugate), returns the complex conjugate of I. If the order of I is not conjugate stable, then the second output will be defined over the complex conjugate of the order.}
+{Given a fractional ideal I in an étale algebra with complex conjugation (see HasComplexConjugate), returns the complex conjugate of I. If the order of I is not conjugate stable, then the result will be defined over the complex conjugate of the order.}
     _,Ib:=IsConjugateStable(I); //if stable Ib = I, to preserve attributes!
     return Ib;
 end intrinsic;

@@ -141,11 +141,10 @@ gcd_with_entries:=function(d,M)
 // The gcd of the integer d>0 and of the entries of the integer matrix M. If d is 1 the gcd is 1,
 // and the entries are not read. Otherwise the first entry is replaced by its gcd with d, and GCD
 // is called on the sequence of the entries: it combines them from the left and stops when it
-// reaches 1 (as its timings show), so each entry is combined with a divisor of d. The entries of M
-// can be huge while d, a denominator, is usually small: GCD(d,GCD(Eltseq(M))) starts with the gcd
-// of the first two entries (measured 2026-12-02 for an 8x8 matrix with entries of 3000 bits: 17
-// microseconds, against 2.4 here). The sequence is not copied, as [ d ] cat Eltseq(M) does, which
-// costs more than the gcd when the entries are small.
+// reaches 1, so each entry is combined with a divisor of d. The entries of M can be huge while d,
+// a denominator, is usually small: GCD(d,GCD(Eltseq(M))) starts with the gcd of the first two
+// entries, which is much more expensive for huge entries. The sequence is not copied, as
+// [ d ] cat Eltseq(M) does, which costs more than the gcd when the entries are small.
     if d eq 1 then
         return 1;
     end if;
@@ -200,8 +199,7 @@ hash_from_hnf:=function(H,d)
     assert Ncols(H) eq dim; // a lattice of full rank: a degenerate one would get a truncated hash
     // If d is 1 (an integral lattice) the gcd is 1, and the entries are not read. Otherwise the
     // plain gcd: the entries of an HNF are smaller than its pivots, so they are rarely huge, and
-    // gcd_with_entries costs a function call more (measured 2026-12-02: about 0.5 microseconds
-    // per hash).
+    // gcd_with_entries costs a function call more.
     g:=d eq 1 select 1 else GCD(d,GCD(Eltseq(H)));
     entries:=&cat[ Eltseq(H[i])[i..dim] : i in [1..dim] ];
     if g ne 1 then
@@ -258,8 +256,8 @@ zb_from_hnf:=function(A,H,d)
 // hash_from_hnf checks it.
     hash:=hash_from_hnf(H,d);
     // hash[1] is d divided by the gcd of d and of the entries of H (see hash_from_hnf): the gcd is
-    // not computed again for the record (measured 2026-12-01: 4.5 of 39 microseconds per ideal
-    // created from an HNF in dimension 16, which pays for the calls of the creator of the ideals)
+    // not computed again for the record, which saves a noticeable part of the cost of creating an
+    // ideal from an HNF
     return zb_from_dM(A,d,H : hnf:=true, g:=d div hash[1]),hash;
 end function;
 
@@ -305,9 +303,9 @@ replace_zbasis_if_smaller:=function(X,Z : Force:=false)
 // with another Z-basis of the same lattice, makes Z the working Z-basis of X if X has none, if
 // Force is true, or if Z is smaller: its matrix has at most 3/4 of the bits of the matrix of the
 // working Z-basis (see total_bits). The margin avoids replacing a basis, and with it the
-// coordinates returned by AbsoluteCoordinates, for no measurable gain: in our measurements
-// (2026-11-26) the operations on lattices take the same time with Z-bases whose sizes differ by
-// less, and are slower only with much larger ones (e.g. a*Z-basis, or a skewed basis). Returns
+// coordinates returned by AbsoluteCoordinates, for no measurable gain: the operations on lattices
+// take about the same time with Z-bases whose sizes differ by less, and are slower only with much
+// larger ones (e.g. a*Z-basis, or a skewed basis). Returns
 // whether the working Z-basis was replaced. Every replacement of the working Z-basis goes through
 // this function.
 // The Generators of an ideal or a module with at least dim generators (e.g. the old Z-basis) are
@@ -428,7 +426,7 @@ all_in:=function(seq,X)
 // Given a sequence of elements of the algebra of X, an order, a fractional ideal or a module
 // (anything with a ZBasis), returns whether all of them are in X: one matrix for all the elements,
 // one product with the inclusion matrix, and one test that the product is integral (CanChangeRing
-// is about 8 times faster than testing the entries one by one with IsCoercible).
+// is much faster than testing the entries one by one with IsCoercible).
     if #seq eq 0 then
         return true;
     end if;
@@ -646,8 +644,7 @@ products_hnf:=function(gens,X : Exact:=false, A:=0, dg:=1)
 // [ g*z : g in gens, z in ZBasis(X) ]: the same rows, in the same order (g changes fastest), and d
 // is their denominator (the matrix and d are divided by their gcd). So H and d are the ones of
 // lattice_hnf, and HermiteForm (which draws random numbers depending on the matrix) gets the same
-// input; this was also measured a little faster (2026-11-30, dimension 4: about 5%) than the HNF of
-// the matrix with the common denominator.
+// input; this is also a little faster than the HNF of the matrix with the common denominator.
     dX,MX:=zb_dM(X);
     l,Zs:=int_rep_matrices(gens : A:=A, d:=dg); // Zs[k] = l*RepresentationMatrix(gens[k])
     d:=dX*l;
@@ -681,7 +678,7 @@ closure_step_hnf:=function(A,H,d)
 // given by monic integral polynomials, so that no denominator of a rational matrix is computed.
 // Denominator is slow for rational matrices: it took most of the time of the closure computed with
 // the products of elements, and of a version of this function with the R(b_i) when A has many
-// components (2026-11-30).
+// components.
 // The HNF is computed from the matrix of the coordinates of b_1, ..., b_r followed by the ones of
 // [ b_i*b_j : j in [i..r] ] for i in [1..r] (the same rows, in the same order, as the matrix of
 // these elements), times their denominator (the integer matrix computed has denominator d^2*l, see
@@ -698,7 +695,7 @@ closure_step_hnf:=function(A,H,d)
     end for;
     // The plain gcd: the sequence starts with the entries of (d*l)*H, as small as those of the
     // HNF, and gcd_with_entries takes a matrix, which would be built a second time after the
-    // division by e (measured 2026-12-02: this function 2-5% slower).
+    // division by e (which makes this function slightly slower).
     e:=GCD(D,GCD(entries));
     if e ne 1 then
         D:=D div e;

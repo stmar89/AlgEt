@@ -42,7 +42,6 @@ import "Lattices.m" : MatrixAtoQ, MatrixQtoA;
 
 _Precision := Precision; // so we can use it when there is an optional parameter with the same name
 
-/// Returns the sequence of homomorphisms from the étale algebra to the complex field. The precision of the target can be set by the parameter "Precision".
 intrinsic HomsToC(A::AlgEtQ : Precision:=_Precision(GetDefaultRealField()))->SeqEnum[Map]
 {Returns the sequence of homomorphisms from the étale algebra to the complex field. The precision of the target can be set by the parameter "Precision".}
     // The maps are stored for each precision: a call with another precision does not replace the

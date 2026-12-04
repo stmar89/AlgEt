@@ -39,9 +39,9 @@ intrinsic Print(A::AlgEtQ)
 {Prints the defining polynomial or the components defining A.}
     if assigned A`DefiningPolynomial then
         f:=DefiningPolynomial(A);
-        printf "Etale Algebra over (%o) defined by %o", FieldOfFractions(CoefficientRing(f)),f;
+        printf "Étale Algebra over (%o) defined by %o", FieldOfFractions(CoefficientRing(f)),f;
     else
-        printf "Etale Algebra product of %o", Components(A);
+        printf "Étale Algebra product of %o", Components(A);
     end if;
 end intrinsic;
 ///hide-none
@@ -61,7 +61,6 @@ intrinsic Components(A::AlgEtQ) -> SeqEnum,SeqEnum,SeqEnum
     return Explode(A`Components);
 end intrinsic;
 
-/// Two étale algebras are equal if and only if they are the same object.
 intrinsic 'eq'(A1::AlgEtQ,A2::AlgEtQ) -> BoolElt
 {Two étale algebras are equal if and only if they are the same object.}
    // Elements, orders, ideals and the data cached on an algebra (for example its known orders and
@@ -111,7 +110,6 @@ intrinsic BaseField(A::AlgEtQ) -> FldRat,Map
     return Explode(A`BaseField);
 end intrinsic;
 
-/// Returns the prime field of the étale algebra.
 intrinsic PrimeField(A::AlgEtQ) -> FldRat
 {Returns the prime field of the étale algebra.}
     if not assigned A`PrimeField then

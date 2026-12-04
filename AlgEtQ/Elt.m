@@ -113,7 +113,6 @@ end intrinsic;
 
 ///## Attributes
 
-/// Returns the algebra to which the element belongs.
 intrinsic Parent(x::AlgEtQElt) -> AlgEtQ
 {Returns the algebra to which the element belongs.}
   return x`Algebra;
@@ -125,7 +124,6 @@ intrinsic Algebra(x::AlgEtQElt) -> AlgEtQ
   return Parent(x);
 end intrinsic;
 
-/// Returns the components of the element.
 intrinsic Components(x::AlgEtQElt) -> Tup
 {Returns the components of the element.}
   return x`Components;
@@ -133,7 +131,6 @@ end intrinsic;
 
 ///## Basis and coordinates
 
-/// Returns a basis of the algebra over the base field.
 intrinsic Basis(A::AlgEtQ) -> SeqEnum
 {Returns a basis of the algebra over the base field.}
     if not assigned A`Basis then
@@ -145,7 +142,6 @@ intrinsic Basis(A::AlgEtQ) -> SeqEnum
     return A`Basis;
 end intrinsic;
 
-/// Returns a basis of the algebra over the prime field.
 intrinsic AbsoluteBasis(A::AlgEtQ) -> SeqEnum
 {Returns a basis of the algebra over the prime field.}
     if not assigned A`AbsoluteBasis then
@@ -162,7 +158,6 @@ intrinsic '.'(A::AlgEtQ,i::RngIntElt)->AlgEtQElt
     return AbsoluteBasis(A)[i];
 end intrinsic;
 
-/// Given an element, returns the coordinates relative to the absolute basis of the algebra, which are elements of the prime rational field.
 intrinsic AbsoluteCoordinates(x::AlgEtQElt) -> SeqEnum
 {Given an element, returns the coordinates relative to the absolute basis of the algebra, which are elements of the prime rational field.}
     if not assigned x`AbsoluteCoordinates then
@@ -175,19 +170,16 @@ intrinsic AbsoluteCoordinates(x::AlgEtQElt) -> SeqEnum
     return x`AbsoluteCoordinates;
 end intrinsic;
 
-/// Given a sequence of elements, returns the coordinates relative to the absolute basis of the algebra, which are elements of the prime rational field.
 intrinsic AbsoluteCoordinates(seq::SeqEnum[AlgEtQElt]) -> SeqEnum
 {Given a sequence of elements, returns the coordinates relative to the absolute basis of the algebra, which are elements of the prime rational field.}
     return [ AbsoluteCoordinates(x) : x in seq ];
 end intrinsic;
 
-/// Given an element and a basis over the prime field, returns the coordinates of the element with respect to the given basis.
 intrinsic AbsoluteCoordinates(x::AlgEtQElt , basis::SeqEnum[AlgEtQElt]) -> SeqEnum
 {Given an element and a basis over the prime field, returns the coordinates of the element with respect to the given basis.}
     return AbsoluteCoordinates([x],basis)[1];
 end intrinsic;
 
-/// Given a sequence of elements and a basis over the prime field, returns a sequence whose entries are the coordinates with respect to the given basis.
 intrinsic AbsoluteCoordinates(seq::SeqEnum[AlgEtQElt] , basis::SeqEnum[AlgEtQElt]) -> SeqEnum
 {Given a sequence of elements and a basis over the prime field, returns a sequence whose entries are the coordinates with respect to the given basis.}
     // seq or basis might be empty: the algebra is taken from the first one which is not (an empty
@@ -233,19 +225,16 @@ end intrinsic;
 
 ///## Special elements
 
-/// The multiplicative neutral element.
 intrinsic One(A::AlgEtQ) -> AlgEtQElt
 {The multiplicative neutral element.}
     return A![1 : i in [1..#Components(A)]];
 end intrinsic;
 
-/// The additive neutral element.
 intrinsic Zero(A::AlgEtQ) -> AlgEtQElt
 {The additive neutral element.}
     return A![0 : i in [1..#Components(A)]];
 end intrinsic;
 
-/// Returns the idempotents of the étale algebra.
 intrinsic Idempotents(A::AlgEtQ) -> SeqEnum
 {Returns the idempotents of the étale algebra.}
     if not assigned A`Idempotents then
@@ -258,7 +247,6 @@ intrinsic Idempotents(A::AlgEtQ) -> SeqEnum
     return A`Idempotents;
 end intrinsic;
 
-/// Returns the orthogonal idempotent elements of the étale algebra, which are the unit elements of the components.
 intrinsic OrthogonalIdempotents(A::AlgEtQ) -> SeqEnum
 {Returns the orthogonal idempotent elements of the étale algebra, which are the unit elements of the components.}
     if not assigned A`OrthogonalIdempotents then
@@ -273,7 +261,7 @@ end intrinsic;
 /// The intrinsic `PrimitiveElement` produces such an element of the étale algebra $A$ using a deterministic procedure which we now describe:
 /// Let $N$ be the number of components of $A$, each one having primitive element $a_i$. Set $b_1$ = $a_1$. For $i=2,\ldots,N$, set $b_i = a_i+j$ where $j$ is the smallest non-negative integer such that the minimal polynomial of $a_i+j$ is not in the set of minimal polynomials of the elements $b_1,\ldots,b_{i-1}$. The output is the element of $A$ whose components are $b_1,...,b_N$. In particular, if $A$ is a product of number fields with different defining polynomials, then the output is the element of $A$ whose components are the primitive elements of the components.
 
-/// Returns a primitive element of the étale algebra, produced with a deterministic algorithm. If the components of the algebra are distinct number fields, then the output is the element whose components are the primitive elements of the components.
+/// Returns a primitive element of the étale algebra $A$, that is, an element of $A$ whose minimal polynomial over $\mathbb{Q}$ has degree equal to the dimension of $A$ over $\mathbb{Q}$. The output is deterministically computed using the following procedure. Let $N$ be the number of components of $A$, each one having primitive element $a_i$. Set $b_1 = a_1$. For $i=2,\ldots,N$, set $b_i = a_i+j$ where $j$ is the smallest non-negative integer such that the minimal polynomial of $a_i+j$ is not in the set of minimal polynomials of the elements $b_1,\ldots,b_{i-1}$. The output is the element of $A$ whose components are $b_1,\ldots,b_N$. In particular, if $A$ is a product of number fields with different defining polynomials, then the output is the element of $A$ whose components are the primitive elements of the components.
 intrinsic PrimitiveElement(A::AlgEtQ) -> AlgEtQElt
 {Returns a primitive element of the étale algebra A, that is, an element of A whose minimal polynomial over Q has degree equal to the dimension of A over Q. The output is deterministically computed using the following procedure. Let N be the number of components of A, each one having primitive element a_i. Set b_1 = a_1. For i=2,..,N, set b_i = a_i+j where j is the smallest non-negative integer such that the minimal polynomial of a_i+j is not in the set of minimal polynomials of the elements b_1,...,b_(i-1). The output is the element of A whose components are b_1,...,b_N. In particular, if A is a product of number fields with different defining polynomials, then the output is the element of A whose components are the primitive elements of the components.}
     if not assigned A`PrimitiveElement then
@@ -301,7 +289,6 @@ intrinsic PrimitiveElement(A::AlgEtQ) -> AlgEtQElt
     return A`PrimitiveElement;
 end intrinsic;
 
-/// Returns the basis consisting of powers of the element stored as the primitive element.
 intrinsic PowerBasis(A::AlgEtQ) -> SeqEnum[AlgEtQElt]
 {Returns the basis consisting of powers of the element stored as the primitive element.}
     if not assigned A`PowerBasis then
@@ -315,13 +302,11 @@ end intrinsic;
 
 ///## Units and zero divisors
 
-/// Returns whether the element is a unit.
 intrinsic IsUnit(x::AlgEtQElt) -> BoolElt
 {Returns whether the element is a unit.}
     return forall{ c : c in Components(x) | c ne 0};
 end intrinsic;
 
-/// Returns whether the element is a zero-divisor.
 intrinsic IsZeroDivisor(x::AlgEtQElt) -> BoolElt
 {Returns whether the element is a zero-divisor.}
     return not IsUnit(x);
@@ -329,7 +314,7 @@ end intrinsic;
 
 ///## Random elements
 
-/// Returns a random element of the étale algebra A: the quotient of two random elements whose absolute coordinates are integers bounded in absolute value by the positive integer bd, the denominator being a unit. The absolute coordinates of the output are not bounded by bd in general.
+/// Returns a random element of the étale algebra $A$: the quotient of two random elements whose absolute coordinates are integers bounded in absolute value by the positive integer `bd`, the denominator being a unit. The absolute coordinates of the output are not bounded by `bd` in general.
 intrinsic Random(A::AlgEtQ , bd::RngIntElt) -> AlgEtQElt
 {Returns a random element of the étale algebra A: the quotient of two random elements whose absolute coordinates are integers bounded in absolute value by the positive integer bd, the denominator being a unit. The absolute coordinates of the output are not bounded by bd in general.}
     require bd gt 0 : "The bound must be a positive integer.";
@@ -376,7 +361,7 @@ end intrinsic;
 ///## Equality and operations on elements
 /// Equality testing and operations are performed component-wise, that is, at the level of the components.
 
-/// Returns whether the two elements are equal.
+/// True iff $x_1$ equals $x_2$.
 intrinsic 'eq'(x1::AlgEtQElt,x2::AlgEtQElt) -> BoolElt
 {True iff x1 equals x2.}
     A:=Parent(x1);
@@ -408,7 +393,6 @@ intrinsic 'eq'(x1::AlgEtQElt,x2::FldRatElt) -> BoolElt
     return x1 eq (Algebra(x1)!x2);
 end intrinsic;
 
-/// Returns a hash value of the element, computed from its absolute coordinates, so that equal elements have the same hash value. The value is stored in the attribute `HashValue`. Magma uses it to build sets, indexed sets and associative arrays of elements: only elements with the same hash value are compared with `eq`. Different elements might have the same hash value: this only costs an extra comparison.
 intrinsic Hash(x::AlgEtQElt) -> RngIntElt
 {Returns a hash value of the element, computed from its absolute coordinates, so that equal elements have the same hash value. The value is stored in the attribute HashValue. Magma uses it to build sets, indexed sets and associative arrays of elements: only elements with the same hash value are compared with eq. Different elements might have the same hash value: this only costs an extra comparison.}
     if not assigned x`HashValue then
@@ -419,7 +403,7 @@ intrinsic Hash(x::AlgEtQElt) -> RngIntElt
     return x`HashValue;
 end intrinsic;
 
-/// Returns the sum of the two elements.
+/// Sum of $x_1$ and $x_2$.
 intrinsic '+'(x1::AlgEtQElt,x2::AlgEtQElt) -> AlgEtQElt
 {Sum of x1 and x2.}
     A:=Parent(x1);
@@ -468,7 +452,7 @@ intrinsic '+'(x1::AlgEtQElt,x2::FldRatElt) -> AlgEtQElt
     return CreateAlgEtQElt(Algebra(x1),<c+x2 : c in Components(x1)>);
 end intrinsic;
 
-/// Returns the opposite element.
+/// Negation of $x$.
 intrinsic '-'(x::AlgEtQElt) -> AlgEtQElt
 {Negation of x.}
     A:=Parent(x);
@@ -477,7 +461,7 @@ intrinsic '-'(x::AlgEtQElt) -> AlgEtQElt
     return y;
 end intrinsic;
 
-/// Returns the difference of two elements.
+/// Difference of $x_1$ and $x_2$.
 intrinsic '-'(x1::AlgEtQElt,x2::AlgEtQElt) -> AlgEtQElt
 {Difference of x1 and x2.}
     A:=Parent(x1);
@@ -527,7 +511,7 @@ intrinsic '-'(x1::AlgEtQElt,x2::FldRatElt) -> AlgEtQElt
     return Algebra(x1)! <c-x2 : c in Components(x1)>;
 end intrinsic;
 
-/// Returns the product of two elements.
+/// Product of $x_1$ and $x_2$.
 intrinsic '*'(x1::AlgEtQElt,x2::AlgEtQElt) -> AlgEtQElt
 {Product of x1 and x2.}
     A:=Parent(x1);
@@ -577,7 +561,7 @@ intrinsic '*'(x1::AlgEtQElt,x2::FldRatElt) -> AlgEtQElt
     return CreateAlgEtQElt(Algebra(x1),<c*x2 : c in Components(x1)>);
 end intrinsic;
 
-/// Returns the multiplicative inverse of a unit of the étale algebra.
+/// Multiplicative inverse of $x$.
 intrinsic Inverse(x::AlgEtQElt) -> AlgEtQElt
 {Multiplicative inverse of x.}
     require IsUnit(x) : "The element must be invertible.";
@@ -658,7 +642,6 @@ end intrinsic;
 
 ///## Operations on sequences of elements
 
-/// Returns the sum of the elements of the sequence.
 intrinsic '&+'(seq::SeqEnum[AlgEtQElt]) -> AlgEtQElt
 {Returns the sum of the elements of the sequence.}
     if #seq eq 0 then
@@ -673,7 +656,6 @@ intrinsic '&+'(seq::SeqEnum[AlgEtQElt]) -> AlgEtQElt
     return out;
 end intrinsic;
 
-/// Returns the product of the elements of the sequence.
 intrinsic '&*'(seq::SeqEnum[AlgEtQElt]) -> AlgEtQElt
 {Returns the product of the elements of the sequence.}
     if #seq eq 0 then
@@ -761,15 +743,14 @@ intrinsic MinimalPolynomial(x::AlgEtQElt) -> RngUPolElt
     return MinimalPolynomial(x, BaseField(A));
 end intrinsic;
 
-/// Returns the minimal polynomial of the element over the field F.
+/// Returns the minimal polynomial of the element $x$ over the field $F$.
 intrinsic MinimalPolynomial(x::AlgEtQElt, F::Fld) -> RngUPolElt
-{Returns the minimal polynomial of the element over the field F.}
+{Returns the minimal polynomial of the element x over the field F.}
     m:=LCM( [ MinimalPolynomial(c, F) : c in Components(x) ] );
     assert2 0 eq Evaluate(m,x); // m has coefficients in F: Evaluate works in the components
     return m;
 end intrinsic;
 
-/// Returns the minimal polynomial of the element over the prime field.
 intrinsic AbsoluteMinimalPolynomial(x::AlgEtQElt) -> RngUPolElt
 {Returns the minimal polynomial of the element over the prime field.}
     return MinimalPolynomial(x, PrimeField(Algebra(x)));
@@ -782,7 +763,7 @@ is_integral_nf_elt:=function(c)
 // in fields of degree at least 3 they draw random numbers at every call (IsIntegral does not when
 // the maximal order of K is known), which changes the random choices made later, e.g. in
 // PicardGroup; and they are slower on the elements which are not integral, for which Newton's
-// identities below stop early (Q[x]/(x^40-2x-5): 84 ms per element, against 0.4 ms).
+// identities below stop early (e.g. in Q[x]/(x^40-2x-5) they are much faster).
     K:=Parent(c);
     n:=Degree(K);
     f:=DefiningPolynomial(K);
@@ -827,7 +808,6 @@ is_integral_nf_elt:=function(c)
     return true;
 end function;
 
-/// Returns whether the element is integral (over the integers).
 intrinsic IsIntegral(x::AlgEtQElt) -> BoolElt
 {Returns whether the element is integral (over the integers).}
     // x is integral if and only if each of its components is: one component at a time, without the
@@ -881,7 +861,7 @@ end intrinsic;
 /// // The unit element of each component corresponds to an orthogonal idempotent of A:
 /// [ embeddings[1](K1!1),embeddings[2](K2!1) ] eq OrthogonalIdempotents(A);
 ///
-/// // We conclude this example by showing the use of DotProduct and its timings advantages:
+/// // We conclude this example by showing the use of DotProduct, which is faster than summing the products:
 /// N:=10^5;
 /// elts1:=[ a+i : i in [1..N] ];
 /// elts2:=[ a-i : i in [1..N] ];

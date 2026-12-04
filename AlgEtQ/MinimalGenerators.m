@@ -174,8 +174,7 @@ end intrinsic;
         printf ".";
     end for;
 
-    // test if TwoGeneratingSet makes the power faster
-    // Conclusion: yes. By quite a bit!
+    // test that the powers of an ideal do not change after TwoGeneratingSet
     f:=x^4-100*x^3-100*x^2-100*x-100;
     A:=EtaleAlgebra(f);
     E:=EquationOrder(A);

@@ -457,6 +457,15 @@ is_principal_maximal:=function(II, GRH)
     return is_principal_maximal_components(II,GRH);
 end function;
 
+is_ideal_of:=function(id, S)
+// Whether the fractional ideal id is an ideal of S: the discrete logarithms of the Picard groups
+// check their argument with it (an ideal of another order was accepted silently, or gave an
+// unrelated error). Order(id) is usually S itself: then only IsIdentical. The algebras are compared
+// first, since eq of orders of different algebras raises its own error.
+    T:=Order(id);
+    return IsIdentical(T,S) or (IsIdentical(Algebra(T),Algebra(S)) and T eq S);
+end function;
+
 picard_group_maximal:=function(O, GRH)
 // Given the maximal order O, returns the Picard group of O, which is the direct sum of the class
 // groups of the components, and the map from it to small representatives of the ideal classes, with
@@ -487,7 +496,7 @@ picard_group_maximal:=function(O, GRH)
         end function;
         from_ideals_to_G:=function(y)
             //the function is used only for max orders. no need to assert invertibility of y.
-            assert Order(y) eq O;
+            error if not is_ideal_of(y,O), "The ideal must be an ideal of S.";
             return Zero(G);
         end function;
         codomain:=Parent(OneIdeal(O));
@@ -520,7 +529,8 @@ picard_group_maximal:=function(O, GRH)
         return small_prod_of_powers(O, geninO, coeff);
     end function;
     // the class of id, computed on the components without reducing id first: for ideals which are
-    // already small (see picard_discrete_log), the SmallRepresentative of inverse_map is wasted
+    // already small (see picard_discrete_log), the SmallRepresentative of inverse_map is wasted.
+    // The callers check that id is an ideal of O.
     small_log:=function(id)
         test,id_asprod:=IsProductOfIdeals(id);
         assert test;
@@ -528,6 +538,8 @@ picard_group_maximal:=function(O, GRH)
     end function;
     inverse_map:=function(id)
         vprint AlgEtQPicardGroup, 2: "picard_group_maximal: inverse_map\n";
+        // an ideal of another order was accepted silently (when A is a field) or failed later
+        error if not is_ideal_of(id,O), "The ideal must be an ideal of S.";
         assert2 IsInvertible(id);
         // same ideal class, but integral and with a small Z-basis
         return small_log(SmallRepresentative(id));
@@ -945,6 +957,7 @@ picard_discrete_log:=function(data, id)
 // Given the record data of picard_fmt and an invertible ideal id of S, returns the element of P
 // which is its class.
     vprint AlgEtQPicardGroup, 3: "PicardGroup: picard_discrete_log\n";
+    error if not is_ideal_of(id,data`S), "The ideal must be an ideal of S.";
     O:=data`O; F:=data`F; FO:=data`FO; r:=data`r;
     // replace id with a small representative of the same class: otherwise every step below
     // (inverses, coprime representatives, principality tests) is very slow for ideals with large
@@ -1030,7 +1043,7 @@ picard_group_non_maximal:=function(S, GRH)
     if #P eq 1 then
         trivial_log:=function(id)
             // as in the maximal case: the ideal must be over S (and invertible)
-            assert Order(id) eq S;
+            error if not is_ideal_of(id,S), "The ideal must be an ideal of S.";
             assert2 IsInvertible(id);
             return Zero(P);
         end function;
@@ -1402,6 +1415,44 @@ end intrinsic;
     P2,p2:=PicardGroup(E);
     assert forall{ g : g in Generators(P2) | p2(g)@@p2 eq g };
     assert forall{ g : g in Generators(GO2) | gO2(g)@@gO2 eq g and O`PicardGroup[4](gO2(g)) eq g };
+    printf ".";
+    // The discrete logarithms check that the ideal is an ideal of S, for maximal and non-maximal
+    // orders, with trivial Picard group or not. Before, an ideal of another order was accepted
+    // silently (maximal order of a field), or gave an "Assertion failed" or an unrelated error. An
+    // ideal of an order equal to S, but a different object, is accepted.
+    wrong_order:=function(J,p)
+        try
+            _:=J@@p;
+        catch e
+            return Position(Join(Split(e`Object," \n")," "),"The ideal must be an ideal of S.") gt 0;
+        end try;
+        return false;
+    end function;
+    A:=EtaleAlgebra(x^2+5); O:=MaximalOrder(A); F:=PrimitiveElement(A);
+    B:=EtaleAlgebra(x^2+5); JB:=Ideal(EquationOrder(B),[B!2,PrimitiveElement(B)+1]);
+    S:=Order([3*F]); T:=Order([2*F]);
+    O2:=Order(ZBasis(O) : CheckIsKnownOrder:=false);
+    S2:=Order(ZBasis(S) : CheckIsKnownOrder:=false);
+    assert not IsIdentical(O,O2) and not IsIdentical(S,S2);
+    P,p:=PicardGroup(O); // Z/2Z
+    assert #P eq 2;
+    assert wrong_order(Ideal(S,[A!3,F]),p) and wrong_order(Ideal(T,[A!2,F+1]),p) and wrong_order(JB,p);
+    assert forall{ g : g in P | Ideal(O2,ZBasis(p(g)))@@p eq g };
+    P,p:=PicardGroup(S); // (Z/2Z)^2
+    assert #P eq 4;
+    assert wrong_order(Ideal(O,[A!2,F+1]),p) and wrong_order(Ideal(T,[A!2,F+1]),p) and wrong_order(JB,p);
+    assert forall{ g : g in P | Ideal(S2,ZBasis(p(g)))@@p eq g };
+    // the same for an algebra which is not a field
+    A:=EtaleAlgebra((x^2+5)*(x^2+1)); O:=MaximalOrder(A);
+    P,p:=PicardGroup(O);
+    assert #P eq 2 and wrong_order(Ideal(EquationOrder(A),[A!2,PrimitiveElement(A)+1]),p);
+    A:=EtaleAlgebra(x^2+1); O:=MaximalOrder(A); i:=PrimitiveElement(A); S:=Order([2*i]);
+    P,p:=PicardGroup(O);
+    assert #P eq 1 and wrong_order(Ideal(S,[A!2,i+1]),p);
+    assert OneIdeal(Order(ZBasis(O) : CheckIsKnownOrder:=false))@@p eq Zero(P);
+    P,p:=PicardGroup(S);
+    assert #P eq 1 and wrong_order(Ideal(O,[i+1]),p);
+    assert OneIdeal(Order(ZBasis(S) : CheckIsKnownOrder:=false))@@p eq Zero(P);
     printf ".";
     SetAssertions(1);
     printf " all good!";

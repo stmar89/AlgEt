@@ -30,6 +30,7 @@
 freeze;
 
 import "WkClasses.m" : local_orders;
+import "Idl.m" : is_ideal_of;
 
 declare verbose WkAbstract, 3;
 
@@ -412,7 +413,7 @@ end intrinsic;
 intrinsic Localization(W::AlgEtQWECM,P::AlgEtQIdl)->AlgEtQWECM
 {Given the weak equivalence class monoid of an order R in the etale algebra K and a prime P of R, returns the weak equivalence class monoid of the unique overorder of R which is locally equal to R at P and locally maximal at every other prime. This order is R+P^kO, where O is the maximal order of K and k is a non-negative big-enough integer.}
     R:=Order(W);
-    require Order(P) eq R and IsPrime(P) : "P must be a maximal ideal of the underlying order of W.";
+    require is_ideal_of(P,R) and IsPrime(P) : "P must be a maximal ideal of the underlying order of W.";
     RPs:=local_orders(R,[ P ]); // the order R+P^kO
     return WeakEquivalenceClassMonoidAbstract(RPs[1]);
 end intrinsic;
@@ -685,6 +686,14 @@ end intrinsic;
             assert #{ MultiplicatorRing(w(c)) : c in Classes(W) } eq #OverOrders(E);
         end for;
     end for;
+    printf ".";
+    // An ideal of another algebra (B is a copy of A) is refused with the message of the intrinsic,
+    // not with the error of eq of orders of different algebras.
+    words:=func< e | Join(Split(e`Object," \n")," ") >;
+    _<x>:=PolynomialRing(Integers());
+    A:=EtaleAlgebra(x^2+5); B:=EtaleAlgebra(x^2+5);
+    W:=WeakEquivalenceClassMonoidAbstract(EquationOrder(A)); P:=PrimesAbove(2*OneIdeal(EquationOrder(B)))[1];
+    failed:=false; try _:=Localization(W,P); catch e failed:="P must be a maximal ideal of the underlying order of W." in words(e); end try; assert failed;
     printf ".";
     SetAssertions(1);
     printf " all good!";

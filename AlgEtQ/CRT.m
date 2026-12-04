@@ -35,6 +35,7 @@ declare attributes AlgEtQOrd : CRT_data;
 declare attributes AlgEtQIdl : CRT_data;
 
 import "Lattices.m" : crQZ, crZQ, MatrixAtoQ, all_in, zb_dM;
+import "Idl.m" : is_ideal_of;
 
 ///## Chinese remainder theorem
 /// Let $I$ and $J$ be integral fractional ideals over the same order $S$ in an étale algebra.
@@ -102,7 +103,7 @@ intrinsic ChineseRemainderTheorem(I::AlgEtQIdl,J::AlgEtQIdl,a::AlgEtQElt,b::AlgE
     N:=2;
     S:=Order(Is[1]);
     require a in S and b in S:"The elements must lie in the order of definition of the ideals.";
-    require Order(J) eq S:"The ideals must be defined over the same order.";
+    require is_ideal_of(J,S):"The ideals must be defined over the same order.";
     Is_min:=[ MinimalInteger(I) : I in Is ];
     g,c1s:=XGCD(Is_min);
     if g ne 1 then
@@ -142,7 +143,7 @@ intrinsic ChineseRemainderTheorem(Is::SeqEnum[AlgEtQIdl],as::SeqEnum[AlgEtQElt])
     S:=Order(Is[1]);
     require #Is eq N: "The number of ideals must be the number of elements.";
     require all_in(as,S):"The elements must lie in the order of definition of the ideals.";
-    require forall{i : i in [2..N] | Order(Is[i]) eq S}:"The ideals must be defined over the same order.";
+    require forall{i : i in [2..N] | is_ideal_of(Is[i],S)}:"The ideals must be defined over the same order.";
     // From the last ideal to the first: e = as[i] modulo Is[i], and e is the element of the
     // previous step modulo suf, the intersection of Is[i+1..N]. suf is updated with one meet per
     // step, N-2 in all: computing, for each i, the intersection of all the ideals but Is[i] would
@@ -164,7 +165,7 @@ intrinsic ChineseRemainderTheoremFunctions(Is::SeqEnum[AlgEtQIdl])-> UserProgram
 {Given a sequence Is of N integral fractional S-ideals I1,...,IN, pairwise coprime, returns a function S->S^N representing the natural isomorphism S/I -> S/I1 x ... x S/IN, where I is the product of the Ii's, and a function S^N->S representing the inverse. They are functions (of type UserProgram), not maps: they are applied as f(x), not as x@f. The first one sends an element to a sequence of N elements of S, and the second one sends a sequence of N elements of S to an element of S.}
     S:=Order(Is[1]);
     N:=#Is;
-    require forall{i : i in [2..N] | Order(Is[i]) eq S}:"The ideals must be defined over the same order.";
+    require forall{i : i in [2..N] | is_ideal_of(Is[i],S)}:"The ideals must be defined over the same order.";
     OS:=OneIdeal(S);
     II:=&meet(Is);
     Q,q:=Quotient(OS,II);
@@ -298,6 +299,17 @@ end intrinsic;
     P:=PrimesAbove(2*OneIdeal(O))[1];
     failed:=false; try _:=ChineseRemainderTheorem(P,P,One(A),Zero(A)); catch e failed:=true; end try; assert failed;
     failed:=false; try _:=ChineseRemainderTheoremFunctions([P,P]); catch e failed:=true; end try; assert failed;
+    printf ".";
+    // An ideal of another algebra (B is a copy of A) is refused with the message of the intrinsic,
+    // not with the error of eq of orders of different algebras.
+    words:=func< e | Join(Split(e`Object," \n")," ") >;
+    _<x>:=PolynomialRing(Integers());
+    A:=EtaleAlgebra(x^2+5); B:=EtaleAlgebra(x^2+5);
+    I:=Ideal(EquationOrder(A),[A!3,PrimitiveElement(A)+1]); J:=Ideal(EquationOrder(B),[B!2,PrimitiveElement(B)+1]);
+    msg:="The ideals must be defined over the same order.";
+    failed:=false; try _:=ChineseRemainderTheorem(I,J,One(A),Zero(A)); catch e failed:=msg in words(e); end try; assert failed;
+    failed:=false; try _:=ChineseRemainderTheorem([I,J],[One(A),Zero(A)]); catch e failed:=msg in words(e); end try; assert failed;
+    failed:=false; try _:=ChineseRemainderTheoremFunctions([I,J]); catch e failed:=msg in words(e); end try; assert failed;
     printf ".";
     SetAssertions(1);
     printf " all good!";

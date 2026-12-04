@@ -30,6 +30,7 @@ declare verbose IntermediateIdeals, 2;
 import "Lattices.m" : MatrixAtoQ, MatrixQtoA, representation_matrix, crQZ, crZQ, zb_dM,
                       inclusion_matrix, hnf, sum_of_lattices_hnf, lattice_hnf;
 import "Quotients.m" : fp_quotient_data;
+import "Idl.m" : is_ideal_of;
 
 minimal_intermediate_hnfs:=function(I,J,Rs : primes:=[])
 // Given fractional S-ideals J c I and the matrices Rs (in the basis of the algebra, see
@@ -362,7 +363,7 @@ intrinsic _MinimalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQI
     assert2 J subset I; // not a require: it costs an inclusion test, and these are called
                         // recursively
     S:=Order(I);
-    require S eq Order(J) : "The ideals must be over the same order";
+    require is_ideal_of(J,S) : "The ideals must be over the same order";
     if J eq I then
         return {@ @};
     else
@@ -382,7 +383,7 @@ intrinsic _IntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQIdl]
  They are produced recursively from the minimal ones.
  The output includes I and J.}
     require J subset I : "The ideal J needs to be inside I";
-    require Order(I) eq Order(J) : "The ideals must be over the same order";
+    require is_ideal_of(J,Order(I)) : "The ideals must be over the same order";
     return intermediate_ideals(I,J,false);
 end intrinsic;
 /// Given fractional $S$-ideals $I$ and $J$ such that $J \subseteq I$, returns all the fractional $S$-ideals $K$ such that $J \subseteq K \subseteq I$ and $(K:K)=S$. They are produced recursively from the minimal ones. The output includes $I$, if $(I:I)=S$, and $J$, if $(J:J)=S$.
@@ -392,7 +393,7 @@ They are produced recursively from the minimal ones.
 The output includes I, if (I:I)=S, and J, if (J:J)=S.}
     require J subset I : "The ideal J needs to be inside I";
     S:=Order(I);
-    require S eq Order(J) : "The ideals must be over the same order";
+    require is_ideal_of(J,S) : "The ideals must be over the same order";
     return intermediate_ideals(I,J,true);
 end intrinsic;
 /// Given fractional $S$-ideals $I$ and $J$ such that $J \subseteq I$, returns the maximal (with respect to inclusion) fractional $S$-ideals $K$ such that $J \subseteq K \subsetneq I$. Note that $I$ is never in the output, while $J$ is in the output if and only if the $S$-module $I/J$ is simple, in which case the output consists only of $J$.
@@ -403,7 +404,7 @@ intrinsic _MaximalIntermediateIdeals(I::AlgEtQIdl,J::AlgEtQIdl)->SetIndx[AlgEtQI
     assert2 J subset I; // not a require: it costs an inclusion test, and these are called
                         // recursively
     S:=Order(I);
-    require S eq Order(J) : "The ideals must be over the same order";
+    require is_ideal_of(J,S) : "The ideals must be over the same order";
     if J eq I then
         return {@ @};
     else
@@ -455,7 +456,7 @@ returns all the fractional S-ideals K such that
 Note that the output always contains I. The output is produced by recursively computing maximal intermediate ideals.}
     require J subset I : "The ideal J needs to be inside I";
     S:=Order(I);
-    require S eq Order(J) : "The ideals must be over the same order";
+    require is_ideal_of(J,S) : "The ideals must be over the same order";
     require S subset O : "O is not an overorder of Order(I)";
     IO:=ExtendToOverorder(I,O : Check:=false);
     require RestrictToSuborder(IO,S : Check:=false) eq I : "I is not an O-ideal";
@@ -482,7 +483,7 @@ returns all the fractional S-ideals K satisfying
 In particular, the output contains I if and only if O = (I:I) = S. The output is produced by recursively computing maximal intermediate ideals.}
     require J subset I : "The ideal J needs to be inside I";
     S:=Order(I);
-    require S eq Order(J) : "The ideals must be over the same order";
+    require is_ideal_of(J,S) : "The ideals must be over the same order";
     require S subset O : "O is not an overorder of Order(I)";
     require O subset MultiplicatorRing(I) : "I is not an O-ideal";
     return trivial_extension(I,J,O,true);
@@ -527,7 +528,7 @@ The output is produced by recursively computing the maximal ones.}
     require J subset I : "The ideal J needs to be inside I";
     require N gt 0 : "N must be a strictly positive integer";
     S:=Order(I);
-    require S eq Order(J) : "The ideals must be over the same order";
+    require is_ideal_of(J,S) : "The ideals must be over the same order";
     // early exits
     if N eq 1 then
         return {@ I @};
@@ -750,6 +751,19 @@ end intrinsic;
         assert #ii eq #jj and forall{ K : K in ii | K in jj };
         assert (#ii eq 0) eq (N in [6,18]);
     end for;
+    printf ".";
+    // An ideal of another algebra (B is a copy of A) is refused with the message of the intrinsic,
+    // not with the error of eq of orders of different algebras. At level 1: at level 2 the
+    // inclusion J subset I, asserted first, refuses it with its own message.
+    words:=func< e | Join(Split(e`Object," \n")," ") >;
+    _<x>:=PolynomialRing(Integers());
+    A:=EtaleAlgebra(x^2+5); B:=EtaleAlgebra(x^2+5);
+    I:=OneIdeal(EquationOrder(A)); J:=2*OneIdeal(EquationOrder(B));
+    msg:="The ideals must be over the same order";
+    SetAssertions(1);
+    failed:=false; try _:=IntermediateIdeals(I,J : Minimal); catch e failed:=msg in words(e); end try; assert failed;
+    failed:=false; try _:=IntermediateIdeals(I,J : Maximal); catch e failed:=msg in words(e); end try; assert failed;
+    SetAssertions(2);
     printf ".";
     SetAssertions(1);
     printf " all good!";

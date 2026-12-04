@@ -103,6 +103,15 @@ num_gens:=function(I)
     return assigned I`Generators select #I`Generators else AbsoluteDimension(Algebra(I));
 end function;
 
+is_ideal_of:=function(I, S)
+// Whether the fractional ideal I is an ideal of the order S, that is, Order(I) eq S: the
+// intrinsics check their ideal arguments with it. Order(I) is usually S itself: then only
+// IsIdentical. The algebras are compared before eq, since eq of orders of different algebras
+// raises its own error, which would hide the message of the caller.
+    T:=Order(I);
+    return IsIdentical(T,S) or (IsIdentical(Algebra(T),Algebra(S)) and T eq S);
+end function;
+
 //----------
 // The creation of ideals
 //----------
@@ -1190,7 +1199,7 @@ intrinsic 'meet'(I::AlgEtQIdl, J::AlgEtQIdl) -> AlgEtQIdl
 // this code is inspired by H.Cohen "Advanced Topics in ...", page 36.
 // Note that the hnf in Magma is not the same as in the book. This is why the matrix M and P are
 // taken in a slightly different way compared to the reference.
-    require Order(I) eq Order(J): "The ideals must be over the same order.";
+    require is_ideal_of(J,Order(I)): "The ideals must be over the same order.";
     if I subset J then
         return I;
     end if;
@@ -1209,7 +1218,7 @@ intrinsic ColonIdeal(I::AlgEtQIdl,J::AlgEtQIdl)->AlgEtQIdl
 {Given fractional ideals I and J over the same order returns their colon ideal (I:J).}
     A:=Algebra(I);
     O := Order(I);
-    require Order(J) eq O : "The ideals must be over the same order.";
+    require is_ideal_of(J,O) : "The ideals must be over the same order.";
     if num_gens(J) eq 1 then
         j:=Generators(J)[1];
         out:=(1/j)*I;
@@ -1259,7 +1268,7 @@ intrinsic ColonIdeal(O::AlgEtQOrd,J::AlgEtQIdl)->AlgEtQIdl
     if assigned J`ColonIdealOfOrder and IsIdentical(Order(J`ColonIdealOfOrder),O) then
         return J`ColonIdealOfOrder;
     end if;
-    require Order(J) eq O : "The ideal J must be defined over the order O.";
+    require is_ideal_of(J,O) : "The ideal J must be defined over the order O.";
     C:=ColonIdeal(OneIdeal(O), J);
     if IsIdentical(Order(J),O) then
         J`ColonIdealOfOrder:=C;
@@ -1270,7 +1279,7 @@ end intrinsic;
 /// Given a fractional $\mathcal{O}$-ideal $I$ and an order $\mathcal{O}$, returns $(I:\mathcal{O})$.
 intrinsic ColonIdeal(I::AlgEtQIdl,O::AlgEtQOrd)->AlgEtQIdl
 {Given a fractional O-ideal I and an order O, returns (I:O).}
-    require Order(I) eq O : "The ideal I must be defined over the order O.";
+    require is_ideal_of(I,O) : "The ideal I must be defined over the order O.";
     return I; //since we require O=Order(I)
 end intrinsic;
 
@@ -1406,7 +1415,7 @@ intrinsic '&+'(seq::SeqEnum[AlgEtQIdl])->AlgEtQIdl
 {Returns the sum of the fractional ideals in the sequence.}
     require #seq gt 0 : "The sequence must not be empty.";
     S:=Order(seq[1]);
-    require forall{ I : I in seq | Order(I) cmpeq S } : "The ideals must be over the same order.";
+    require forall{ I : I in seq | is_ideal_of(I,S) } : "The ideals must be over the same order.";
     if &+[ num_gens(I) : I in seq ] le AbsoluteDimension(Algebra(S)) then
         // few generators: the ideal is created without computing its ZBasis
         return Ideal(S,&cat[ Generators(I) : I in seq ]);
@@ -1615,7 +1624,7 @@ intrinsic CoprimeRepresentative(I::AlgEtQIdl,J::AlgEtQIdl : MakeSmall:=false) ->
 {Given an invertible fractional ideal I and an integral ideal J, defined over the same order, returns a unit x of the parent algebra such that x*I is an integral fractional ideal coprime with J, together with the product x*I. The output depends only on I and J (it is not random), and x is a short element of I^-1, so x*I is small. If I is already integral and coprime with J, then x=1, unless the vararg MakeSmall is set to true: then x is always a short element of I^-1, so that x*I is small also in this case.}
     require IsIntegral(J) : "The ideal J must be integral.";
     S:=Order(I);
-    require S eq Order(J): "The ideals must be over the same order.";
+    require is_ideal_of(J,S): "The ideals must be over the same order.";
     A:=Algebra(I);
     // Let Q_1,...,Q_r be the primes of S containing J. For x in I^-1, x*I is integral, and x*I+J=S
     // if and only if x is not in Q_k*I^-1 for every k, that is, if and only if for every k some
@@ -2800,6 +2809,17 @@ end intrinsic;
     S:=Order([2*r]); T:=Order([3*r]); // S*T is the maximal order
     assert fails(func< | RestrictToSuborder(OneIdeal(S),T) >,"contained");
     assert fails(func< | ExtendToOverorder(OneIdeal(S),T) >,"must contain");
+    printf ".";
+    // An ideal of another algebra (B is a copy of A) is refused with the message of the intrinsic,
+    // not with the error of eq of orders of different algebras.
+    _<x>:=PolynomialRing(Integers());
+    A:=EtaleAlgebra(x^2+5); B:=EtaleAlgebra(x^2+5);
+    S:=EquationOrder(A); I:=Ideal(S,[A!3,PrimitiveElement(A)+1]); J:=Ideal(EquationOrder(B),[B!2,PrimitiveElement(B)+1]);
+    msg:="The ideals must be over the same order.";
+    assert fails(func< | I meet J >,msg) and fails(func< | ColonIdeal(I,J) >,msg);
+    assert fails(func< | &+[I,J] >,msg) and fails(func< | CoprimeRepresentative(I,J) >,msg);
+    assert fails(func< | ColonIdeal(S,J) >,"The ideal J must be defined over the order O.");
+    assert fails(func< | ColonIdeal(J,S) >,"The ideal I must be defined over the order O.");
     printf ".";
     SetAssertions(1);
     printf " all good!";

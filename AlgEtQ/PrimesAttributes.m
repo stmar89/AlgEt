@@ -35,6 +35,7 @@ declare attributes AlgEtQIdl : InertiaDegree,
 declare verbose Uniformizers, 3;
 
 import "Lattices.m" : all_in;
+import "Idl.m" : is_ideal_of;
 
 // we continue the doc of FactPrimes.m
 
@@ -103,7 +104,7 @@ end intrinsic;
 intrinsic Valuation(I::AlgEtQIdl,P::AlgEtQIdl) -> RngIntElt
 {Given a fractional ideal I and an invertible prime P of the same order S (for example, any prime of the maximal order), returns the valuation of I at P, which is well defined since the localization of S at P is a discrete valuation ring. The maximal order is not computed.}
     S:=Order(P);
-    require Order(I) eq S and IsPrime(P): "P must be a prime of the order of I";
+    require is_ideal_of(I,S) and IsPrime(P): "P must be a prime of the order of I";
     if (assigned S`IsMaximal and S`IsMaximal) or (assigned Algebra(S)`MaximalOrder and IsMaximal(S)) then
         _,compI:=IsProductOfIdeals(I);
         _,compP:=IsProductOfIdeals(P);
@@ -155,7 +156,7 @@ intrinsic Uniformizers(PPs::SeqEnum[AlgEtQIdl]) -> SeqEnum
 {Given a sequence of primes P of the maximal order, it returns a sequence of elements t_P such that t_P is a uniformizer at P and a unit at every other prime in the sequence. The output does not depend on the random state.}
     require #PPs gt 0 : "The sequence must not be empty.";
     OO:=Order(PPs[1]);
-    require IsMaximal(OO) and forall{P : P in PPs | Order(P) eq OO and IsPrime(P)} : "The input needs to be a sequence of primes of the maximal order.";
+    require IsMaximal(OO) and forall{P : P in PPs | is_ideal_of(P,OO) and IsPrime(P)} : "The input needs to be a sequence of primes of the maximal order.";
     require #Seqset(PPs) eq #PPs : "The primes must be distinct.";
     vprintf Uniformizers,2 : "Uniformizers: %o primes\n",#PPs;
     one:=One(Algebra(PPs[1]));
@@ -251,8 +252,14 @@ end intrinsic;
     // the primes must be of the same maximal order
     _<x>:=PolynomialRing(Integers());
     O1:=MaximalOrder(EtaleAlgebra(x^2+1)); O2:=MaximalOrder(EtaleAlgebra(x^2+1));
-    failed:=false; try _:=Uniformizers([PrimesAbove(2*OneIdeal(O1))[1],PrimesAbove(5*OneIdeal(O2))[1]]); catch e failed:=true; end try; assert failed;
+    // (with the message of the intrinsic, not with the error of eq of orders of different algebras)
+    words:=func< e | Join(Split(e`Object," \n")," ") >;
+    msg:="The input needs to be a sequence of primes of the maximal order.";
+    failed:=false; try _:=Uniformizers([PrimesAbove(2*OneIdeal(O1))[1],PrimesAbove(5*OneIdeal(O2))[1]]); catch e failed:=msg in words(e); end try; assert failed;
     failed:=false; try _:=Uniformizers([Universe([PrimesAbove(2*OneIdeal(O1))[1]])|]); catch e failed:=true; end try; assert failed;
+    // the ideal must be of the order of P: an ideal of another algebra is refused with the message
+    // of the intrinsic
+    failed:=false; try _:=Valuation(OneIdeal(O2),PrimesAbove(2*OneIdeal(O1))[1]); catch e failed:="P must be a prime of the order of I" in words(e); end try; assert failed;
     printf ".";
     // Valuation at an invertible prime P of a non-maximal order, without the maximal order: the
     // same as the valuation at the prime P*O of the maximal order, for fractional ideals (also not

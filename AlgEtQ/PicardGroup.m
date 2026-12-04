@@ -41,7 +41,7 @@ declare verbose ResidueRingUnits, 3;
 //    entries.
 //  - conductor_sequence: the function conductor_sequence (see conductor_sequence_fmt).
 import "Lattices.m" : all_in;
-import "Idl.m" : all_but_one;
+import "Idl.m" : all_but_one, is_ideal_of;
 
 declare attributes AlgEtQOrd: PicardGroup,
                               UnitGroup,
@@ -84,7 +84,7 @@ intrinsic ResidueRingUnits(S::AlgEtQOrd,I::AlgEtQIdl) -> GrpAb,Map
 {Given an order S and a proper integral S-ideal I whose multiplicator ring is the maximal order, returns the group (S/I)^* and a map (S/I)^* -> S giving representatives.}
     // the attribute is stored in I, hence for Order(I) only: the order is checked also on cached
     // calls
-    require Order(I) eq S : "I is not an S-ideal.";
+    require is_ideal_of(I,S) : "I is not an S-ideal.";
     if not assigned I`ResidueRingUnits then
         require I subset OneIdeal(S) : "I is not a proper S-ideal.";
         // The maximal order is needed below in both cases (its components, or O itself): computed
@@ -456,15 +456,6 @@ is_principal_maximal:=function(II, GRH)
         return true,gen;
     end if;
     return is_principal_maximal_components(II,GRH);
-end function;
-
-is_ideal_of:=function(id, S)
-// Whether the fractional ideal id is an ideal of S: the discrete logarithms of the Picard groups
-// check their argument with it (an ideal of another order was accepted silently, or gave an
-// unrelated error). Order(id) is usually S itself: then only IsIdentical. The algebras are compared
-// first, since eq of orders of different algebras raises its own error.
-    T:=Order(id);
-    return IsIdentical(T,S) or (IsIdentical(Algebra(T),Algebra(S)) and T eq S);
 end function;
 
 picard_group_maximal:=function(O, GRH)
@@ -1454,6 +1445,14 @@ end intrinsic;
     P,p:=PicardGroup(S);
     assert #P eq 1 and wrong_order(Ideal(O,[i+1]),p);
     assert OneIdeal(Order(ZBasis(S) : CheckIsKnownOrder:=false))@@p eq Zero(P);
+    printf ".";
+    // ResidueRingUnits refuses an ideal of another algebra (B is a copy of A) with its own message,
+    // not with the error of eq of orders of different algebras.
+    words:=func< e | Join(Split(e`Object," \n")," ") >;
+    _<x>:=PolynomialRing(Integers());
+    A:=EtaleAlgebra(x^2+5); B:=EtaleAlgebra(x^2+5);
+    J:=Ideal(EquationOrder(B),[B!2,PrimitiveElement(B)+1]);
+    failed:=false; try _:=ResidueRingUnits(MaximalOrder(A),J); catch e failed:="I is not an S-ideal." in words(e); end try; assert failed;
     printf ".";
     SetAssertions(1);
     printf " all good!";

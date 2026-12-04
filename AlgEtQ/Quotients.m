@@ -30,6 +30,7 @@
 freeze;
 
 import "Lattices.m" : MatrixAtoQ, MatrixQtoA, inclusion_matrix, zb_dM;
+import "Idl.m" : is_ideal_of;
 
 declare verbose Quotients, 1;
 
@@ -97,7 +98,7 @@ end intrinsic;
 /// Given an order $S$ and integral fractional $S$-ideal $I$, returns the abelian group $S/I$ and the quotient map $q:S \to S/I$ (with preimages). Important: the domain of $q$ is the parent algebra of $S$, since the elements of $S$ are expressed as elements of $A$. We stress that the output is a group and does not have a multiplication. This can be obtained by first taking preimages, doing the multiplication, and then applying the projection.
 intrinsic ResidueRing(S::AlgEtQOrd,I::AlgEtQIdl) -> GrpAb , Map
 {Given an order S and integral fractional S-ideal I, returns the abelian group S/I and the quotient map q:S -> S/I (with preimages). Important: the domain of q is the Algebra of S, since the elements of S are expressed as elements of A. We stress that the output is a group and does not have a multiplication. This can be obtained by first taking preimages, doing the multiplication, and then applying the projection.}
-    require Order(I) eq S : "I must be an ideal of S.";
+    require is_ideal_of(I,S) : "I must be an ideal of S.";
     return Quotient(S,ZBasis(I));
 end intrinsic;
 
@@ -391,7 +392,7 @@ intrinsic QuotientVS(I::AlgEtQIdl, J::AlgEtQIdl, P::AlgEtQIdl) -> ModRng, Map
  - J subset I and I/J is a vector space V over K, say of dimension d.
  The function returns the KModule K^d=V and the natural surjection I->V (with preimages).}
     S := Order(P);
-    require Order(I) eq S and Order(J) eq S : "The ideals must be defined over the order of P.";
+    require is_ideal_of(I,S) and is_ideal_of(J,S) : "The ideals must be defined over the order of P.";
     require J subset I : "J must be a subset of I.";
     // P*I c J is checked only at assertion level 2: forming P*I costs an ideal product at every
     // call. Without it an invalid input can give a wrong map silently (see the TESTS block).
@@ -510,6 +511,15 @@ end intrinsic;
         end for;
         printf ".";
     end for;
+    // An ideal of another algebra (B is a copy of A) is refused with the message of the intrinsic,
+    // not with the error of eq of orders of different algebras.
+    words:=func< e | Join(Split(e`Object," \n")," ") >;
+    _<x>:=PolynomialRing(Integers());
+    A:=EtaleAlgebra(x^2+5); B:=EtaleAlgebra(x^2+5);
+    S:=EquationOrder(A); P:=PrimesAbove(2*OneIdeal(S))[1]; J:=Ideal(EquationOrder(B),[B!2,PrimitiveElement(B)+1]);
+    failed:=false; try _:=ResidueRing(S,J); catch e failed:="I must be an ideal of S." in words(e); end try; assert failed;
+    failed:=false; try _:=QuotientVS(OneIdeal(S),J,P); catch e failed:="The ideals must be defined over the order of P." in words(e); end try; assert failed;
+    printf ".";
     SetAssertions(1);
     printf " all good!";
 */

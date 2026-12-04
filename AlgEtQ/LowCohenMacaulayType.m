@@ -31,7 +31,7 @@ freeze;
 
 declare attributes AlgEtQOrd:NonGorensteinPrimes, CohenMacaulayType;
 
-import "Idl.m" : all_but_one;
+import "Idl.m" : all_but_one, is_ideal_of;
 
 ///# Gorenstein, Bass and Cohen-Macaulay
 /// Let $R$ be an order in an étale algebra $A$ over $\mathbb{Q}$.
@@ -57,7 +57,7 @@ import "Idl.m" : all_but_one;
 intrinsic CohenMacaulayTypeAtPrime(S::AlgEtQOrd,P::AlgEtQIdl)->RngIntElt
 {Given an order S and a prime P, returns the Cohen-Macaulay type of S at P. This integer equals the dimension of S^t/P*S^t where S^t is the trace dual of S.}
     // free for the primes computed by the package
-    require Order(P) eq S and IsPrime(P) : "P must be a prime of S.";
+    require is_ideal_of(P,S) and IsPrime(P) : "P must be a prime of S.";
     // An invertible prime P is regular: S_P is a discrete valuation ring, so the S_P-ideal S^t_P is
     // principal and S^t/P*S^t has dimension 1 over S/P. The attribute is free for most primes
     // computed by the package (see primes_above_p_fp and SingularPrimes in FactPrimes.m), while
@@ -109,7 +109,7 @@ intrinsic IsGorensteinAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
 {Given an order S and a prime P, returns whether S is Gorenstein at P, that is, if every fractional ideal I with (I:I)=S is locally principal at P.}
 // Let St be the trace dual ideal of S. We check if St/PSt is one dimensional over S/P
     // free for the primes computed by the package
-    require Order(P) eq S and IsPrime(P) : "P must be a prime of S.";
+    require is_ideal_of(P,S) and IsPrime(P) : "P must be a prime of S.";
     if assigned S`IsGorenstein and S`IsGorenstein then
         return true;
     end if;
@@ -163,7 +163,7 @@ intrinsic IsBassAtPrime(S::AlgEtQOrd,P::AlgEtQIdl) -> BoolElt
 // We check if O/PO is at most 2-dimensional over S/P, where O is the maximal order.
 // See Hofmann, Sircana, On the computation of overorders, Definition 5.23.
     // free for the primes computed by the package
-    require Order(P) eq S and IsPrime(P) : "P must be a prime of S.";
+    require is_ideal_of(P,S) and IsPrime(P) : "P must be a prime of S.";
     if assigned S`IsBass and S`IsBass then
         return true;
     end if;
@@ -384,6 +384,17 @@ end function;
             end for;
         end for;
     end for;
+    printf ".";
+    // An ideal of another algebra (B is a copy of A) is refused with the message of the intrinsic,
+    // not with the error of eq of orders of different algebras.
+    words:=func< e | Join(Split(e`Object," \n")," ") >;
+    _<x>:=PolynomialRing(Integers());
+    A:=EtaleAlgebra(x^2+5); B:=EtaleAlgebra(x^2+5);
+    S:=EquationOrder(A); P:=PrimesAbove(2*OneIdeal(EquationOrder(B)))[1];
+    msg:="P must be a prime of S.";
+    failed:=false; try _:=CohenMacaulayTypeAtPrime(S,P); catch e failed:=msg in words(e); end try; assert failed;
+    failed:=false; try _:=IsGorensteinAtPrime(S,P); catch e failed:=msg in words(e); end try; assert failed;
+    failed:=false; try _:=IsBassAtPrime(S,P); catch e failed:=msg in words(e); end try; assert failed;
     printf ".";
     SetAssertions(1);
     printf " all good!";

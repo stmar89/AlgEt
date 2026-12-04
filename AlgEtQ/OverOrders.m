@@ -34,6 +34,7 @@ import "Lattices.m" : all_in, MatrixAtoQ, int_matrix,
                       sum_of_lattices_hnf, hnf;
 import "Quotients.m" : quotient_vs_data;
 import "FactPrimes.m" : store_as_maximal;
+import "Idl.m" : is_ideal_of;
 
 // Attributes of an order R, with the only functions that write them.
 declare attributes AlgEtQOrd : MinimalOverOrders, // An AssociativeArray keyed by the singular
@@ -299,7 +300,7 @@ end function;
 /// Returns whether the order $R$ is maximal at the prime $P$, that is, if $(R:O)$ is not contained in $P$, where $O$ is the maximal order.
 intrinsic IsMaximalAtPrime(R::AlgEtQOrd, P::AlgEtQIdl) -> BoolElt
 {Returns whether the order R is maximal at the prime P, that is, if (R:O) is not contained in P, where O is the maximal order; equivalently, if (P:P)=R.}
-    require Order(P) eq R : "P must be an ideal of R";
+    require is_ideal_of(P,R) : "P must be an ideal of R";
     require IsPrime(P) : "P must be a prime of R"; // free for the primes computed by the package
     if assigned R`IsMaximal and IsMaximal(R) then
         return true;
@@ -322,7 +323,7 @@ intrinsic MinimalOverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl : CheckIsKnownOrde
 {Given an order R and prime P of R, returns the minimal overorders S of R whose conductor (R:S) is a P-primary ideal of R. The minimality assumption forces the conductor (R:S) to be exactly P. The vararg CheckIsKnownOrder (default true) determines whether the output is checked against the global database of known orders. If it is set to false, the output is not stored in the attribute MinimalOverOrders of R. Based on "On the computations of overorders" by Tommy Hofmann and Carlo Sircana.}
     // The order is checked before the lookup, which is keyed only by the prime. P is prime if it
     // is found: the primality test is needed only when the minimal overorders are computed.
-    require Order(P) eq R : "P must be an ideal of R";
+    require is_ideal_of(P,R) : "P must be an ideal of R";
     if assigned R`MinimalOverOrders and IsDefined(R`MinimalOverOrders,P) then
         return R`MinimalOverOrders[P]; // already computed
     end if;
@@ -515,7 +516,7 @@ end intrinsic;
 /// Given an order $R$ and prime $P$ of $R$, returns $R$ and the overorders $S$ of $R$ with conductor $(R:S)$ which is $P$-primary. We recursively produce the minimal $Q$-overorders where $Q$ are primes above $P$. The output is sorted by decreasing `Index(S)`, which is the same as increasing index $[S:R]$, with ties broken using `myHash(S)`. Based on "On the computations of overorders" by Tommy Hofmann and Carlo Sircana.
 intrinsic OverOrdersAtPrime(R::AlgEtQOrd, P::AlgEtQIdl) -> SeqEnum[AlgEtQOrd]
 {Given an order R and prime P of R, returns R and the overorders S of R with conductor (R:S) which is P-primary. We recursively produce the minimal PP-overorders where PP are primes above P. The output is sorted by decreasing Index(S), which is the same as increasing index [S:R], with ties broken using myHash(S). Based on "On the computations of overorders" by Tommy Hofmann and Carlo Sircana.}
-    require Order(P) eq R : "P must be an ideal of R";
+    require is_ideal_of(P,R) : "P must be an ideal of R";
     k:=Index(SingularPrimes(R),P);
     if k eq 0 then
         // P is not a singular prime: R is maximal at P, if P is prime. A singular prime is prime,
@@ -717,6 +718,17 @@ end intrinsic;
         assert forall{ S : S in oo | Index(oo[#oo],S) ge 1 and S subset oo[#oo] };
     end for;
     SetAssertions(lvl);
+    printf ".";
+    // An ideal of another algebra (B is a copy of A) is refused with the message of the intrinsic,
+    // not with the error of eq of orders of different algebras.
+    words:=func< e | Join(Split(e`Object," \n")," ") >;
+    _<x>:=PolynomialRing(Integers());
+    A:=EtaleAlgebra(x^2+5); B:=EtaleAlgebra(x^2+5);
+    R:=EquationOrder(A); P:=PrimesAbove(2*OneIdeal(EquationOrder(B)))[1];
+    msg:="P must be an ideal of R";
+    failed:=false; try _:=IsMaximalAtPrime(R,P); catch e failed:=msg in words(e); end try; assert failed;
+    failed:=false; try _:=MinimalOverOrdersAtPrime(R,P); catch e failed:=msg in words(e); end try; assert failed;
+    failed:=false; try _:=OverOrdersAtPrime(R,P); catch e failed:=msg in words(e); end try; assert failed;
     printf ".";
     printf " all good!";
 */

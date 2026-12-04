@@ -235,7 +235,7 @@ closure_hnf:=function(A,H,d,Check,integral)
             // integral. So if the first step finds L again (e.g. when the generators are a Z-basis
             // of an order), the generators are integral and the test is not needed: for Z-bases
             // with denominators (IsIntegral then computes the characteristic polynomials of the
-            // components) it took 10% to 75% of the time of Order (2026-11-30). Otherwise we test
+            // components) it took a large part of the time of Order. Otherwise we test
             // them now, after the first step and not later: for generators which are not integral
             // the lattices never stop growing (and their denominators grow at each step), so the
             // loop would only stop after Check+1 steps, with another error.
@@ -255,8 +255,8 @@ intrinsic Order( gens::SeqEnum[AlgEtQElt] : Check:=100 , CheckIsKnownOrder:=true
     // We remove duplicates, which matter when the generators are used as they are: in the closure
     // loop, and when they are taken as a Z-basis. With Check eq 0 and more than dim generators only
     // their Z-span (an HNF) is used, so the duplicates do not matter, and removing them costs a
-    // comparison of elements per pair with the same hash (about 25% of OverOrders for many
-    // overorders).
+    // comparison of elements per pair with the same hash (a large part of the time of
+    // OverOrders for many overorders).
     if Check gt 0 or #gens le dim then
         gens:=Setseq(Seqset(gens));
     end if;
@@ -303,10 +303,10 @@ intrinsic Order(A::AlgEtQ, M::Mtrx, d::RngIntElt : HNF:=false, LLL:=false, Canon
     dim:=assigned A`AbsoluteDimension select A`AbsoluteDimension else AbsoluteDimension(A);
     if HNF and Check eq 0 and not (LLL or Canonical) then
         // An order created from its HNF, which is assumed to be an order: what the package does
-        // most often, in the fewest steps (each step of an intrinsic costs about 0.1-0.4
-        // microseconds, against about 20 for the creation of an order in dimension 4). The entries
+        // most often, in the fewest steps (each step of an intrinsic costs little, but together
+        // they cost a good part of the creation of an order in small dimension). The entries
         // of an HNF are integers: like the rest of the claim, this is verified only at assertion
-        // level 2 (BaseRing costs about 0.4 microseconds).
+        // level 2 (BaseRing is not cheap).
         require Nrows(M) eq dim and Ncols(M) eq dim and d gt 0 : "If HNF, LLL or Canonical is set, the matrix must be a square matrix with as many columns as the absolute dimension of the algebra, and d must be positive.";
         assert2 BaseRing(M) cmpeq Integers();
         return create_order(A : H:=M, d:=d, CheckIsKnownOrder:=CheckIsKnownOrder);
@@ -368,7 +368,6 @@ intrinsic Order(A::AlgEtQ, M::Mtrx, d::RngIntElt : HNF:=false, LLL:=false, Canon
     return S;
 end intrinsic;
 
-/// Given an étale algebra and a tuple of orders in the components of the étale algebra, it generates the direct sum order.
 intrinsic Order(A::AlgEtQ , orders::Tup) -> AlgEtQOrd
 {Given an étale algebra and a tuple of orders in the components of the étale algebra, it generates the direct sum order.}
     nf,embs:=Components(A);
@@ -386,7 +385,6 @@ end intrinsic;
 ///## Equation orders
 /// If $a$ is the stored primitive element of $A$, and $a$ is integral, then we refer to the order $\mathbb{Z}[a]$ as the `equation order` of $A$.
 
-/// Returns the monogenic order of the étale algebra, which depends on the stored primitive element, defined only if the primitive element is integral.
 intrinsic EquationOrder(A::AlgEtQ) -> AlgEtQOrd
 {Returns the monogenic order of the étale algebra, which depends on the stored primitive element, defined only if the primitive element is integral.}
     if not assigned A`EquationOrder then
@@ -441,7 +439,6 @@ end intrinsic;
 /// An étale algebra $A$ has an attribute `KnownOrders`, in which all previously constructed orders are stored.
 /// Whenever the creation intrinsic for orders is called, the program checks if the order has already been constructed. This is done to prevent the creation of the same order multiple times. This check can be turned off with the appropriate parameter.
 
-/// This procedure checks whether the given order is already in the list of known orders of the parent algebra. If so then it replaces the given order with the stored copy. If not, it is added to the storage.
 intrinsic IsKnownOrder(~R::AlgEtQOrd)
 {This procedure checks whether the given order is already in the list of known orders of the parent algebra. If so then it replaces the given order with the stored copy. If not, it is added to the storage.}
     A:=Algebra(R);
@@ -466,7 +463,6 @@ end intrinsic;
 
 ///## Main attributes of an order
 
-/// Returns the algebra of the order.
 intrinsic Algebra(S::AlgEtQOrd) -> AlgEtQ
 {Returns the algebra of the order.}
   return S`Algebra;
@@ -499,9 +495,9 @@ end intrinsic;
 /// We observed that applying the in-built Hash function to the sequence defined above, while giving a smaller hash, it often leads to collisions. For this reason, equality is tested using the whole sequence.
 /// The intrinsic `Hash` returns an integer computed from this sequence, which is used by Magma to build sets, indexed sets and associative arrays of orders: only orders with the same hash value are compared with `eq`, so collisions only cost an extra comparison.
 
-/// Returns the hash of the order, the sequence described above (see the equality of orders): two orders are equal if and only if their hashes are equal.
+/// Returns the hash of the order $S$: the sequence of integers consisting of $d$ followed by the entries of the upper triangular part of $P$, where $P$ is the upper triangular Hermite normal form of $d\cdot M$, $M$ is the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of $S$ and $d$ is the least common denominator of its entries. It does not depend on the $\mathbb{Z}$-basis: two orders are equal if and only if their hashes are equal.
 intrinsic myHash(S::AlgEtQOrd)->SeqEnum[RngIntElt]
-{Returns the hash of the order, the sequence described above (see the equality of orders): two orders are equal if and only if their hashes are equal.}
+{Returns the hash of the order S: the sequence of integers consisting of d followed by the entries of the upper triangular part of P, where P is the upper triangular Hermite normal form of d*M, M is the matrix whose rows are the coefficients of a Z-basis of S and d is the least common denominator of its entries. It does not depend on the Z-basis: two orders are equal if and only if their hashes are equal.}
 // two orders have the same hash if and only if they are equal
     if not assigned S`Hash then
         d,M:=zb_dM(S);
@@ -514,7 +510,6 @@ intrinsic myHash(S::AlgEtQOrd)->SeqEnum[RngIntElt]
     return S`Hash;
 end intrinsic;
 
-/// Returns a hash value of the order, so that equal orders have the same hash value. It is computed from the sequence returned by `myHash` and it is stored in the attribute `HashValue`. Magma uses it to build sets, indexed sets and associative arrays of orders: only orders with the same hash value are compared with `eq`. Different orders might have the same hash value: this only costs an extra comparison.
 intrinsic Hash(S::AlgEtQOrd) -> RngIntElt
 {Returns a hash value of the order, so that equal orders have the same hash value. It is computed from the sequence returned by myHash and it is stored in the attribute HashValue. Magma uses it to build sets, indexed sets and associative arrays of orders: only orders with the same hash value are compared with eq. Different orders might have the same hash value: this only costs an extra comparison.}
     if not assigned S`HashValue then
@@ -525,7 +520,6 @@ intrinsic Hash(S::AlgEtQOrd) -> RngIntElt
     return S`HashValue;
 end intrinsic;
 
-/// Checks equality of orders.
 intrinsic 'eq'(O1::AlgEtQOrd,O2::AlgEtQOrd)->BoolElt
 {Checks equality of orders.}
     if IsIdentical(O1,O2) then
@@ -558,7 +552,6 @@ intrinsic InclusionMatrix(S::AlgEtQOrd) -> Mtrx
     return inclusion_matrix(S);
 end intrinsic;
 
-/// Inclusion of an element in the order.
 intrinsic 'in'(x::AlgEtQElt,O::AlgEtQOrd) -> BoolElt
 {Inclusion of an element in the order.}
     require Algebra(x) cmpeq Algebra(O) : "The element x and the order O must be in the same algebra.";
@@ -577,7 +570,6 @@ intrinsic 'in'(x::FldRatElt,O::AlgEtQOrd) -> BoolElt
     return (Algebra(O)!x) in O;
 end intrinsic;
 
-/// Checks if the first argument is inside the second.
 intrinsic 'subset'(O1 :: AlgEtQOrd, O2 :: AlgEtQOrd) -> BoolElt
 {Checks if the first argument is inside the second.}
   require Algebra(O1) cmpeq Algebra(O2) : "The orders must be in the same algebra.";
@@ -611,14 +603,12 @@ end intrinsic;
 
 ///## Special and random elements in an order
 
-/// Returns the multiplicative unit of the order.
 intrinsic One(S::AlgEtQOrd)->AlgEtQElt
 {Returns the multiplicative unit of the order.}
     A:=Algebra(S);
     return One(A);
 end intrinsic;
 
-/// Returns the additive neutral element of the order.
 intrinsic Zero(S::AlgEtQOrd)->AlgEtQElt
 {Returns the additive neutral element of the order.}
     A:=Algebra(S);
@@ -738,7 +728,6 @@ intrinsic '*'(O1::AlgEtQOrd,O2::AlgEtQOrd)->AlgEtQOrd
     return Order(gens);
 end intrinsic;
 
-/// Returns the order given by the intersection of two given orders.
 intrinsic 'meet'(O1::AlgEtQOrd,O2::AlgEtQOrd)->AlgEtQOrd
 {Returns the order given by the intersection of two given orders.}
     require Algebra(O1) cmpeq Algebra(O2) : "The orders must be defined in the same algebra.";
@@ -767,7 +756,6 @@ end intrinsic;
 
 ///## Orders which are direct products of orders
 
-/// Returns whether the argument is a product of orders in the components of its parent algebra. If so, it returns also a tuple containing these orders.
 intrinsic IsProductOfOrdersInComponents(O::AlgEtQOrd)->BoolElt, Tup
 {Returns whether the argument is a product of orders in the components of its parent algebra. If so, it returns also a tuple containing these orders.}
     return IsProductOfOrders(O);

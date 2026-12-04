@@ -24,6 +24,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 /////////////////////////////////////////////////////
+// References cited in this file:
+// [KP] J. Klüners, S. Pauli, "Computing residue class rings and Picard groups of orders", J.
+//      Algebra 292 (2005).
 
 
 
@@ -115,8 +118,10 @@ intrinsic ResidueField(P::AlgEtQIdl) -> FldFin, Map
         Fp := GF(p);
         // We look for a in S whose image generates S/P over GF(p), that is, such that the images of
         // 1,a,...,a^(d-1) are linearly independent over GF(p). Most elements of S/P have this
-        // property. We try the Z-basis of S first: its elements are small, which keeps the
-        // preimages under the output map small. If needed, we try all the elements of S/P.
+        // property: at least half of them [KP, Lemma 3.4]. With the minimal polynomial of the image
+        // of a below, this is the method of [KP, Section 3] for residue fields. We try the Z-basis
+        // of S first: its elements are small, which keeps the preimages under the output map small.
+        // If needed, we try all the elements of S/P.
         powers := function(a) // returns 1,a,...,a^d, and their images in S/P = GF(p)^d as the rows
                               // of a matrix
             pows := [ One(A) ];
@@ -371,11 +376,10 @@ quotient_vs_data:=function(I,J,P)
     // to); those of the l_j*t are the rows of LqA*R, for the matrix R of t in the absolute basis
     // (RepresentationMatrix), and their coordinates in ZBasis(I) are the rows of LqA*R*Minv,
     // integral since t*I c I. Reduced in K and times FW they give act(t): two products with only
-    // #rows(Lq) rows for each t, no product of elements, no evaluation of q (measured 2026-12-02,
-    // per element, dimension 8, 16, 24, 40: 12.8, 25.8, 146, 150 microseconds with the square
-    // matrix of t on ZBasis(I) (see representation_matrix), against 8.0, 12.9, 52, 50). The same
-    // with integer matrices (int_rep_matrices, inclusion_matrix_int) was up to 7% slower in some
-    // timing tests.
+    // #rows(Lq) rows for each t, no product of elements, no evaluation of q (this is
+    // several times faster than with the square matrix of t on ZBasis(I), see
+    // representation_matrix). The same with integer matrices (int_rep_matrices,
+    // inclusion_matrix_int) was slightly slower in some computations.
     dI,MI:=zb_dM(I);
     LqA:=(1/dI)*ChangeRing(Lq*MI,Rationals());
     act:=function(t)

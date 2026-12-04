@@ -123,7 +123,7 @@ end function;
 
 distinct:=function(gens)
 // The elements of gens without the repeated ones, in the same order. It uses the Hash intrinsic of
-// AlgEtQElt, which costs about 11 microseconds per new element. An indexed set keeps the order of
+// AlgEtQElt, which is not cheap for each new element. An indexed set keeps the order of
 // the generators: changing it can make the HNFs computed later slower.
     return IndexedSetToSequence({@ g : g in gens @});
 end function;
@@ -148,8 +148,8 @@ create_ideal:=function(S : gens:=[], Z:=false, hash:=[])
 // caller, which knows why it holds.
 // This function runs for every new ideal, and New itself is cheap: the tests are the cheapest ones
 // (IsEmpty, Type) and attributes are read directly, where an intrinsic would cost more than New
-// (measured 2026-12-01, in microseconds: New 0.1, writing an attribute 0.3, AbsoluteDimension(A)
-// 0.25, IsMaximal(S) 0.25, #gens 0.15, Z cmpne false 0.2, IsEmpty 0.08, Type 0.1).
+// (an intrinsic call such as AbsoluteDimension(A) or IsMaximal(S) costs more than writing an
+// attribute).
     A:=S`Algebra;
     has_Z:=Type(Z) eq Rec;
     I:=New(AlgEtQIdl);
@@ -186,9 +186,8 @@ ideal_from_hnf:=function(S,H,d)
 // only then, as for the orders (see Generators in Ord.m). Creating them from (1/d)*H (MatrixQtoA)
 // can cost more than the HNF, and the callers often need only the integer matrix of the Z-basis
 // (sums, products, intersections, inclusions, hashes) or replace the generators
-// (SmallRepresentative, TwoGeneratingSet): measured 2026-11-30, together with the changes of 'eq'
-// and CoprimeRepresentative of the same day, ICM_5.8 -15%, IntermediateIdeals_7.1 -7%,
-// IdealsOfIndex_7.2 and ICM_5.6 -6%. The working Z-basis is replaced only by
+// (SmallRepresentative, TwoGeneratingSet): this makes several computations noticeably faster
+// (e.g. of the ideal class monoid). The working Z-basis is replaced only by
 // replace_zbasis_if_smaller, which replaced also the stored generators (at least dim of them):
 // so Generators returns the same elements as when they were stored here. See num_gens for the
 // number of generators.
@@ -293,11 +292,11 @@ intrinsic Ideal(S::AlgEtQOrd, M::Mtrx, d::RngIntElt : ZSpan:=false, HNF:=false, 
     dim:=A`AbsoluteDimension; // assigned since the first order of A was created, see create_ideal
     if ZSpan and HNF and not (LLL or Canonical) then
         // An ideal created from its HNF: what the package does most often, in the fewest steps
-        // (each step of an intrinsic costs about 0.1-0.4 microseconds, against about 10 for the
-        // creation of an ideal in dimension 4). A square HNF without zero rows has full rank.
+        // (each step of an intrinsic costs little, but together they cost a good part of the
+        // creation of an ideal in small dimension). A square HNF without zero rows has full rank.
         // That M is in HNF is not verified: a second HNF would cost as much as the creation. Its
         // entries are integers: like the rest of the claim, this is verified only at assertion
-        // level 2 (BaseRing costs about 0.4 microseconds).
+        // level 2 (BaseRing is not cheap).
         require Nrows(M) eq dim and Ncols(M) eq dim and d gt 0 : "With ZSpan and HNF, the matrix M must be square with as many columns as the absolute dimension of the algebra, and d must be positive.";
         assert2 BaseRing(M) cmpeq Integers();
         assert2 zspan_is_ideal(S,M,d);
@@ -404,12 +403,11 @@ restriction:=function(I,T)
 // is created directly with the Z-basis record of I: its generators are its working Z-basis,
 // created only when they are asked for, as for the ideals created from an HNF (see ideal_from_hnf
 // and Generators). Ideal(T,ZBasis(I)) would coerce, check and hash the elements of the Z-basis,
-// and then its Z-basis would be replaced by the one of I: about 0.4 ms per call, two thirds of the
-// time of '!!' in a large WKICM computation (2026-11-30).
+// and then its Z-basis would be replaced by the one of I: most of the time of '!!' in a large
+// WKICM computation.
 // The Z-basis of I, and the elements of its record, are computed now if they are not known. When
-// they are known the call of ZBasis is skipped: it would cost more than a microsecond for nothing,
-// in a function which runs more than 150000 times in some WKICM computations (measured
-// 2026-12-01: 24.8 -> 23.5 microseconds per restriction).
+// they are known the call of ZBasis is skipped: it would cost a little for nothing, in a function
+// which runs very many times in some WKICM computations.
     if not (assigned I`ZBasis and assigned I`ZBasis`seq) then
         _:=ZBasis(I);
     end if;
@@ -497,8 +495,8 @@ end intrinsic;
 intrinsic RestrictToSuborder(I::AlgEtQIdl, T::AlgEtQOrd : Check:=true) -> AlgEtQIdl
 {Given a fractional S-ideal I and an order T contained in S, returns I as a fractional T-ideal, as T!!I does: the same lattice, with the data of I which depend only on the lattice (its stored ZBasis, hash, index, canonical ZBasis and multiplicator ring). If T is S itself (the same object), I is returned. With Check:=true (default) the inclusion of T in S is verified. With Check:=false it is assumed, which saves the inclusion test: a wrong claim gives wrong results silently (for example an output which is not a T-module).}
     // An order equal to Order(I) and not identical to it gives a new ideal with the lattice of I,
-    // which is valid: comparing the orders (their hashes: about 4 microseconds, against 9 for the
-    // restriction, in dimension 8, 2026-12-02) is one of the tests that this intrinsic saves.
+    // which is valid: comparing the orders (their hashes) is one of the tests that this intrinsic
+    // saves, and it costs a good part of the restriction itself.
     if IsIdentical(T,Order(I)) then
         return I;
     end if;
@@ -543,13 +541,11 @@ end intrinsic;
 
 ///## Attributes
 
-/// Returns the étale algebra of the fractional ideal.
 intrinsic Algebra(I::AlgEtQIdl) -> AlgEtQ
 {Returns the étale algebra of the fractional ideal.}
     return I`Algebra;
 end intrinsic;
 
-/// Returns the order of definition of the fractional ideal.
 intrinsic Order(I::AlgEtQIdl) -> AlgEtQOrd
 {Returns the order of definition of the fractional ideal.}
     return I`Order;
@@ -578,7 +574,6 @@ intrinsic ZBasis(I::AlgEtQIdl)->SeqEnum[AlgEtQElt]
     return zb_seq(I);
 end intrinsic;
 
-/// Returns a sequence of generators of the fractional ideal over its order of definition.
 intrinsic Generators(I::AlgEtQIdl) -> SeqEnum[AlgEtQElt]
 {Returns a sequence of generators of the fractional ideal over its order of definition.}
     // not assigned for an ideal created from an HNF: its generators are its working Z-basis, whose
@@ -597,9 +592,10 @@ end intrinsic;
 /// This hashing method has no collisions and it is independent of the choice of $\mathbb{Z}$-basis from which we start the procedure.
 /// We observed that applying the in-built Hash function to the sequence defined above, while giving a smaller hash, it often leads to collisions. For this reason, equality is tested using the whole sequence.
 /// The intrinsic `Hash` returns an integer computed from this sequence, which is used by Magma to build sets, indexed sets and associative arrays of fractional ideals: only ideals with the same hash value are compared with `eq`, so collisions only cost an extra comparison.
-/// Returns the sequence of integers defined above, which is the `Hash` of the fractional ideal: two fractional ideals have the same lattice if and only if they have the same sequence. It is stored in the attribute `Hash`.
+
+/// Returns the hash of the fractional ideal $I$: the sequence of integers consisting of the least common denominator $e$ of $\frac{1}{d}P$ followed by the entries of the upper triangular part of $e\cdot\frac{1}{d}P$, row by row, where $P$ is the upper triangular Hermite normal form of $d\cdot M$, $M$ is the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of $I$ and $d$ is the least common denominator of its entries. It does not depend on the $\mathbb{Z}$-basis: two fractional ideals have the same lattice if and only if they have the same sequence. It is stored in the attribute `Hash`.
 intrinsic myHash(I::AlgEtQIdl)->SeqEnum[RngIntElt]
-{Returns the sequence of integers defined above, which is the Hash of the fractional ideal: two fractional ideals have the same lattice if and only if they have the same sequence. It is stored in the attribute Hash.}
+{Returns the hash of the fractional ideal I: the sequence of integers consisting of the least common denominator e of (1/d)P followed by the entries of the upper triangular part of e*(1/d)P, row by row, where P is the upper triangular Hermite normal form of d*M, M is the matrix whose rows are the coefficients of a Z-basis of I and d is the least common denominator of its entries. It does not depend on the Z-basis: two fractional ideals have the same lattice if and only if they have the same sequence. It is stored in the attribute Hash.}
     if not assigned I`Hash then
         // zb_dM computes the Z-basis if it is not known: from two or more generators it is the HNF,
         // and the hash is stored with it (see ZBasis)
@@ -616,7 +612,6 @@ intrinsic myHash(I::AlgEtQIdl)->SeqEnum[RngIntElt]
     return I`Hash;
 end intrinsic;
 
-/// Returns a hash value of the fractional ideal, so that equal ideals have the same hash value. It is computed from the sequence returned by `myHash` and it is stored in the attribute `HashValue`. Magma uses it to build sets, indexed sets and associative arrays of ideals: only ideals with the same hash value are compared with `eq`. Different ideals might have the same hash value: this only costs an extra comparison.
 intrinsic Hash(I::AlgEtQIdl) -> RngIntElt
 {Returns a hash value of the fractional ideal, so that equal ideals have the same hash value. It is computed from the sequence returned by myHash and it is stored in the attribute HashValue. Magma uses it to build sets, indexed sets and associative arrays of ideals: only ideals with the same hash value are compared with eq. Different ideals might have the same hash value: this only costs an extra comparison.}
     if not assigned I`HashValue then
@@ -637,7 +632,7 @@ intrinsic 'eq'(I::AlgEtQIdl , J::AlgEtQIdl ) -> BoolElt
     require Algebra(I) cmpeq Algebra(J) : "The ideals must be in the same algebra.";
     require Order(I) cmpeq Order(J) : "The ideals must be over the same order.";
     // The generators are compared only if their numbers agree (see num_gens): the generators of an
-    // ideal created from an HNF are then created, as they were at its creation until 2026-11.
+    // ideal created from an HNF are then created, as they were when it was created.
     if  (not (assigned I`Hash and assigned J`Hash)) and
         (num_gens(I) eq num_gens(J) and Generators(I) eq Generators(J)) then
         // to compute myHash we need to compute an HNF. In this way we might avoid it.
@@ -731,7 +726,6 @@ intrinsic RepresentationMatrix(x::AlgEtQElt,I::AlgEtQIdl) -> AlgMatElt
     return representation_matrix(x,I);
 end intrinsic;
 
-/// Returns whether the element is in the given fractional ideal.
 intrinsic 'in'(x::AlgEtQElt , I::AlgEtQIdl ) -> BoolElt
 {Returns whether the element is in the given fractional ideal.}
     require Algebra(x) eq Algebra(I) : "The element x and the ideal I must be in the same algebra.";
@@ -751,7 +745,6 @@ intrinsic 'in'(x::FldRatElt , I::AlgEtQIdl ) -> BoolElt
     return (Algebra(I)!x) in I;
 end intrinsic;
 
-/// Inclusion testing: returns whether the first argument, an order or a fractional ideal, is contained in the second one, for orders and fractional ideals in the same algebra.
 intrinsic 'subset'(S::AlgEtQOrd,I::AlgEtQIdl) -> BoolElt
 {Inclusion testing: returns whether the first argument, an order or a fractional ideal, is contained in the second one, for orders and fractional ideals in the same algebra.}
     require Algebra(I) eq Algebra(S): "The order S and the ideal I must be in the same algebra.";
@@ -781,10 +774,9 @@ intrinsic 'subset'(I1 :: AlgEtQIdl, I2 :: AlgEtQIdl) -> BoolElt
     d1,M1:=zb_dM(I1);
     if assigned I2`ZBasis and assigned I2`ZBasis`Zinv then
       // Minv2 = (1/e2)*W2 with W2 integral (see inclusion_matrix_int): the coordinates are
-      // integers if and only if d1*e2 divides every entry of M1*W2, an integer product (measured
-      // 2026-12-02, dimension 4 to 40: 1.5 to 8 times faster than the rational one). W2 is used
-      // only when it is known: computing it costs a Denominator of the rational matrix Minv2,
-      // which made the test 1.5 to 4 times slower than the rational one.
+      // integers if and only if d1*e2 divides every entry of M1*W2, an integer product (much
+      // faster than the rational one). W2 is used only when it is known: computing it costs a
+      // Denominator of the rational matrix Minv2, which made the test slower than the rational one.
       e2,W2:=inclusion_matrix_int(I2);
       X:=M1*W2;
       de:=d1*e2;
@@ -839,7 +831,6 @@ end intrinsic;
 
 ///## Special ideals
 
-/// Returns the ideal generated by the multiplicative unit of the given order.
 intrinsic OneIdeal(S::AlgEtQOrd) -> AlgEtQIdl
 {Returns the ideal generated by the multiplicative unit of the given order.}
   if not assigned S`OneIdeal then
@@ -916,7 +907,6 @@ pass_primes:=procedure(out,I,J,op)
     end if;
 end procedure;
 
-/// Returns the sum of the two fractional ideals, which must be over the same order.
 intrinsic '+'(I::AlgEtQIdl , J::AlgEtQIdl ) -> AlgEtQIdl
 {Returns the sum of the two fractional ideals, which must be over the same order.}
     require Algebra(I) cmpeq Algebra(J) : "The ideals must be in the same algebra.";
@@ -946,7 +936,6 @@ intrinsic '+'(I::AlgEtQIdl , J::AlgEtQIdl ) -> AlgEtQIdl
     return out;
 end intrinsic;
 
-/// Returns the product of the two fractional ideals, which must be over the same order.
 intrinsic '*'(I::AlgEtQIdl , J::AlgEtQIdl ) -> AlgEtQIdl
 {Returns the product of the two fractional ideals, which must be over the same order.}
     require Algebra(I) cmpeq Algebra(J) : "The ideals must be in the same algebra.";
@@ -1018,13 +1007,12 @@ intrinsic '*'(I::AlgEtQIdl , x::AlgEtQElt ) -> AlgEtQIdl
         return ideal_multiple(I,[ g*x : g in I`Generators ]);
     end if;
     // x*ZBasis(I) is a Z-basis of x*I: without it, ZBasis(x*I) would compute the HNF of the
-    // products of the generators with ZBasis(S) (measured 2026-11-29: ZBasisLLL(x*I) 4-8 times
-    // slower). Its integer matrix is the one of ZBasis(I) times the representation matrix of x,
-    // computed from the coordinates of x (see int_rep_matrices): no product of elements and no
-    // coordinates of products are computed, and the elements of the Z-basis of x*I are created
-    // only when they are asked for. The stored generators of I, if they are fewer than a Z-basis,
-    // are multiplied by x; otherwise x*I has no stored generators: they are its working Z-basis
-    // (see create_ideal).
+    // products of the generators with ZBasis(S) (ZBasisLLL(x*I) several times slower). Its integer
+    // matrix is the one of ZBasis(I) times the representation matrix of x, computed from the
+    // coordinates of x (see int_rep_matrices): no product of elements and no coordinates of
+    // products are computed, and the elements of the Z-basis of x*I are created only when they are
+    // asked for. The stored generators of I, if they are fewer than a Z-basis, are multiplied by x;
+    // otherwise x*I has no stored generators: they are its working Z-basis (see create_ideal).
     N:=AbsoluteDimension(A);
     dI,MI:=zb_dM(I);
     cx:=AbsoluteCoordinates(x);
@@ -1193,7 +1181,6 @@ all_but_one:=function(seq, op, one)
     return rests,suf;
 end function;
 
-/// Given two fractional ideals over the same order, returns their intersection.
 intrinsic 'meet'(I::AlgEtQIdl, J::AlgEtQIdl) -> AlgEtQIdl
 {Given two fractional ideals over the same order, returns their intersection.}
 // this code is inspired by H.Cohen "Advanced Topics in ...", page 36.
@@ -1293,7 +1280,6 @@ end intrinsic;
 /// In fact, if $I$ is invertible then $R=(I:I)$.
 /// If $R$ is the maximal order of the algebra, then every fractional $R$-ideal is invertible.
 
-/// Returns whether the fractional ideal is invertible in its order of definition.
 intrinsic IsInvertible(I::AlgEtQIdl) ->BoolElt
 {Returns whether the fractional ideal is invertible in its order of definition.}
     if not assigned I`IsInvertible then
@@ -1302,7 +1288,7 @@ intrinsic IsInvertible(I::AlgEtQIdl) ->BoolElt
             // A prime P of O is invertible if and only if (P:P) = O: if P is not invertible then
             // P*P^-1 = P, so P^-1, which is strictly bigger than O, is contained in (P:P). One
             // colon ideal, compared by the index ((P:P) contains O), instead of the colon (O:P) and
-            // the product P*(O:P): measured 15-46% faster. The order (P:P) is created only when it
+            // the product P*(O:P): measurably faster. The order (P:P) is created only when it
             // is not O: creating it, with the lookup among the known orders, would cost more than
             // the colon.
             if assigned I`MultiplicatorRing then
@@ -1348,7 +1334,6 @@ intrinsic IsInvertible(I::AlgEtQIdl) ->BoolElt
     return I`IsInvertible;
 end intrinsic;
 
-/// Returns the inverse of an invertible fractional ideal, which must be invertible in its order of definition.
 intrinsic Inverse(I::AlgEtQIdl) ->AlgEtQIdl
 {Returns the inverse of an invertible fractional ideal, which must be invertible in its order of definition.}
     if not assigned I`Inverse and assigned I`InverseData then
@@ -1374,7 +1359,6 @@ intrinsic Inverse(I::AlgEtQIdl) ->AlgEtQIdl
     return I`Inverse;
 end intrinsic;
 
-/// Returns the multiplicator ring of the given fractional ideal.
 intrinsic MultiplicatorRing(I::AlgEtQIdl) -> AlgEtQOrd
 {Returns the multiplicator ring of the given fractional ideal.}
     if not assigned I`MultiplicatorRing then
@@ -1399,20 +1383,19 @@ intrinsic MultiplicatorRing(I::AlgEtQIdl) -> AlgEtQOrd
     return I`MultiplicatorRing;
 end intrinsic;
 
-/// Returns the multiplicator ring of the order, that is, the order itself.
 intrinsic MultiplicatorRing(R::AlgEtQOrd) -> AlgEtQOrd
 {Returns the multiplicator ring of the order, that is, the order itself.}
     return R;
 end intrinsic;
 
 
-///hide-all
 //----------
 // On Sequences
 //----------
 
+/// Returns the sum $I_1+\dots+I_n$ of the fractional ideals $I_1,\dots,I_n$ in the sequence, which must not be empty and must consist of fractional ideals over the same order.
 intrinsic '&+'(seq::SeqEnum[AlgEtQIdl])->AlgEtQIdl
-{Returns the sum of the fractional ideals in the sequence.}
+{Returns the sum of the fractional ideals in the sequence, which must not be empty and must consist of fractional ideals over the same order.}
     require #seq gt 0 : "The sequence must not be empty.";
     S:=Order(seq[1]);
     require forall{ I : I in seq | is_ideal_of(I,S) } : "The ideals must be over the same order.";
@@ -1440,7 +1423,6 @@ intrinsic '&+'(seq::SeqEnum[AlgEtQIdl])->AlgEtQIdl
 end intrinsic;
 // an analogous definition of &* seems to be very slow, probably because the number of generators
 // grows too fast.
-///hide-none
 
 /// Returns a random element of the given fractional ideal with coefficients with respect to the stored $\mathbb{Z}$-basis bounded by `bd`. One can allow zero-divisors using the parameter `ZeroDivisorsAllowed`, which is set to false by default.
 intrinsic Random(I::AlgEtQIdl , bd::RngIntElt : ZeroDivisorsAllowed:=false ) -> AlgEtQElt
@@ -1517,7 +1499,6 @@ intrinsic IsCoprime(I::AlgEtQIdl,J::AlgEtQIdl) -> BoolElt
     return coprime_integral(I,J);
 end intrinsic;
 
-/// Returns whether the given fractional ideal is integral in its order of definition.
 intrinsic IsIntegral(I::AlgEtQIdl) -> BoolElt
 {Returns whether the given fractional ideal is integral in its order of definition.}
     if not assigned I`IsIntegral then
@@ -1538,7 +1519,6 @@ intrinsic MakeIntegral(I::AlgEtQIdl) -> AlgEtQIdl,RngIntElt
     return dI, d;
 end intrinsic;
 
-/// Returns the smallest positive integer contained in the given fractional ideal, which must be integral.
 intrinsic MinimalInteger(I::AlgEtQIdl) -> RngIntElt
 {Returns the smallest positive integer contained in the given fractional ideal, which must be integral.}
     if not assigned I`MinimalInteger then
@@ -1643,12 +1623,10 @@ intrinsic CoprimeRepresentative(I::AlgEtQIdl,J::AlgEtQIdl : MakeSmall:=false) ->
     // denominators of the coordinates of x^-1 in the Z-basis of I, read with the inclusion matrix
     // of I (computed once for all the candidates), without creating x*I, which is created only if
     // the minimal integers are not coprime. MinimalInteger(x*I) would compute the inclusion matrix
-    // of each new ideal x*I (measured 2026-11-30, dimension 8 to 40: 0.07-0.14 ms per candidate,
-    // against 0.4-1.0 ms). With the profiler, CoprimeRepresentative took 10.4 s instead of 13.7 s
-    // in IsPrincipal_6.3, 23.5 s instead of 26.7 s in PicardGroup_1.11 and 40.9 s instead of 43.3 s
-    // in PicardGroup_1.8; the formula above and the test of x = 1 by the minimal integers with the
-    // primes both gain. Testing also the other candidates first by the minimal integers when the
-    // primes are known was slower (PicardGroup_1.11: 27.5 s).
+    // of each new ideal x*I (several times more expensive per candidate). The formula above and the
+    // test of x = 1 by the minimal integers with the primes both gain in the computation of Picard
+    // groups. Testing also the other candidates first by the minimal integers when the primes are
+    // known was slower.
     one:=One(A); // created once: One(A) creates a new element at each call
     min_int_xI:=function(x)
         if x eq one then
@@ -2093,7 +2071,7 @@ end intrinsic;
     SetSeed(1);
     printf ".";
 
-    // ColonIdeal: the same Z-basis as with the rational computation used until 2026-11 (the
+    // ColonIdeal: the same Z-basis as with the rational computation used in earlier versions (the
     // denominator of the rational matrix M, and the inverse of a rational matrix), on pairs of
     // ideals of equation and maximal orders, in a product of fields and in K x K, also with a big
     // index.

@@ -165,9 +165,9 @@ meets_coprime_indices:=function(S,Jss,Ns)
 // lattice N2*J1 + N1*J2 is contained in J1 meet J2; conversely, if u*N1 + v*N2 = 1, every x in J1
 // meet J2 is u*N1*x + v*N2*x, which is in N1*J2 + N2*J1. So J1 meet J2 is the Z-span of
 // N2*ZBasis(J1) and N1*ZBasis(J2): one HNF of 2*dim rows, from the integer matrices of the Z-bases,
-// computed once for each ideal. Measured on the 480 ideals of index 8*289 of the equation order of
-// (x^8+16)*(x^8+81): 0.27 s, against 0.37 s for J1 meet J2 (an HNF of a 2*dim x 2*dim matrix),
-// 1.09 s for the products J1*Q (J2 = I*Q) and 1.84 s for N2*J1 + N1*J2 with '+'.
+// computed once for each ideal. This is faster than J1 meet J2 (which also needs an HNF of a
+// 2*dim x 2*dim matrix, but from the ideals), than the products J1*Q (J2 = I*Q), and than
+// N2*J1 + N1*J2 with '+'.
 // For more of them, step by step: if L is the meet of one ideal of each of some of the sequences,
 // and M the product of their Ns[i], then M*I c L c I, so L meet J = Ns[j]*L + M*J for J in another
 // sequence Jss[j] (M and Ns[j] are coprime). The L are kept as HNF matrices: only the final meets

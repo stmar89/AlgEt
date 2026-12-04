@@ -24,6 +24,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 /////////////////////////////////////////////////////
+// References cited in this file:
+// [HS] T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).
 
 
 
@@ -42,17 +44,16 @@ import "Lattices.m" : all_in;
 // GraphOverOrders : the graph of (minimal) inclusions of overorders of R
 //------------
 
-/// Given an order $R$, returns the graph $G$ of minimal inclusions of the overorders of $R$. The vertices of $G$ are integers between $1$ and the number of overorders of $R$, and there is an edge $[i,j]$ if and only if the $j$-th overorder of $R$ is a minimal overorder of the $i$-th.
+/// Given an order $R$, returns the graph $G$ of minimal inclusions of the overorders of $R$. The vertices of $G$ are integers between $1$ and the number of overorders of $R$, and there is an edge $[i,j]$ if and only if the $j$-th overorder of $R$ is a minimal overorder of the $i$-th. The graph is built from the graphs of the overorders $S$ of $R$ such that $S/R$ is supported only at $P$, for the singular primes $P$ of $R$, using Theorem 5.13 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).
 intrinsic GraphOverOrders(R::AlgEtQOrd) -> GrphDir
-{Given an order R, returns the graph G of minimal inclusions of the overorders of R. The vertices of G are integers between 1 and the number of OverOrders(R), and there is an edge [i,j] if and only if OverOrders(R)[j] is a minimal overorder of OverOrders(R)[i].}
+{Given an order R, returns the graph G of minimal inclusions of the overorders of R. The vertices of G are integers between 1 and the number of OverOrders(R), and there is an edge [i,j] if and only if OverOrders(R)[j] is a minimal overorder of OverOrders(R)[i]. The graph is built from the graphs of the overorders S of R such that S/R is supported only at P, for the singular primes P of R, using Theorem 5.13 of T. Hofmann, C. Sircana, "On the computation of overorders", Int. J. Number Theory 16 (2020).}
     if not assigned R`GraphOverOrders then
         if IsMaximal(R) then
             G:=Digraph< 1 | : SparseRep:=true >; // sparse, as below
         else
             // Let P_1,...,P_n be the singular primes of R. For each k, let L_k be the set
             // consisting of R and of the P_k-overorders of R, that is, the overorders S of R such
-            // that S/R is supported only at P_k. By Hofmann-Sircana "On the computation of
-            // overorders", the map
+            // that S/R is supported only at P_k. By [HS, Theorem 5.13], the map
             //      L_1 x ... x L_n -> { overorders of R }       (S_1,...,S_n) :-> S_1+...+S_n
             // is a bijection which respects inclusions in both directions: S_1+...+S_n is the
             // unique overorder of R which is equal to S_k locally at P_k, for each k. It follows
@@ -86,9 +87,9 @@ intrinsic GraphOverOrders(R::AlgEtQOrd) -> GrphDir
             // Step 2: min_at_Ps[k][i] is the sequence of the positions j such that oo_at_Ps[k][j]
             // is a minimal overorder of oo_at_Ps[k][i].
             // Let S be in L_k, with P=P_k. If T is a minimal overorder of S then the conductor
-            // (S:T) is a prime Q of S, and T is in L_k if and only if Q contains P. So the minimal
-            // overorders of S in L_k are the output of MinimalOverOrdersAtPrime(S,Q), where Q runs
-            // over the primes of S above P.
+            // (S:T) is a prime Q of S [HS, Proposition 5.2], and T is in L_k if and only if Q
+            // contains P. So the minimal overorders of S in L_k are the output of
+            // MinimalOverOrdersAtPrime(S,Q), where Q runs over the primes of S above P.
             // We do not read them from the attribute S`MinimalOverOrders, because it cannot be
             // trusted to be complete: it is filled as a side effect of OverOrdersAtPrime(R,P) only
             // when this intrinsic computes the P-overorders from scratch, and this does not happen

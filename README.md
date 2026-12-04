@@ -28,7 +28,7 @@ We also introduce the type `AlgEtQMtrx`, for matrices over `AlgEtQ`.
 For complete descriptions and more details we refer to the [`List of commands for AlgEtQMtrx`](https://github.com/stmar89/AlgEt/blob/main/doc/ListOfCommandsAlgEtQMtrx.md)
 To use them, use the magma commands `AttachSpec("spec"); AttachSpec("specMtrx");` (AlgEtQMtrx uses AlgEtQ, so `spec` is attached first), after opening magma in the folder where you have downloaded the repo.
 
-Functionalities for p-adic etale algebras, including how to build completion at rational primes, are developed by Casper Putz. Available [`here`](https://github.com/CPutz/etale-algebra-family).
+Functionalities for p-adic étale algebras, including how to build completion at rational primes, are developed by Casper Putz. Available [`here`](https://github.com/CPutz/etale-algebra-family).
 
 In the folder [`examples`](https://github.com/stmar89/AlgEt/blob/main/examples), you will find files containing the code to reproduce the examples from the papers in the references below, which should be of help to get a quick start on the functionalities.
 
@@ -76,17 +76,32 @@ Changelog
 References
 --
 
-Stefano Marseglia,<br>
+The keys in bold are the ones used in the comments of the code.
+
+**[HPP]** Florian Hess, Sebastian Pauli, Michael E. Pohst,<br>
+*Computing the multiplicative group of residue class rings*,<br>
+Math. Comp. 72 (2003), no. 243, 1531-1548. [`DOI`](https://doi.org/10.1090/S0025-5718-03-01474-1)
+
+**[KP]** Jürgen Klüners, Sebastian Pauli,<br>
+*Computing residue class rings and Picard groups of orders*,<br>
+J. Algebra 292 (2005), 47-64. [`DOI`](https://doi.org/10.1016/j.jalgebra.2005.04.013)
+
+**[HS]** Tommy Hofmann, Carlo Sircana,<br>
+*On the computation of overorders*,<br>
+Int. J. Number Theory 16 (2020), no. 4, 857-879. [`DOI`](https://doi.org/10.1142/S179304212050044X) [`arXiv`](https://arxiv.org/abs/1909.10860)
+
+**[ICM]** Stefano Marseglia,<br>
 *Computing the ideal class monoid of an order*,<br>
-J. Lond. Math. Soc. 101 (2020), no. 3, 984-1007, [`DOI`](https://doi.org/10.1112/jlms.12294) [`arXiv`](https://arxiv.org/abs/1805.09671)
+J. Lond. Math. Soc. (2) 101 (2020), no. 3, 984-1007. [`DOI`](https://doi.org/10.1112/jlms.12294) [`arXiv`](https://arxiv.org/abs/1805.09671)
 
-Stefano Marseglia,<br>
-*Cohen-Macaulay type of orders, generators and ideal classes*, Journal of Algebra 658 (2024), 247-276. [`DOI`](https://doi.org/10.1016/j.jalgebra.2024.05.051) [`arXiv`](https://arxiv.org/abs/2206.03758)
+**[CM]** Stefano Marseglia,<br>
+*Cohen-Macaulay type of orders, generators and ideal classes*,<br>
+J. Algebra 658 (2024), 247-276. [`DOI`](https://doi.org/10.1016/j.jalgebra.2024.05.051) [`arXiv`](https://arxiv.org/abs/2206.03758)
 
-Stefano Marseglia,<br>
-*Modules over orders, conjugacy classes of integral matrices, and abelian varieties over finite fields*, Research in Number Theory 11 (2025) no. 1, paper No. 27. 
-Part of the proceedings of the Sixteenth Algorithmic Number Theory Symposium (ANTS XVI).
-[`DOI`](https://doi.org/10.1007/s40993-024-00584-9) [`arXiv`](https://arxiv.org/abs/2208.05409)
+**[Mod]** Stefano Marseglia,<br>
+*Modules over orders, conjugacy classes of integral matrices, and abelian varieties over finite fields*,<br>
+Res. Number Theory 11 (2025), no. 1, paper no. 27. Part of the proceedings of the Sixteenth Algorithmic Number Theory Symposium (ANTS XVI). [`DOI`](https://doi.org/10.1007/s40993-024-00584-9) [`arXiv`](https://arxiv.org/abs/2208.05409)
 
-Stefano Marseglia,<br>
-*Local isomorphism classes of fractional ideals of orders in étale algebras*, Journal of Algebra 673 (2025), 77-102. [`DOI`](https://doi.org/10.1016/j.jalgebra.2025.02.030) [`arXiv`](https://arxiv.org/abs/2311.18571)
+**[Loc]** Stefano Marseglia,<br>
+*Local isomorphism classes of fractional ideals of orders in étale algebras*,<br>
+J. Algebra 673 (2025), 77-102. [`DOI`](https://doi.org/10.1016/j.jalgebra.2025.02.030) [`arXiv`](https://arxiv.org/abs/2311.18571)

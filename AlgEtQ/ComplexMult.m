@@ -56,7 +56,7 @@ _Precision := Precision; // so we can use it when there is an optional parameter
 // Creation, print, access and equality testing for AlgEtQCMType
 /////////////////////////////////////////////////////
 
-/// Given a sequence of homomorphisms from a CM-algebra to CC, one per conjugate pair, it returns the corresponding CMType.
+/// Given a sequence of homomorphisms from a CM-algebra to $\mathbb{C}$, one per conjugate pair, it returns the corresponding CMType.
 intrinsic CMType(seq::SeqEnum[Map]) -> AlgEtQCMType
 {Given a sequence of homomorphisms from a CM-algebra to CC, one per conjugate pair, it returns the corresponding CMType.}
     // seq[1] gives the algebra
@@ -86,7 +86,7 @@ intrinsic CreateCMType(seq::SeqEnum[Map]) -> AlgEtQCMType
     return CMType(seq);
 end intrinsic;
 
-/// Given a totally imaginary element $b$ in a CM-étale algebra $A$ such that $b\in A^\times$, returns the CM-type $\Phi$ for which $b$ is $\Phi$-positive.
+/// Given a totally imaginary element $b$ in a CM-étale algebra $A$ such that $b\in A^\times$, returns the CM-type $\Phi$ for which $b$ is $\Phi$-positive, that is, $\Im(\varphi(b))>0$ for every $\varphi\in\Phi$.
 intrinsic CMType( b::AlgEtQElt  ) -> AlgEtQCMType
 {Given a totally imaginary element b in a CM-étale algebra A such that b is in A^x, returns the CM-type PHI for which b is PHI-positive, that is, Im(phi(b))>0 for every phi in PHI.}
     require IsCMEtaleAlgebra(Parent(b)) : "The algebra must be a CM-étale algebra.";
@@ -105,7 +105,7 @@ end intrinsic;
 ///hide-all
 intrinsic Print( PHI :: AlgEtQCMType)
 {Print the AlgEtQCMType.}
-    printf "CMType of the Etale Algebra %o determined by the element %o",Domain(Homs(PHI)[1]),CMPositiveElement(PHI);
+    printf "CMType of %o determined by the element %o",Domain(Homs(PHI)[1]),CMPositiveElement(PHI);
 end intrinsic;
 ///hide-none
 
@@ -195,7 +195,7 @@ change_precision_homs:=function(PHI, prec)
     return phi;
 end function;
 
-/// Given a CM-type $\Phi$, returns the sequence of homomorphisms to complex field. The vararg `Precision` determines the precision of the complex field: by default (`0`) it is the precision of the stored homomorphisms, or the default real field precision if none is stored. If no homomorphisms are stored, they are stored with this precision. Otherwise, with a different precision, the homomorphisms with that precision are returned and the stored ones are not changed (use `ChangePrecision` for that).
+/// Given a CM-type $\Phi$, returns the sequence of maps to the complex field. The vararg `Precision` determines the precision of the codomains of the maps: by default (`0`) it is the precision of the stored maps, or the default real field precision if none is stored. If no maps are stored, they are stored with this precision. Otherwise, with a different precision, the maps with that precision are returned and the stored ones are not changed (use `ChangePrecision` for that).
 intrinsic Homs( PHI::AlgEtQCMType : Precision := 0 )->SeqEnum[Map]
 {Given a CM-type PHI, returns the sequence of maps to the complex field. The vararg Precision determines the precision of the codomains of the maps: by default (0) it is the precision of the stored maps, or the default real field precision if none is stored. If no maps are stored, they are stored with this precision. Otherwise, with a different precision, the maps with that precision are returned and the stored ones are not changed (use ChangePrecision for that).}
     require Precision ge 0 : "Precision must be a non-negative integer.";
@@ -213,9 +213,9 @@ intrinsic Homs( PHI::AlgEtQCMType : Precision := 0 )->SeqEnum[Map]
     return PHI`Homs;
 end intrinsic;
 
-/// Returns whether two CM-types are equal. This happens if and only if the quotient of (any) two $\Phi$-positive elements (see `CMPositiveElement`) is totally real and totally positive. The test is exact (see `IsTotallyRealPositive`). The vararg `Precision` is not used: it is kept for compatibility with the previous versions, in which the test was numerical.
+/// Returns whether two CM-types are equal. This happens if and only if the quotient of (any) two $\Phi$-positive elements (see `CMPositiveElement`) is totally real and totally positive. The test is exact (see `IsTotallyRealPositive`). The vararg `Precision` is not used: it is kept for compatibility with older versions of the package, in which the test was numerical.
 intrinsic 'eq'(PHI1 :: AlgEtQCMType, PHI2::AlgEtQCMType : Precision := _Precision(GetDefaultRealField()))->BoolElt
-{Returns whether two CM-types are equal. This happens if and only if the quotient of (any) two Phi-positive elements (see CMPositiveElement) is totally real and totally positive. The test is exact (see IsTotallyRealPositive). The vararg Precision is not used: it is kept for compatibility with the previous versions, in which the test was numerical.}
+{Returns whether two CM-types are equal. This happens if and only if the quotient of (any) two Phi-positive elements (see CMPositiveElement) is totally real and totally positive. The test is exact (see IsTotallyRealPositive). The vararg Precision is not used: it is kept for compatibility with older versions of the package, in which the test was numerical.}
     b1:=CMPositiveElement(PHI1);
     b2:=CMPositiveElement(PHI2);
     require Parent(b1) eq Parent(b2) : "The CM-types must be defined over the same algebra.";
@@ -224,7 +224,6 @@ intrinsic 'eq'(PHI1 :: AlgEtQCMType, PHI2::AlgEtQCMType : Precision := _Precisio
     return b1 eq b2 or IsTotallyRealPositive(b1/b2);
 end intrinsic;
 
-/// Returns the precision of the given CM-type, that is, the codomain of each homomorphism is ComplexField(Precision).
 intrinsic Precision(PHI :: AlgEtQCMType)->RngIntElt
 {Returns the precision of the given CM-type, that is, the codomain of each homomorphism is ComplexField(Precision).}
     if assigned PHI`Homs then
@@ -235,7 +234,6 @@ intrinsic Precision(PHI :: AlgEtQCMType)->RngIntElt
     end if;
 end intrinsic;
 
-/// Given a CM-type and a positive integer, returns a new CM-type, equal to the given one, whose homomorphisms have codomain the complex field with the given precision. The given CM-type is not modified: use `ChangePrecision(~PHI,prec)` for that.
 intrinsic ChangePrecision(PHI0 :: AlgEtQCMType, prec::RngIntElt )->AlgEtQCMType
 {Given a CM-type and a positive integer, returns a new CM-type, equal to the given one, whose homomorphisms have codomain the complex field with the given precision. The given CM-type is not modified: use ChangePrecision(~PHI,prec) for that.}
     require prec gt 0 : "The precision prec must be a positive integer.";
@@ -247,7 +245,6 @@ intrinsic ChangePrecision(PHI0 :: AlgEtQCMType, prec::RngIntElt )->AlgEtQCMType
     return PHI;
 end intrinsic;
 
-/// Changes the precision of the given CM-type, that is, the codomain of each homomorphism will be ComplexField(Precision).
 intrinsic ChangePrecision(~PHI :: AlgEtQCMType, prec::RngIntElt )
 {Changes the precision of the given CM-type, that is, the codomain of each homomorphism will be ComplexField(Precision).}
     require prec gt 0 : "The precision prec must be a positive integer.";
@@ -258,7 +255,6 @@ end intrinsic;
 // AllCMTypes
 /////////////////////////////////////////////////////
 
-/// Returns all the CM-types of the given CM-étale algebra. The parameter `Precision` determines the precision of the output: by default (`0`) it is the precision of the stored CM-types, or the default real field precision if none are stored. With a different precision, copies of the stored CM-types with that precision are returned (see `ChangePrecision`).
 intrinsic AllCMTypes(A::AlgEtQ : Precision := 0 ) -> SeqEnum[AlgEtQCMType]
 {Returns all the CM-types of the given CM-étale algebra. The parameter Precision determines the precision of the output: by default (0) it is the precision of the stored CM-types, or the default real field precision if none are stored. With a different precision, copies of the stored CM-types with that precision are returned (see ChangePrecision).}
     require Precision ge 0 : "Precision must be a non-negative integer.";
@@ -343,14 +339,14 @@ end intrinsic;
     assert Precision(Codomain(Homs(PHI)[1])) eq 80; // the default keeps the stored precision
     printf ".";
     SetAssertions(1);
-    // A36: no CM types for algebras with real embeddings (totally real or mixed components)
+    // no CM types for algebras with real embeddings (totally real or mixed components)
     for f in [ x^2-2, (x^2+1)*(x^2-2), x^3-2 ] do
         A:=EtaleAlgebra(f);
         assert not IsCMEtaleAlgebra(A);
         try _:=AllCMTypes(A); ok:=false; catch e ok:=true; end try;
         assert ok;
     end for;
-    // A38: CMPositiveElement without an order and without a search, also when the primitive
+    // CMPositiveElement without an order and without a search, also when the primitive
     // element is not integral (the equation order is not defined); b is PHI-positive, determines
     // PHI, and the CM types can be printed
     _<y>:=PolynomialRing(Rationals());
@@ -371,7 +367,7 @@ end intrinsic;
         assert forall{ i : i in [1..#all], j in [1..#all] | i eq j or all[i] ne all[j] };
     end for;
     printf ".";
-    // A47: CMType(seq) refuses a repeated homomorphism and a conjugate pair, also when the
+    // CMType(seq) refuses a repeated homomorphism and a conjugate pair, also when the
     // homomorphisms have different precisions and large values (q = 3^40: the absolute tolerance
     // used before missed such a conjugate pair); one homomorphism of each pair is accepted
     _<x>:=PolynomialRing(Integers());

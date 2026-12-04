@@ -24,6 +24,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 /////////////////////////////////////////////////////
+// References cited in this file:
+// [CM] S. Marseglia, "Cohen-Macaulay type of orders, generators and ideal classes", J. Algebra 658
+//      (2024).
 
 
 
@@ -44,7 +47,6 @@ end function;
 // Print to string
 //------------
 
-/// Given a sequence of elements, returns a sequence of tuples of sequence of rational numbers that can be coerced into the original algebra to obtain the input sequence. As a second output, returns a string that can be printed to file.
 intrinsic PrintSeqAlgEtQElt(seq::SeqEnum[AlgEtQElt]) -> SeqEnum,MonStgElt
 {Given a sequence of elements, returns a sequence of tuples of sequence of rational numbers that can be coerced into the original algebra to obtain the input sequence. As a second output, returns a string that can be printed to file.}
     seq:=[ < Eltseq(c) : c in Components(elt) > : elt in seq ];
@@ -149,7 +151,9 @@ intrinsic LoadWKICM(str::MonStgElt) -> AlgEtQOrd
     wkR:=[];
     for iS->dataS in wk do
         S:=ooR[iS];
-        S`IsGorenstein:=#dataS eq 1; //only one weak equivalence class
+        // S is Gorenstein if and only if it has only one weak equivalence class of fractional
+        // S-ideals with multiplicator ring S [CM, Corollary 5.3]
+        S`IsGorenstein:=#dataS eq 1;
         wkS:=[];
         for iI->I in dataS do
             zbI:=[A!s : s in I];

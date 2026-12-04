@@ -24,6 +24,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 /////////////////////////////////////////////////////
+// References cited in this file:
+// [ICM] S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101
+//       (2020).
 
 
 
@@ -57,7 +60,7 @@ declare attributes AlgEtQICMElt : Parent,
                                   HashValue; // the integer returned by Hash
 
 ///## Abstract representation of the ideal class monoid
-/// The second method to compute the ideal class monoid of an order $R$, returns an abstract representation of $\mathcal{I}(R)$ with type `AlgEtQICM` together with a map to a set of representatives. Each class has type `AlgEtQICMElt`, and it is internally represented as a pair consisting of a weak equivalence class (of type `AlgEtQWECMElt`) and an element of the representation of $\mathrm{Pic}(S)$ (as an abstract abelian group), where $S$ is the corresponding multiplicator ring. This representation is more efficient than the previous one, since it does not need to compute in advance and store a representative for each ideal class.
+/// The second method to compute the ideal class monoid of an order $R$, returns an abstract representation of $\mathcal{I}(R)$ with type `AlgEtQICM` together with a map to a set of representatives. Each class has type `AlgEtQICMElt`, and it is internally represented as a pair consisting of a weak equivalence class (of type `AlgEtQWECMElt`) and an element of the representation of $\mathrm{Pic}(S)$ (as an abstract abelian group), where $S$ is the corresponding multiplicator ring: see Theorem 4.6 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020). This representation is more efficient than the previous one, since it does not need to compute in advance and store a representative for each ideal class.
 /// Ideal classes can be created using the coercion operator `!` starting from an overorder $S$ of $R$ or a fractional $S$-ideal. Ideal classes can be multiplied using the operator `*`.
 
 //////////////////
@@ -133,20 +136,17 @@ intrinsic PicClass(x::AlgEtQICMElt)->GrpAbElt,Map
     return Explode(x`PicClass);
 end intrinsic;
 
-/// Returns a deterministically computed ideal representing the given ideal class. This is not stored in an attribute to save memory.
 intrinsic Ideal(x::AlgEtQICMElt)->AlgEtQIdl
 {Returns a deterministically computed ideal representing the given ideal class. This is not stored in an attribute to save memory.}
     m:=RepresentativeMap(Parent(x));
     return m(x);
 end intrinsic;
 
-/// Returns the multiplicator ring of the given ideal class.
 intrinsic MultiplicatorRing(x::AlgEtQICMElt)->AlgEtQOrd
 {Returns the multiplicator ring of the given ideal class.}
     return MultiplicatorRing(WEClass(x));
 end intrinsic;
 
-/// Returns whether the two elements define the same class.
 intrinsic 'eq'(x::AlgEtQICMElt,y::AlgEtQICMElt)->BoolElt
 {Returns whether the two elements define the same class.}
     if not IsIdentical(Parent(x),Parent(y)) and Parent(x) eq Parent(y) then
@@ -156,7 +156,6 @@ intrinsic 'eq'(x::AlgEtQICMElt,y::AlgEtQICMElt)->BoolElt
     return WEClass(x) eq WEClass(y) and PicClass(x) eq PicClass(y);
 end intrinsic;
 
-/// Returns a hash value of the ideal class, computed from its weak equivalence class and from the coordinates of its class in the Picard group, so that equal classes have the same hash value. The value is stored in the attribute `HashValue`. Magma uses it to build sets, indexed sets and associative arrays of ideal classes: only ideal classes with the same hash value are compared with `eq`. Different ideal classes might have the same hash value: this only costs an extra comparison.
 intrinsic Hash(x::AlgEtQICMElt) -> RngIntElt
 {Returns a hash value of the ideal class, computed from its weak equivalence class and from the coordinates of its class in the Picard group, so that equal classes have the same hash value. The value is stored in the attribute HashValue. Magma uses it to build sets, indexed sets and associative arrays of ideal classes: only ideal classes with the same hash value are compared with eq. Different ideal classes might have the same hash value: this only costs an extra comparison.}
     if not assigned x`HashValue then
@@ -219,7 +218,6 @@ ext_map_Pic:=function(icm,S)
     return icm`ExtensionMapsPics[S];
 end function;
 
-/// Returns the ideal class corresponding to the product of the two given ideal classes.
 intrinsic '*'(x::AlgEtQICMElt,y::AlgEtQICMElt)->AlgEtQICMElt
 {Returns the ideal class corresponding to the product of the two given ideal classes.}
     icm:=Parent(x);
@@ -236,6 +234,8 @@ intrinsic '*'(x::AlgEtQICMElt,y::AlgEtQICMElt)->AlgEtQICMElt
     ext_x:=ext_map_Pic(icm,Sx);
     ext_y:=ext_map_Pic(icm,Sy);
     ext_xy:=ext_map_Pic(icm,Sxy);
+    // Ideal(WEClass(x))*Ideal(WEClass(y)) = M*Ideal(wxy), with M invertible over Sxy [ICM,
+    // Corollary 4.5]
     M := ColonIdeal(Ideal(WEClass(x))*Ideal(WEClass(y)), Ideal(wxy));
     // M is an ideal of R = Order(icm), and Sxy is an overorder of R
     pic_xy:=ExtendToOverorder(M,Sxy : Check:=false)@@pxy + PicClass(x)@@ext_x@ext_xy + PicClass(y)@@ext_y@ext_xy;
@@ -262,9 +262,9 @@ end intrinsic;
 // icm //
 /////////
 
-/// Returns the ideal class monoid of the given order together with a map (with preimages) sending each class to a representative (determined by `WeakEquivalenceClassMonoid` and `PicardGroup`). The parameter `GRH` (default false) can be set to true to assume GRH: it is used for all the Picard groups of the overorders, also by the operations on the classes. The monoid keeps the Picard groups it uses, so that its classes remain valid after the Picard groups of the overorders are computed again without GRH (e.g. by `ICM`). The output is stored in $R$: a monoid computed without GRH is returned also when GRH is assumed, while one computed under GRH is computed again when it is asked without GRH (as for `PicardGroup`), unless none of the Picard groups it has used depends on GRH (e.g. because they had been computed before without GRH): then it is returned, and it does not assume GRH from then on.
+/// Returns the ideal class monoid of the given order together with a map (with preimages) sending each class to a representative (determined by `WeakEquivalenceClassMonoid` and `PicardGroup`, see Theorem 4.6 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020)). The parameter `GRH` (default false) can be set to true to assume GRH: it is used for all the Picard groups of the overorders, also by the operations on the classes. The monoid keeps the Picard groups it uses, so that its classes remain valid after the Picard groups of the overorders are computed again without GRH (e.g. by `ICM`). The output is stored in $R$: a monoid computed without GRH is returned also when GRH is assumed, while one computed under GRH is computed again when it is asked without GRH (as for `PicardGroup`), unless none of the Picard groups it has used depends on GRH (e.g. because they had been computed before without GRH): then it is returned, and it does not assume GRH from then on.
 intrinsic IdealClassMonoidAbstract(R::AlgEtQOrd : GRH:=false) -> AlgEtQICM,Map
-{Returns the ideal class monoid of the given order together with a map (with preimages) sending each class to a representative (determined by WeakEquivalenceClassMonoid and PicardGroup). The parameter GRH (default false) can be set to true to assume GRH: it is used for all the Picard groups of the overorders, also by the operations on the classes. The monoid keeps the Picard groups it uses, so that its classes remain valid after the Picard groups of the overorders are computed again without GRH (e.g. by ICM). The output is stored in R: a monoid computed without GRH is returned also when GRH is assumed, while one computed under GRH is computed again when it is asked without GRH (as for PicardGroup), unless none of the Picard groups it has used depends on GRH (e.g. because they had been computed before without GRH): then it is returned, and it does not assume GRH from then on.}
+{Returns the ideal class monoid of the given order together with a map (with preimages) sending each class to a representative (determined by WeakEquivalenceClassMonoid and PicardGroup, see Theorem 4.6 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020)). The parameter GRH (default false) can be set to true to assume GRH: it is used for all the Picard groups of the overorders, also by the operations on the classes. The monoid keeps the Picard groups it uses, so that its classes remain valid after the Picard groups of the overorders are computed again without GRH (e.g. by ICM). The output is stored in R: a monoid computed without GRH is returned also when GRH is assumed, while one computed under GRH is computed again when it is asked without GRH (as for PicardGroup), unless none of the Picard groups it has used depends on GRH (e.g. because they had been computed before without GRH): then it is returned, and it does not assume GRH from then on.}
     if assigned R`ICMAbstractRep and not GRH and R`ICMAbstractRep`GRH and not uses_GRH(R`ICMAbstractRep) then
         // asked with GRH, but nothing computed so far depends on it: the monoid is kept, and it
         // does not assume GRH from now on (the Picard groups it still has to use are computed
@@ -285,7 +285,9 @@ intrinsic IdealClassMonoidAbstract(R::AlgEtQOrd : GRH:=false) -> AlgEtQICM,Map
         preimg:=function(y)
             assert Order(y) eq R;
             yw:=y@@w;
-            y_inv:=ColonIdeal(y,Ideal(yw)); // Ideal(yw)*y_inv = y
+            // Ideal(yw)*y_inv = y, and y_inv is an invertible ideal of the multiplicator ring T of
+            // y [ICM, Corollary 4.5]
+            y_inv:=ColonIdeal(y,Ideal(yw));
             T:=MultiplicatorRing(y);
             _,pT:=pinned_picard_group(icm,T);
             y_inv:=ExtendToOverorder(y_inv,T : Check:=false)@@pT; // y_inv is an R-ideal
@@ -303,7 +305,6 @@ end intrinsic;
 // AlgEtQICMElt : special classes //
 ////////////////////////////////////
 
-/// Returns whether the given ideal class is the neutral element of the ideal class monoid it belongs to.
 intrinsic IsOne(x::AlgEtQICMElt)->BoolElt
 {Returns whether the given ideal class is the neutral element of the ideal class monoid it belongs to.}
     if not assigned x`IsOne then
@@ -312,7 +313,6 @@ intrinsic IsOne(x::AlgEtQICMElt)->BoolElt
     return x`IsOne;
 end intrinsic;
 
-/// Returns whether the given ideal class is invertible in its own multiplicator ring.
 intrinsic IsInvertibleInMultiplicatorRing(x::AlgEtQICMElt)->BoolElt
 {Returns whether the given ideal class is invertible in its own multiplicator ring.}
     if not assigned x`IsInvertibleInMultiplicatorRing then
@@ -332,19 +332,16 @@ intrinsic Print(W::AlgEtQICM)
 end intrinsic;
 ///hide-none
 
-/// Returns the order of the given ideal class monoid.
 intrinsic Order(icm::AlgEtQICM)->AlgEtQOrd
 {Returns the order of the given ideal class monoid.}
     return icm`Order;
 end intrinsic;
 
-/// Returns the map from the given ideal class monoid to the set of ideals which returns the representative of each class.
 intrinsic RepresentativeMap(icm::AlgEtQICM)->Map
 {Returns the map from the given ideal class monoid to the set of ideals which returns the representative of each class.}
     return icm`Map;
 end intrinsic;
 
-/// Returns whether the two ideal class monoids are the same, that is, if the underlying orders are so.
 intrinsic 'eq'(icm1::AlgEtQICM,icm2::AlgEtQICM)->BoolElt
 {Returns whether the two ideal class monoids are the same, that is, if the underlying orders are so.}
     if IsIdentical(icm1,icm2) then
@@ -353,9 +350,10 @@ intrinsic 'eq'(icm1::AlgEtQICM,icm2::AlgEtQICM)->BoolElt
     return Order(icm1) eq Order(icm2);
 end intrinsic;
 
-/// Returns the size of the given ideal class monoid.
 intrinsic '#'(icm::AlgEtQICM)->RngIntElt
 {Returns the size of the given ideal class monoid.}
+    // The classes with multiplicator ring T are in bijection with the pairs of a weak equivalence
+    // class with multiplicator ring T and a class of Pic(T) [ICM, Theorem 4.6].
     size:=0;
     W:=WeakEquivalenceClassMonoidAbstract(Order(icm));
     for T->v in Array(W) do
@@ -364,13 +362,13 @@ intrinsic '#'(icm::AlgEtQICM)->RngIntElt
     return size;
 end intrinsic;
 
-/// Returns the sequence of the classes in the given ideal class monoid.
 intrinsic Classes(icm::AlgEtQICM)->SeqEnum[AlgEtQICMElt]
 {Returns the sequence of the classes in the given ideal class monoid.}
     W:=WeakEquivalenceClassMonoidAbstract(Order(icm));
     output:=[];
     arr:=Array(W);
-    // in the order of OverOrders(R), which is reproducible (the keys of the array are not)
+    // in the order of OverOrders(R), which is reproducible (the keys of the array are not); each
+    // pair of a weak equivalence class and a class of Pic(T) gives one class [ICM, Theorem 4.6]
     for T in OverOrders(Order(icm)) do
         WT:=arr[T];
         PT,pT:=pinned_picard_group(icm,T);
@@ -379,14 +377,12 @@ intrinsic Classes(icm::AlgEtQICM)->SeqEnum[AlgEtQICMElt]
     return output;
 end intrinsic;
 
-/// Returns the sequence of representatives of the classes in the given ideal class monoid.
 intrinsic Representatives(icm::AlgEtQICM)->SeqEnum[AlgEtQIdl]
 {Returns the sequence of representatives of the classes in the given ideal class monoid.}
     m:=RepresentativeMap(icm);
     return [m(c):c in Classes(icm)];
 end intrinsic;
 
-/// Returns the neutral element of the given ideal class monoid.
 intrinsic One(icm::AlgEtQICM)->AlgEtQICMElt
 {Returns the neutral element of the given ideal class monoid.}
     if not assigned icm`One then
@@ -396,7 +392,6 @@ intrinsic One(icm::AlgEtQICM)->AlgEtQICMElt
     return icm`One;
 end intrinsic;
 
-/// Returns a random element of the given ideal class monoid.
 intrinsic Random(icm::AlgEtQICM)->AlgEtQICMElt
 {Returns a random element of the given ideal class monoid.}
     return Random(Classes(icm));

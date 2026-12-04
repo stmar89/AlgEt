@@ -24,6 +24,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 /////////////////////////////////////////////////////
+// References cited in this file:
+// [ICM] S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101
+//       (2020).
 
 
 
@@ -40,17 +43,18 @@ import "PicardGroup.m" : valid_for;
 /// Let $R$ be an order in an étale algebra $A$ over $\mathbb{Q}$. Ideal multiplication induces the structure of commutative monoid on the set of ideal classes of $R$, which we then call `ideal class monoid` of $R$.
 /// We denote it by $\mathcal{I}(R)$.
 /// The unit element of $\mathcal{I}(R)$ is the class of any principal fractional $R$-ideal.
+/// See Definition 3.1 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020), where $\mathcal{I}(R)$ is denoted by $\mathrm{ICM}(R)$.
 ///
 /// In MAGMA there are two ways of computing the ideal class monoid, which are described in the next subsections.
 
 ///## Representatives of the ideal class monoid
 /// The first method to compute the ideal class monoid returns a sequence of representatives of the ideal classes.
 /// We have a partitioning $\mathcal{I}(R) = \bigsqcup_S \mathcal{I}_S(R)$ where the disjoint union is taken over the overorders $S$ of $R$ and $\mathcal{I}_S(R)$ is the subset of $\mathcal{I}(R)$ consisting of ideal classes with multiplicator ring $S$.
-/// The computation is then performed by first computing $\mathcal{W}(R)$ and then observing that for each overorder $S$ of $R$, the Picard group $\mathrm{Pic}(S)$ acts freely on $\mathcal{I}_S(R)$ with quotient space $\mathcal{W}_S(R)$.
+/// The computation is then performed by first computing $\mathcal{W}(R)$ and then observing that for each overorder $S$ of $R$, the Picard group $\mathrm{Pic}(S)$ acts freely on $\mathcal{I}_S(R)$ with quotient space $\mathcal{W}_S(R)$: see Theorem 4.6 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).
 
-/// Given an order $S$, returns a sequence of fractional $S$-ideals representing the ideal classes. The parameter `GRH` (default false) can be set to true to assume GRH in the computation of the Picard groups of the overorders of $S$. The output is stored in $S$: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.
+/// Given an order $S$, returns a sequence of fractional $S$-ideals representing the ideal classes. The parameter `GRH` (default false) can be set to true to assume GRH in the computation of the Picard groups of the overorders of $S$. The output is stored in $S$: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH. The ideal classes are computed from the weak equivalence classes and the Picard groups of the overorders of $S$, using Theorem 4.6 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).
 intrinsic IdealClassMonoid(S::AlgEtQOrd : GRH:=false ) -> SeqEnum
-{Given an order S, returns a sequence of fractional S-ideals representing the ideal classes. The parameter GRH (default false) can be set to true to assume GRH in the computation of the Picard groups of the overorders of S. The output is stored in S: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.}
+{Given an order S, returns a sequence of fractional S-ideals representing the ideal classes. The parameter GRH (default false) can be set to true to assume GRH in the computation of the Picard groups of the overorders of S. The output is stored in S: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH. The ideal classes are computed from the weak equivalence classes and the Picard groups of the overorders of S, using Theorem 4.6 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).}
     return ICM(S : GRH:=GRH);
 end intrinsic;
 
@@ -58,7 +62,9 @@ end intrinsic;
 intrinsic ICM(S::AlgEtQOrd : GRH:=false ) -> SeqEnum
 { " } // "
     if not assigned S`ICM or not valid_for(S`ICM[2],GRH) then
-        // the overorders T of S and their WKICM_bar(T); the classes of S are not needed
+        // the overorders T of S and their WKICM_bar(T); the classes of S are not needed. The ideal
+        // classes of S are the disjoint union over T of the classes with multiplicator ring T, that
+        // is, of ICM_bar(T), computed from WKICM_bar(T) and Pic(T) [ICM, Theorem 4.6].
         PopulateWKICM_bar(S);
         seqOO:=OverOrders(S);
         seqICM:=[];
@@ -77,9 +83,9 @@ intrinsic ICM(S::AlgEtQOrd : GRH:=false ) -> SeqEnum
     return S`ICM[1];
 end intrinsic;
 
-/// Given an order $S$, returns a sequence containing all representatives of the ideal classes of fractional $S$-ideals with multiplicator ring $S$. The parameter `GRH` (default false) can be set to true to assume GRH in the computation of the Picard group of $S$. The output is stored in $S$: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.
+/// Given an order $S$, returns a sequence containing all representatives of the ideal classes of fractional $S$-ideals with multiplicator ring $S$. The parameter `GRH` (default false) can be set to true to assume GRH in the computation of the Picard group of $S$. The output is stored in $S$: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH. The ideal classes are computed from the weak equivalence classes with multiplicator ring $S$ and the Picard group of $S$, using Theorem 4.6 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).
 intrinsic IdealClassesWithPrescribedMultiplicatorRing(S::AlgEtQOrd : GRH:=false ) -> SeqEnum
-{Given an order S, returns a sequence containing all representatives of the ideal classes of fractional S-ideals with multiplicator ring S. The parameter GRH (default false) can be set to true to assume GRH in the computation of the Picard group of S. The output is stored in S: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.}
+{Given an order S, returns a sequence containing all representatives of the ideal classes of fractional S-ideals with multiplicator ring S. The parameter GRH (default false) can be set to true to assume GRH in the computation of the Picard group of S. The output is stored in S: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH. The ideal classes are computed from the weak equivalence classes with multiplicator ring S and the Picard group of S, using Theorem 4.6 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).}
     return ICM_bar(S : GRH:=GRH);
 end intrinsic;
 
@@ -91,6 +97,8 @@ intrinsic ICM_bar(S::AlgEtQOrd : GRH:=false ) -> SeqEnum
         GS,gS:=PicardGroup(S : GRH:=GRH );
         used_GRH:=S`PicardGroup[3]; // the stored Picard group can be one computed without GRH
         repS:=[gS(x) : x in GS];
+        // the products are pairwise non-isomorphic and represent all the ideal classes with
+        // multiplicator ring S [ICM, Theorem 4.6]
         ICM_barS := &cat[[I*J : I in seqWKS_bar] : J in repS];
         // the multiplicator rings computed on fresh copies, before the attribute is set below
         assert2 forall{J : J in ICM_barS | MultiplicatorRing(Ideal(S,ZBasis(J))) eq S};

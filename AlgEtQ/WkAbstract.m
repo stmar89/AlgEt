@@ -24,6 +24,11 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 /////////////////////////////////////////////////////
+// References cited in this file:
+// [ICM] S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101
+//       (2020).
+// [Loc] S. Marseglia, "Local isomorphism classes of fractional ideals of orders in étale algebras",
+//       J. Algebra 673 (2025).
 
 
 
@@ -108,25 +113,22 @@ intrinsic 'in'(x::AlgEtQWECMElt,W::AlgEtQWECM) -> BoolElt
     return Parent(x) cmpeq W;
 end intrinsic;
 
-/// Returns the weak equivalence class monoid to which the class $x$ belongs.
+/// Returns the parent of $x$, that is, the weak equivalence class monoid it belongs to.
 intrinsic Parent(x::AlgEtQWECMElt)->AlgEtQWECM
 {Returns the parent of x, that is, the weak equivalence class monoid it belongs to.}
     return x`Parent;
 end intrinsic;
 
-/// Returns the stored ideal representing the class.
 intrinsic Ideal(x::AlgEtQWECMElt)->AlgEtQIdl
 {Returns the stored ideal representing the class.}
     return x`Ideal;
 end intrinsic;
 
-/// Returns the multiplicator ring of the class.
 intrinsic MultiplicatorRing(x::AlgEtQWECMElt)->AlgEtQOrd
 {Returns the multiplicator ring of the class.}
     return MultiplicatorRing(Ideal(x));
 end intrinsic;
 
-/// Equality testing for classes.
 intrinsic 'eq'(x::AlgEtQWECMElt,y::AlgEtQWECMElt)->BoolElt
 {Equality testing for classes.}
     I:=Ideal(x);
@@ -139,7 +141,6 @@ intrinsic 'eq'(x::AlgEtQWECMElt,y::AlgEtQWECMElt)->BoolElt
     end if;
 end intrinsic;
 
-/// Returns a hash value of the class, computed from the stored representative, so that equal classes have the same hash value. The value is stored in the attribute `HashValue`, and it does not change if the representative is changed with `SetRepresentative`. Magma uses it to build sets, indexed sets and associative arrays of classes, like the multiplication table of the monoid: only classes with the same hash value are compared with `eq`. Different classes might have the same hash value: this only costs an extra comparison.
 intrinsic Hash(x::AlgEtQWECMElt) -> RngIntElt
 {Returns a hash value of the class, computed from the stored representative, so that equal classes have the same hash value. The value is stored in the attribute HashValue, and it does not change if the representative is changed with SetRepresentative. Magma uses it to build sets, indexed sets and associative arrays of classes, like the multiplication table of the monoid: only classes with the same hash value are compared with eq. Different classes might have the same hash value: this only costs an extra comparison.}
     // Each class is created only once, together with the monoid (see
@@ -181,7 +182,6 @@ intrinsic MultiplicationTable(W::AlgEtQWECM)->Assoc
     return W`MultiplicationTable;
 end intrinsic;
 
-/// Returns the weak equivalence class corresponding to the product of the two given classes.
 intrinsic '*'(x::AlgEtQWECMElt,y::AlgEtQWECMElt)->AlgEtQWECMElt
 {Returns the weak equivalence class corresponding to the product of the two given classes.}
     W:=Parent(x);
@@ -229,7 +229,6 @@ end intrinsic;
 // AlgEtQWECMElt : special classes //
 ////////////////////////////////////
 
-/// Returns whether the given class is the neutral element of the weak equivalence class monoid it belongs to.
 intrinsic IsOne(x::AlgEtQWECMElt)->BoolElt
 {Returns whether the given class is the neutral element of the weak equivalence class monoid it belongs to.}
     if not assigned x`IsOne then
@@ -238,7 +237,6 @@ intrinsic IsOne(x::AlgEtQWECMElt)->BoolElt
     return x`IsOne;
 end intrinsic;
 
-/// Returns whether the given class is an idempotent of the weak equivalence class monoid it belongs to.
 intrinsic IsIdempotent(x::AlgEtQWECMElt)->BoolElt
 {Returns whether the given class is an idempotent of the weak equivalence class monoid it belongs to.}
     if not assigned x`IsIdempotent then
@@ -251,9 +249,9 @@ end intrinsic;
 // AlgEtQWECM : computation/creation //
 ///////////////////////////////////////
 
-/// Given an order $R$, returns the weak equivalence class monoid $W$ of $R$ together with a map (with preimages) sending each class of $W$ to a representative (determined by WeakEquivalenceClassMonoid).
+/// Given an order $R$, returns the weak equivalence class monoid $W$ of $R$ together with a map (with preimages) sending each class of $W$ to a representative (determined by WeakEquivalenceClassMonoid). See Proposition 4.1 and Definition 4.2 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).
 intrinsic WeakEquivalenceClassMonoidAbstract(R::AlgEtQOrd) -> AlgEtQWECM,Map
-{Given an order R, returns the weak equivalence class monoid W of R together with a map (with preimages) sending each class of W to a representative (determined by WeakEquivalenceClassMonoid).}
+{Given an order R, returns the weak equivalence class monoid W of R together with a map (with preimages) sending each class of W to a representative (determined by WeakEquivalenceClassMonoid). See Proposition 4.1 and Definition 4.2 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).}
     if not assigned R`WKICMAbstractRep then
         if (not assigned R`OverOrders) or exists{T:T in R`OverOrders|not assigned T`WKICM_bar} then
             // Only OverOrders(R) and the WKICM_bar of the overorders are read below:
@@ -286,7 +284,8 @@ intrinsic WeakEquivalenceClassMonoidAbstract(R::AlgEtQOrd) -> AlgEtQWECM,Map
             assert Order(y) eq R ;
             T:=MultiplicatorRing(y);
             // arr[T] contains exactly one representative of each weak equivalence class with
-            // multiplicator ring T, and y is one such fractional ideal: y is weakly equivalent to
+            // multiplicator ring T (the multiplicator ring is an invariant of the class [ICM,
+            // Proposition 4.1]), and y is one such fractional ideal: y is weakly equivalent to
             // exactly one candidate. Hence once all the others have been excluded, the last
             // candidate matches without a test (checked at level 2).
             cands:=arr[T];
@@ -295,8 +294,9 @@ intrinsic WeakEquivalenceClassMonoidAbstract(R::AlgEtQOrd) -> AlgEtQWECM,Map
                 return cands[1];
             end if;
             // The class of T first. Since T is the multiplicator ring of y, y is weakly equivalent
-            // to T if and only if (T:y)(y:T)=(T:y)y equals T, that is, iff T!!y is an invertible
-            // T-ideal. IsInvertible needs one colon, IsWeaklyEquivalent two colons and a product.
+            // to T if and only if (T:y)(y:T)=(T:y)y equals T [ICM, Proposition 4.1], that is, iff
+            // T!!y is an invertible T-ideal. IsInvertible needs one colon, IsWeaklyEquivalent two
+            // colons and a product.
             k:=unit[T];
             if IsInvertible(ExtendToMultiplicatorRing(y)) then
                 assert2 IsWeaklyEquivalent(Ideal(cands[k]),y);
@@ -337,9 +337,9 @@ intrinsic Order(W::AlgEtQWECM)->AlgEtQOrd
     return W`Order;
 end intrinsic;
 
-/// Returns the underlying associative array of $W$, which is indexed by the overorders of $R$ and has values given by the weak equivalence classes with prescribed multiplicator ring.
+/// Returns the underlying associative array of $W$, which is indexed by the overorders of the order $R$ of $W$ and has values given by the weak equivalence classes with prescribed multiplicator ring.
 intrinsic Array(W::AlgEtQWECM)->Assoc
-{Returns the underlying associative array of W, which is indexed by the overorders of R and has values given by the weak equivalence classes with prescribed multiplicator ring.}
+{Returns the underlying associative array of W, which is indexed by the overorders of the order R of W and has values given by the weak equivalence classes with prescribed multiplicator ring.}
     return W`Array;
 end intrinsic;
 
@@ -349,7 +349,6 @@ intrinsic RepresentativeMap(W::AlgEtQWECM)->Map
     return W`Map;
 end intrinsic;
 
-/// Equality testing for weak equivalence class monoids, that is, if the underlying orders are equal.
 intrinsic 'eq'(W::AlgEtQWECM,WW::AlgEtQWECM)->BoolElt
 {Equality testing for weak equivalence class monoids, that is, if the underlying orders are equal.}
     if IsIdentical(W,WW) then
@@ -399,7 +398,7 @@ intrinsic Random(W::AlgEtQWECM)->AlgEtQWECMElt
     return Random(Classes(W));
 end intrinsic;
 
-/// Returns the sequence of idempotent classes of W.
+/// Returns the sequence of idempotent classes of $W$.
 intrinsic Idempotents(W::AlgEtQWECM)->SeqEnum[AlgEtQWECMElt]
 {Returns the sequence of idempotent classes of W.}
     return [x:x in Classes(W)|IsIdempotent(x)];
@@ -409,12 +408,15 @@ end intrinsic;
 // AlgEtQWECM : localizations //
 ////////////////////////////////
 
-/// Given the weak equivalence class monoid of an order $R$ in the étale algebra $K$ and a prime $P$ of $R$, returns the weak equivalence class monoid of the unique overorder of $R$ which is locally equal to $R$ at $P$ and locally maximal at every other prime. This order is $R+P^k O$, where $O$ is the maximal order of $K$ and $k$ is a non-negative big-enough integer.
+/// Given the weak equivalence class monoid of an order $R$ in the étale algebra $K$ and a prime $P$ of $R$, returns the weak equivalence class monoid of the unique overorder of $R$ which is locally equal to $R$ at $P$ and locally maximal at every other prime. This order is $R+P^k O$, where $O$ is the maximal order of $K$ and $k$ is a non-negative big-enough integer. See Lemma 4.1, Proposition 4.3 and Theorem 4.4 of S. Marseglia, "Local isomorphism classes of fractional ideals of orders in étale algebras", J. Algebra 673 (2025).
 intrinsic Localization(W::AlgEtQWECM,P::AlgEtQIdl)->AlgEtQWECM
-{Given the weak equivalence class monoid of an order R in the etale algebra K and a prime P of R, returns the weak equivalence class monoid of the unique overorder of R which is locally equal to R at P and locally maximal at every other prime. This order is R+P^kO, where O is the maximal order of K and k is a non-negative big-enough integer.}
+{Given the weak equivalence class monoid of an order R in the étale algebra K and a prime P of R, returns the weak equivalence class monoid of the unique overorder of R which is locally equal to R at P and locally maximal at every other prime. This order is R+P^kO, where O is the maximal order of K and k is a non-negative big-enough integer. See Lemma 4.1, Proposition 4.3 and Theorem 4.4 of S. Marseglia, "Local isomorphism classes of fractional ideals of orders in étale algebras", J. Algebra 673 (2025).}
     R:=Order(W);
     require is_ideal_of(P,R) and IsPrime(P) : "P must be a maximal ideal of the underlying order of W.";
-    RPs:=local_orders(R,[ P ]); // the order R+P^kO
+    // The order R+P^kO [Loc, Lemma 4.1]: its weak equivalence class monoid is isomorphic to the
+    // monoid of the classes of fractional R-ideals up to isomorphism locally at P [Loc, Proposition
+    // 4.3].
+    RPs:=local_orders(R,[ P ]);
     return WeakEquivalenceClassMonoidAbstract(RPs[1]);
 end intrinsic;
 

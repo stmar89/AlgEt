@@ -48,8 +48,8 @@ component_types:=function(A)
 // element is totally real; in a CM-field the totally real elements are the ones fixed by complex
 // conjugation; in the other fields they are recognized by their minimal polynomials. Magma's
 // HasComplexConjugate(L) is asked only for the fields without real embeddings; it is slow when
-// the answer is no, and Magma does not remember it (x^24+2: 0.12 s the first time, 2.5 ms at
-// every later call): this is why the types are stored. They answer HasComplexConjugate(A) and
+// the answer is no, and Magma does not remember it (the later calls are faster, but not free):
+// this is why the types are stored. They answer HasComplexConjugate(A) and
 // IsCMEtaleAlgebra(A), and the tests on elements in TotRealTotPos.m.
     if not assigned A`ComponentsRealOrCM then
         types:=[];
@@ -75,9 +75,8 @@ conjugates:=function(seq)
 // are the ones of x times the matrix C whose rows are the coordinates of the conjugates of the
 // elements of the absolute basis. C is computed once, with ComplexConjugate, and stored in A: then
 // the conjugates of a sequence cost one matrix product, and not one conjugation in a number field
-// for each element (measured 2026-12-01, for a Z-basis in dimension 8, 16, 24, 40: 4, 8, 14, 30
-// microseconds against 0.5, 1.9, 4.3, 40 milliseconds). This is what the conjugates of orders and
-// ideals use (see conjugate_order in Ord.m and conjugate_ideal in Idl.m).
+// for each element, which is much slower, more and more so as the dimension grows. This is what the
+// conjugates of orders and ideals use (see conjugate_order in Ord.m and conjugate_ideal in Idl.m).
     A:=Universe(seq);
     if not assigned A`ComplexConjugationMatrix then
         A`ComplexConjugationMatrix:=MatrixAtoQ([ ComplexConjugate(b) : b in AbsoluteBasis(A) ]);
@@ -100,8 +99,8 @@ intrinsic IsTotallyReal(A::AlgEtQ) -> BoolElt
         return forall{ t : t in A`ComponentsRealOrCM | t eq "real" };
     end if;
     // The signatures decide it: the types (see component_types) would also ask Magma's
-    // HasComplexConjugate for the fields without real embeddings, which costs up to a few tenths
-    // of a second in degree 40 or 50.
+    // HasComplexConjugate for the fields without real embeddings, which can be slow in large
+    // degree.
     return forall{ L : L in Components(A) | IsTotallyReal(L) };
 end intrinsic;
 
@@ -126,7 +125,6 @@ intrinsic IsCMEtaleAlgebra(A::AlgEtQ) -> BoolElt
     return forall{ t : t in component_types(A) | t eq "CM" };
 end intrinsic;
 
-/// Returns the complex conjugate of the argument, an element of an étale algebra with complex conjugation (see `HasComplexConjugate`).
 intrinsic ComplexConjugate(x::AlgEtQElt) -> AlgEtQElt
 {Returns the complex conjugate of the argument, an element of an étale algebra with complex conjugation (see HasComplexConjugate).}
     A:=Parent(x);

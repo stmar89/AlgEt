@@ -578,15 +578,19 @@ intrinsic SingularPrimes(R::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
         sing:=[];
         if not (assigned R`IsMaximal and R`IsMaximal) then
             A:=Algebra(R);
+            // the factorization can be the longest step, for orders with a large discriminant
+            vprintf FactPrimes,1 : "SingularPrimes: factoring the %o...",assigned A`MaximalOrder select "index in the maximal order" else "discriminant";
             if assigned A`MaximalOrder then
                 ps:=[ pe[1] : pe in Factorization(Index(A`MaximalOrder,R)) ];
             else
                 ps:=[ pe[1] : pe in Factorization(Discriminant(R)) | pe[2] ge 2 ];
             end if;
+            vprintf FactPrimes,1 : " done: the candidates are the primes above %o\n",ps;
             for p in ps do
                 // the primes of R/pR are marked prime: IsInvertible tests (P:P) eq R, and the order
                 // (P:P) is created only for a singular P
                 sing cat:=[ P : P in primes_of_order_above(R,p) | not IsInvertible(P) ];
+                vprintf FactPrimes,2 : "SingularPrimes: %o singular primes after p = %o\n",#sing,p;
             end for;
         end if;
         assert2 { myHash(P) : P in sing } eq { myHash(P) : P in PrimesAbove(Conductor(R)) };
@@ -620,18 +624,19 @@ end intrinsic;
 /// Returns whether the given order is the maximal order of the étale algebra. If the maximal order is not known, it is not computed: an order is maximal if and only if it has no singular primes, which are tested from the F_p-algebras $S/pS$ (see `SingularPrimes`). If the order is maximal, it is stored as the maximal order of the algebra.
 intrinsic IsMaximal(S::AlgEtQOrd) -> BoolElt
 {Returns whether the given order is the maximal order of the étale algebra. If the maximal order is not known, it is not computed: an order is maximal if and only if it has no singular primes, which are tested from the F_p-algebras S/pS (see SingularPrimes). If the order is maximal, it is stored as the maximal order of the algebra.}
+    // S`SingularPrimes is never assigned without S`IsMaximal (see SingularPrimes and
+    // store_as_maximal): it is not read here
     if not assigned S`IsMaximal then
         A:=Algebra(S);
         if assigned A`MaximalOrder then
             S`IsMaximal:=S eq A`MaximalOrder;
-        elif assigned S`SingularPrimes then
-            S`IsMaximal:=#S`SingularPrimes eq 0;
         else
             // As in SingularPrimes, but stopping at the first singular prime: the candidates are
             // the primes above the p with p^2 | disc(S), and a prime P is singular if and only if
             // it is not invertible, i.e. (P:P) ne S (see IsInvertible). The callers which need the
             // maximal order anyway compute it first (e.g. PicardGroup), and then this is only a
             // comparison.
+            vprint FactPrimes,1 : "IsMaximal: factoring the discriminant";
             maximal:=true;
             for pe in Factorization(Discriminant(S)) do
                 if pe[2] ge 2 and exists{ P : P in primes_of_order_above(S,pe[1]) | not IsInvertible(P) } then

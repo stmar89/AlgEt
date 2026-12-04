@@ -156,7 +156,7 @@ intrinsic Uniformizers(PPs::SeqEnum[AlgEtQIdl]) -> SeqEnum
     OO:=Order(PPs[1]);
     require IsMaximal(OO) and forall{P : P in PPs | Order(P) eq OO and IsPrime(P)} : "The input needs to be a sequence of primes of the maximal order.";
     require #Seqset(PPs) eq #PPs : "The primes must be distinct.";
-    vprintf Uniformizers,2 : "nice_uniformizers: %o primes\n",#PPs;
+    vprintf Uniformizers,2 : "Uniformizers: %o primes\n",#PPs;
     one:=One(Algebra(PPs[1]));
     nice_unifs:=[];
     PPs2:=[ P^2 : P in PPs];
@@ -166,7 +166,7 @@ intrinsic Uniformizers(PPs::SeqEnum[AlgEtQIdl]) -> SeqEnum
     L:=&meet PPs2;
     mL:=MinimalInteger(L);
     for iP->P in PPs do
-        vprintf Uniformizers,2 : "nice_uniformizers: %o-th prime...",iP;
+        vprintf Uniformizers,2 : "Uniformizers: %o-th prime...",iP;
         P2:=PPs2[iP];
         // An element of P not in P^2 has valuation 1 at P. We take the first one in the LLL-reduced
         // Z-basis of P obtained from its HNF, which depends only on P: some element of a Z-basis of

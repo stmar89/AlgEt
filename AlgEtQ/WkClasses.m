@@ -522,7 +522,7 @@ intrinsic WKICM_bar(S::AlgEtQOrd) -> SeqEnum[AlgEtQIdl]
             // the multiplicator rings computed again, on fresh copies of the ideals
             assert2 forall{ J : J in S`WKICM_bar | MultiplicatorRing(Ideal(S,ZBasis(J))) eq S };
         else
-            vprintf WkClasses,2:"Order of CohenMacaulayType = %o\n",CohenMacaulayType(S);
+            vprintf WKICM_bar,2:"Order of CohenMacaulayType = %o\n",CohenMacaulayType(S);
             // general case
             seqWk_bar:=[];
             // A fractional ideal with multiplicator ring S is locally principal at the primes where

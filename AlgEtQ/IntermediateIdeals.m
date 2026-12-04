@@ -139,6 +139,7 @@ intermediate_ideals_at_p:=function(Ip,J,p,Rs)
         end for;
         out cat:=next;
         level:=next;
+        vprintf IntermediateIdeals,2 : "IntermediateIdeals: p = %o, %o new ideals, %o in total\n",p,#next,#out;
     end while;
     return out;
 end function;
@@ -265,6 +266,7 @@ intermediate_ideals:=function(I,J,mr)
     parts:=[];
     for p in ps do
         part:=intermediate_ideals_at_p(p_part(I,J,n,p),J,p,Rs);
+        vprintf IntermediateIdeals,1 : "IntermediateIdeals: %o ideals at p = %o\n",#part,p;
         if mr then
             part:=[ K : K in part | Valuation(Index(MultiplicatorRing(K),S),p) eq 0 ];
             if #part eq 0 then
@@ -298,6 +300,7 @@ trivial_extension_at_p:=function(Ip,J,O)
         level:=&join[ maximal_intermediate_ideals(M,J,0) : M in level ];
         level:={@ K : K in level | ExtendToOverorder(K,O : Check:=false) eq IpO @};
         out join:=level;
+        vprintf IntermediateIdeals,2 : "IntermediateIdeals: %o new ideals with trivial extension, %o in total\n",#level,#out;
     end while;
     return IndexedSetToSequence(out);
 end function;
@@ -318,6 +321,7 @@ trivial_extension:=function(I,J,O,mr)
     parts:=[];
     for p in ps do
         part:=trivial_extension_at_p(p_part(I,J,n,p),J,O);
+        vprintf IntermediateIdeals,1 : "IntermediateIdeals: %o ideals with trivial extension at p = %o\n",#part,p;
         if mr then
             part:=[ K : K in part | Valuation(Index(MultiplicatorRing(K),S),p) eq 0 ];
             if #part eq 0 then

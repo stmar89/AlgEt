@@ -550,8 +550,8 @@ intrinsic OverOrders(R::AlgEtQOrd : populateoo_in_oo:=false) -> SeqEnum[AlgEtQOr
             // The overorders of R are the sums of its overorders at each singular prime: see
             // local_overorders_fmt.
             oo_at_Ps:=[ OverOrdersAtPrime(R,P) : P in SingularPrimes(R) ];
-            vprintf OverOrders,2 : "P-overorders for each P %o\n",[#x : x in oo_at_Ps];
-            vprintf OverOrders,2 : "total number of overorders %o\n",&*[#x : x in oo_at_Ps];
+            vprintf OverOrders,1 : "P-overorders for each P %o\n",[#x : x in oo_at_Ps];
+            vprintf OverOrders,1 : "total number of overorders %o\n",&*[#x : x in oo_at_Ps];
             // all_sums_of_local_overorders uses that R is the first entry of each L_k
             assert forall{ x : x in oo_at_Ps | x[1] eq R };
             cs,sums:=all_sums_of_local_overorders(R,oo_at_Ps);
@@ -708,7 +708,10 @@ end intrinsic;
         A:=EtaleAlgebra(f); E:=EquationOrder(A);
         oo:=OverOrders(E);
         assert assigned A`MaximalOrder and IsIdentical(MaximalOrder(A),oo[#oo]);
-        assert IsMaximal(oo[#oo]) and #SingularPrimes(oo[#oo]) eq 0;
+        // IsMaximal(oo[#oo]) would only read the attributes set by OverOrders: the same order in a
+        // fresh algebra, where IsMaximal tests its primes without the maximal order
+        M,d:=ZBasisMatrix(oo[#oo]);
+        assert IsMaximal(Order(EtaleAlgebra(f),M,d));
         assert myHash(oo[#oo]) eq myHash(MaximalOrder(EtaleAlgebra(f)));
         assert forall{ S : S in oo | Index(oo[#oo],S) ge 1 and S subset oo[#oo] };
     end for;

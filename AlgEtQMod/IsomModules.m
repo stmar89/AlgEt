@@ -26,6 +26,11 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 /////////////////////////////////////////////////////
+// References cited in this file:
+// [ICM] S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101
+//       (2020).
+// [Mod] S. Marseglia, "Modules over orders, conjugacy classes of integral matrices, and abelian
+//       varieties over finite fields", Res. Number Theory 11 (2025).
 
 freeze;
 
@@ -38,16 +43,18 @@ import "PowerBass.m" : is_pure_power_internal;
 // Isomorphism Testing for modules
 //------------
 
-/// Given two modules I and J returns whether they are isomorphic. In the two special cases below, when they are isomorphic, it also returns an isomorphism, as a map from the universe algebra to itself sending I onto J; otherwise the second output is not assigned.
-/// The vararg UseSpecializedMethod (default true) triggers the use of specialized code in the following two special cases: when I and J are fractional ideals, or when they are modules in V over a Bass order S in K with V = K^s for some s.
-/// The vararg Method allows to choose if the isomorphism testing is done with "Magma", very slow, or with the Hecke/Nemo package for julia, which is much faster.
+/// Given two modules $I$ and $J$ over the same order $S$, in the same universe algebra $V$, returns whether they are isomorphic.
+/// The vararg `UseSpecializedMethod` (default `true`) triggers the use of specialized code in two special cases: when $I$ and $J$ are fractional ideals ($V$ is the algebra $K$ of $S$), or when $V = K^s$ for some $s$ and $S$ is a Bass order. In these two cases, when $I$ and $J$ are isomorphic, also an isomorphism is returned, as a map from $V$ to itself sending $I$ onto $J$; otherwise the second output is not assigned.
+/// In the general case, $I$ and $J$ are isomorphic if and only if the matrices of the multiplication by a primitive element of $K$ in $S$, with respect to $\mathbb{Z}$-bases of $I$ and $J$, are conjugate in $\mathrm{GL}_n(\mathbb{Z})$, where $n$ is the dimension of $V$ over $\mathbb{Q}$. See Theorem 4.1 of S. Marseglia, "Modules over orders, conjugacy classes of integral matrices, and abelian varieties over finite fields", Res. Number Theory 11 (2025).
+/// The vararg `Method` allows to choose if this conjugacy test is done with "Magma", very slow, or with the Hecke/Nemo package for julia, which is much faster.
 /// To use the latter option, install julia, add the package Hecke and build the package.
 /// Detailed instructions are provided in the example file in the GitHub repository.
-/// Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/" (the ".so" might be different according to your OS, according to the output of the julia command "Hecke.build()").
+/// `Method` should be of the form `"julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/"` (the `.so` might be different according to your OS, according to the output of the julia command `Hecke.build()`).
 intrinsic IsIsomorphic(I::AlgEtQMod,J::AlgEtQMod : Method:="Magma",UseSpecializedMethod:=true) -> BoolElt, Map
-{Given two modules I and J returns whether they are isomorphic. In the two special cases below, when they are isomorphic, it also returns an isomorphism, as a map from the universe algebra to itself sending I onto J; otherwise the second output is not assigned.
-The vararg UseSpecializedMethod (default true) triggers the use of specialized code in the following two special cases: when I and J are fractional ideals, or when they are modules in V over a Bass order S in K with V = K^s for some s.
-The vararg Method allows to choose if the isomorphism testing is done with "Magma", very slow, or with the Hecke/Nemo package for julia, which is much faster.
+{Given two modules I and J over the same order S, in the same universe algebra V, returns whether they are isomorphic.
+The vararg UseSpecializedMethod (default true) triggers the use of specialized code in two special cases: when I and J are fractional ideals (V is the algebra K of S), or when V = K^s for some s and S is a Bass order. In these two cases, when I and J are isomorphic, also an isomorphism is returned, as a map from V to itself sending I onto J; otherwise the second output is not assigned.
+In the general case, I and J are isomorphic if and only if the matrices of the multiplication by a primitive element of K in S, with respect to Z-bases of I and J, are conjugate in GL_n(Z), where n is the dimension of V over Q. See Theorem 4.1 of S. Marseglia, "Modules over orders, conjugacy classes of integral matrices, and abelian varieties over finite fields", Res. Number Theory 11 (2025).
+The vararg Method allows to choose if this conjugacy test is done with "Magma", very slow, or with the Hecke/Nemo package for julia, which is much faster.
 To use the latter option, install julia, add the package Hecke and build the package.
 Detailed instructions are provided in the example file in the GitHub repository.
 Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/" (the ".so" might be different according to your OS, according to the output of the julia command "Hecke.build()").}
@@ -94,10 +101,12 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/"
     pi:=m(pi);
     // pi is now a primitive element of K such that Z[pi] c S.
     
-    // Two Z[pi] modules are isomorphic iff the matrices representing
-    // multiplication by pi are Z-conjugate.
+    // Two S-modules are isomorphic if and only if they are isomorphic as Z[pi]-modules (an
+    // isomorphism extends to a K-linear map of V, since Q[pi]=K), that is, if and only if the
+    // matrices representing the multiplication by pi are Z-conjugate: [Mod, Theorem 4.1], which is
+    // [ICM, Theorem 8.1].
     // The Z-bases are not LLL-reduced first: on modules over Z+3O in a cubic field, AreGLConjugate
-    // was 43% slower with the LLL-reduced bases (ZBasisLLL).
+    // was slower with the LLL-reduced bases (ZBasisLLL).
     // The matrices of the multiplication by pi in the Z-bases of I and J (row i: the coordinates of
     // pi times the i-th element of the Z-basis), integral since pi is in S.
     matI:=crQZ(RepresentationMatrix(pi,I));
@@ -122,6 +131,8 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/"
             return false,_;
         end if;
     else //Method eq "julia ...."
+        // the julia script tests the conjugacy with the algorithm of Bley, Hofmann and Johnston,
+        // implemented in Hecke: see [Mod, Remark 3.8]
         ID:=&cat[ Sprint(Random(0,9)) : i in [1..20] ];
         file:="tmp_" cat ID cat ".txt";
         str:=Sprintf("[\n%o,\n%o\n]\n", Eltseq(matI),Eltseq(matJ));
@@ -149,15 +160,17 @@ end intrinsic;
 // Isomorphism Classes for modules
 //------------
 
-/// Given an order R in some AlgEtQ K, where K acts on some V, by m:K->V, returns representatives of the isomorphism classes of the R-module lattices in V.
-/// The vararg UseSpecializedMethod (default true) triggers the use of specialized code in the following two special cases: when K=V by using IdealClassMonoid, or when V = K^s for some s and R is Bass, by using IsomorphismClassesOverBassOrder.
-/// The vararg Method allows to choose if the isomorphism testing is done with "Magma", very slow, or with the Hecke/Nemo package for julia, which is much faster.
+/// Given an order $R$ in an étale algebra $K$ and the natural action $m:K\to V$ of $K$ on an étale algebra $V$ (see `NaturalAction`), returns representatives of the isomorphism classes of the $R$-module lattices in $V$.
+/// The vararg `UseSpecializedMethod` (default `true`) triggers the use of specialized code in the following two special cases: when $K=V$ by using `IdealClassMonoid`, or when $V = K^s$ for some $s$ and $R$ is Bass, by using `IsomorphismClassesOverBassOrder`.
+/// In the general case, the classes are computed with Algorithm 3.5 of S. Marseglia, "Modules over orders, conjugacy classes of integral matrices, and abelian varieties over finite fields", Res. Number Theory 11 (2025).
+/// The vararg `Method` allows to choose if the isomorphism testing is done with "Magma", very slow, or with the Hecke/Nemo package for julia, which is much faster.
 /// To use the latter option, install julia, add the package Hecke and build the package.
 /// Detailed instructions are provided in the example file in the GitHub repository.
-/// Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/" (the ".so" might be different according to your OS, according to the output of the julia command "Hecke.build()").
+/// `Method` should be of the form `"julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/"` (the `.so` might be different according to your OS, according to the output of the julia command `Hecke.build()`).
 intrinsic IsomorphismClasses(R::AlgEtQOrd,m::Map : Method:="Magma", UseSpecializedMethod:=true) -> SeqEnum[AlgEtQMod]
-{Given an order R in some AlgEtQ K, where K acts on some V, by m:K->V, returns representatives of the isomorphism classes of the R-module lattices in V.
+{Given an order R in an étale algebra K and the natural action m:K->V of K on an étale algebra V (see NaturalAction), returns representatives of the isomorphism classes of the R-module lattices in V.
 The vararg UseSpecializedMethod (default true) triggers the use of specialized code in the following two special cases: when K=V by using IdealClassMonoid, or when V = K^s for some s and R is Bass, by using IsomorphismClassesOverBassOrder.
+In the general case, the classes are computed with Algorithm 3.5 of S. Marseglia, "Modules over orders, conjugacy classes of integral matrices, and abelian varieties over finite fields", Res. Number Theory 11 (2025).
 The vararg Method allows to choose if the isomorphism testing is done with "Magma", very slow, or with the Hecke/Nemo package for julia, which is much faster.
 To use the latter option, install julia, add the package Hecke and build the package.
 Detailed instructions are provided in the example file in the GitHub repository.
@@ -180,6 +193,11 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/"
         end if;
     end if;
 
+    // The general case: [Mod, Algorithm 3.5]. By [Mod, Theorem 3.2], every class has a
+    // representative M with f*N c M c N and M*O=N, where N is one of the O-modules
+    // O1^(s1-1)+I1 + ... + On^(sn-1)+In, for I=I1+...+In in Pic(O), and f is the conductor of R.
+    // The candidates for I=O (between Mff and MO below) are sieved, and then sent to the other
+    // classes of Pic(O) by the isomorphisms of [Mod, Lemma 3.4].
     V:=Codomain(m);
     K:=Domain(m);
     pi:=PrimitiveElement(K);
@@ -207,11 +225,13 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/"
     vprint IsomModules,1 : "candidates:";
     vtime IsomModules,1 : candidates:=IntermediateModulesWithTrivialExtension(MO,Mff,O);
     // candidates contains all representatives of the isomorphism classes of modules whose
-    // O-extension is the trivial Steinitz class.
+    // O-extension is the trivial Steinitz class: [Mod, Algorithm 3.5, Step (4)].
     vprint IsomModules,1 : #candidates;
     classes:=[]; // the final output
 
-    // now we sieve out a minimal set of representatives of the isomorphism classes from candidates.
+    // now we sieve out a minimal set of representatives of the isomorphism classes from candidates:
+    // [Mod, Algorithm 3.5, Step (6)]; with julia, by the algorithm of Bley, Hofmann and Johnston,
+    // see [Mod, Remark 3.8].
     if Method eq "Magma" then
         classes_O:=[];
         for M in candidates do
@@ -239,6 +259,7 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/"
     end if;
     assert2 forall{i:i,j in [1..#classes_O]|(i eq j) eq IsIsomorphic(classes_O[i],classes_O[j])};
 
+    // [Mod, Algorithm 3.5, Steps (2) and (8)]
     PO,pO:=PicardGroup(O);
     for g in PO do
         if g eq Zero(PO) then
@@ -264,7 +285,7 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/"
             ik:=map<V->V | x:->x*e >;
             // ik induces the isomorphism between (O1^s1 + ... + On^sn)/(f1^s1 + ... + fn^sn),
             // and (O1^(s1-1)+I1 + ... + On^(sn-1)+In)/(f1^(s1-1)+f1I1 + ... + fn^(sn-1)+fnIn),
-            // where Ik = I1 + .... + In.
+            // where Ik = I1 + .... + In: [Mod, Lemma 3.4(i)].
             classes_k:=[ Module(R,m, [ik(z) : z in ZBasis(M)] cat zbMffIk ) : M in classes_O];
             assert2 forall{i:i,j in [1..#classes_k]|(i eq j) eq IsIsomorphic(classes_k[i],classes_k[j])};
         end if;

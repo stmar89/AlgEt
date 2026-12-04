@@ -77,27 +77,24 @@ end intrinsic;
 // Access attributes
 //------------
 
-/// Returns the étale algebra to which the entries of the matrix belong.
 intrinsic Universe(x::AlgEtQMtrx) -> AlgEtQ
 {Returns the étale algebra to which the entries of the matrix belong.}
   return x`Universe;
 end intrinsic;
 
-/// Returns the number of rows of the matrix.
 intrinsic NumberOfRows(x::AlgEtQMtrx) -> RngIntElt
 {Returns the number of rows of the matrix.}
   return x`NumberOfRows;
 end intrinsic;
 
-/// Returns the number of columns of the matrix.
 intrinsic NumberOfColumns(x::AlgEtQMtrx) -> RngIntElt
 {Returns the number of columns of the matrix.}
   return x`NumberOfColumns;
 end intrinsic;
 
-/// Returns the tuple of components of x. If x is defined over K=K1x...xKn with each Ki a number field, the ith component is a matrix over Ki.
+/// Returns the tuple of components of $x$. If $x$ is defined over $K=K_1\times\cdots\times K_n$ with each $K_i$ a number field, the $i$-th component is a matrix over $K_i$.
 intrinsic Components(x::AlgEtQMtrx) -> Tup
-{Returns the tuple of components of x. If x is defined over K=K1x...xKn with each Ki a number field, the ith component is a matrix over Ki.}
+{Returns the tuple of components of x. If x is defined over K=K1x...xKn with each Ki a number field, the i-th component is a matrix over Ki.}
     if not assigned x`Components then
         assert assigned x`Entries and assigned x`Universe;
         entries:=Entries(x);
@@ -110,7 +107,6 @@ intrinsic Components(x::AlgEtQMtrx) -> Tup
     return x`Components;
 end intrinsic;
 
-/// Returns a sequence of sequences containing the entries of the matrix.
 intrinsic Entries(x::AlgEtQMtrx) -> SeqEnum[SeqEnum[AlgEtQElt]]
 {Returns a sequence of sequences containing the entries of the matrix.}
     if not assigned x`Entries then
@@ -126,7 +122,7 @@ end intrinsic;
 // Creation
 //------------
 
-/// Given a sequence of s sequences of r elements of an étale algebra, it returns the corresponding sxr matrix.
+/// Given a sequence of $s$ sequences of $r$ elements of an étale algebra, it returns the corresponding $s\times r$ matrix.
 intrinsic Matrix(entries::SeqEnum[SeqEnum[AlgEtQElt]]) -> AlgEtQMtrx
 {Given a sequence of s sequences of r elements of an étale algebra, it returns the corresponding sxr matrix.}
     require #entries gt 0 : "The sequence of entries must be non-empty.";
@@ -140,9 +136,9 @@ intrinsic Matrix(entries::SeqEnum[SeqEnum[AlgEtQElt]]) -> AlgEtQMtrx
     return x;
 end intrinsic;
 
-/// Given a sequence of sxr elements of an étale algebra, it returns the corresponding sxr matrix.
+/// Given integers $s$ and $r$ and a sequence $Q$ of $s\cdot r$ elements of an étale algebra, it returns the corresponding $s\times r$ matrix, filled row by row.
 intrinsic Matrix(s::RngIntElt, r::RngIntElt, Q::SeqEnum[AlgEtQElt]) -> AlgEtQMtrx
-{Given a sequence of sxr elements of an étale algebra, it returns the corresponding sxr matrix.}
+{Given integers s and r and a sequence Q of s*r elements of an étale algebra, it returns the corresponding sxr matrix, filled row by row.}
     require s*r eq #Q: "The number of entries of Q must be s*r.";
     Q:=Partition(Q,r);
     assert #Q eq s;
@@ -164,7 +160,6 @@ CreateMtrxFromComponents:=function(A,comp)
     return x;
 end function;
 
-/// Given a sequence of elements of an étale algebra, it returns the corresponding diagonal matrix.
 intrinsic DiagonalMatrix(Q::SeqEnum[AlgEtQElt]) -> AlgEtQMtrx
 {Given a sequence of elements of an étale algebra, it returns the corresponding diagonal matrix.}
     A:=Algebra(Q[1]);
@@ -178,13 +173,11 @@ end intrinsic;
 // Access, Rows, Columns, Transpose
 //------------
 
-/// Returns the sequence of rows.
 intrinsic Rows(x::AlgEtQMtrx) -> SeqEnum[SeqEnum[AlgEtQElt]]
 {Returns the sequence of rows.}
     return Entries(x);
 end intrinsic;
 
-/// Returns the sequence of columns.
 intrinsic Columns(x::AlgEtQMtrx) -> SeqEnum[SeqEnum[AlgEtQElt]]
 {Returns the sequence of columns.}
     en:=Entries(x);
@@ -192,13 +185,11 @@ intrinsic Columns(x::AlgEtQMtrx) -> SeqEnum[SeqEnum[AlgEtQElt]]
     return en;
 end intrinsic;
 
-/// Returns the transpose matrix.
 intrinsic Transpose(x::AlgEtQMtrx) -> AlgEtQMtrx
 {Returns the transpose matrix.}
     return Matrix(Columns(x));
 end intrinsic;
 
-/// Returns whether the matrix is a square matrix.
 intrinsic IsSquareMatrix(x::AlgEtQMtrx) -> BoolElt
 {Returns whether the matrix is a square matrix.}
   return NumberOfRows(x) eq NumberOfColumns(x);
@@ -208,44 +199,43 @@ end intrinsic;
 // Basic and Random elements
 //------------
 
-/// Returns the scalar matrix s*I where I is the nxn identity matrix.
+/// Returns the scalar matrix $sI$, where $I$ is the $n\times n$ identity matrix.
 intrinsic ScalarMatrix(n::RngIntElt,s::AlgEtQElt) -> AlgEtQMtrx
-{Returns the scalar matrix s*I where I is the nxn identity matrix.}
+{Returns the scalar matrix s*I, where I is the nxn identity matrix.}
     Q:=[ s : i in [1..n] ];
     return DiagonalMatrix(Q);
 end intrinsic;
 
-/// Returns the nxn identity matrix over the étale algebra A.
+/// Returns the $n\times n$ identity matrix over the étale algebra $A$.
 intrinsic IdentityMatrix(A::AlgEtQ, n::RngIntElt) -> AlgEtQMtrx
 {Returns the nxn identity matrix over the étale algebra A.}
     u:=One(A);
     return ScalarMatrix(n,u);
 end intrinsic;
 
-/// Returns the nxn zero matrix over the étale algebra A.
+/// Returns the $n\times n$ zero matrix over the étale algebra $A$.
 intrinsic ZeroMatrix(A::AlgEtQ, n::RngIntElt) -> AlgEtQMtrx
 {Returns the nxn zero matrix over the étale algebra A.}
     u:=Zero(A);
     return ScalarMatrix(n,u);
 end intrinsic;
 
-/// Returns a random sxr matrix over the étale algebra A, with coefficients bounded by the VarArg bd.
+/// Returns a random $s\times r$ matrix over the étale algebra $A$, with coefficients bounded by the vararg `bd`.
 intrinsic RandomMatrix(A::AlgEtQ, s::RngIntElt, r::RngIntElt : bd:=3) -> AlgEtQMtrx
-{Returns a random sxr matrix over the étale algebra A, with coefficients bounded by the VarArg bd.}
+{Returns a random sxr matrix over the étale algebra A, with coefficients bounded by the vararg bd.}
     Q:=[ [ Random(A,bd) : j in [1..r] ] : i in [1..s] ];
     return Matrix(Q);
 end intrinsic;
 
-/// Returns a random square nxn matrix over the étale algebra A, with coefficients bounded by the VarArg bd.
+/// Returns a random square $n\times n$ matrix over the étale algebra $A$, with coefficients bounded by the vararg `bd`.
 intrinsic RandomMatrix(A::AlgEtQ, n::RngIntElt : bd:=3) -> AlgEtQMtrx
-{Returns a random square nxn matrix over the étale algebra A, with coefficients bounded by the VarArg bd.}
+{Returns a random square nxn matrix over the étale algebra A, with coefficients bounded by the vararg bd.}
     return RandomMatrix(A,n,n : bd:=bd);
 end intrinsic;
 
 //------------
 // IsInvertible, Rank, Trace and Determinant
 //------------
-/// Returns whether the matrix is invertible and, if so, it returns also the inverse.
 intrinsic IsInvertible(x::AlgEtQMtrx) -> BoolElt,AlgEtQMtrx
 {Returns whether the matrix is invertible and, if so, it returns also the inverse.}
     if not IsSquareMatrix(x) then
@@ -266,21 +256,21 @@ intrinsic IsInvertible(x::AlgEtQMtrx) -> BoolElt,AlgEtQMtrx
     return true,CreateMtrxFromComponents(A,x_inv);
 end intrinsic;
 
-/// The rank of x, which is defined as the minimum of the ranks of its components.
+/// Returns the rank of $x$, defined as the minimum of the ranks of its components.
 intrinsic Rank(x::AlgEtQMtrx) -> RngIntElt
-{The rank of x, which is defined as the minimum of the ranks of its components.}
+{Returns the rank of x, defined as the minimum of the ranks of its components.}
     m:=Min([Rank(c) : c in Components(x)]);
     return m;
 end intrinsic;
 
-/// Returns the trace of the square matrix x.
+/// Returns the trace of the square matrix $x$.
 intrinsic Trace(x::AlgEtQMtrx) -> AlgEtQElt
 {Returns the trace of the square matrix x.}
     A:=Universe(x);
     return A!<Trace(c) : c in Components(x)>;
 end intrinsic;
 
-/// Returns the determinant of the square matrix x.
+/// Returns the determinant of the square matrix $x$.
 intrinsic Determinant(x::AlgEtQMtrx) -> AlgEtQElt
 {Returns the determinant of the square matrix x.}
     A:=Universe(x);
@@ -292,9 +282,9 @@ end intrinsic;
 //------------
 
 // eq 
-/// Is x1=x2 ? Matrices of different sizes are not equal.
+/// Returns whether $x_1=x_2$. Matrices of different sizes are not equal.
 intrinsic 'eq'(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> BoolElt
-{Is x1=x2 ? Matrices of different sizes are not equal.}
+{Returns whether x1=x2. Matrices of different sizes are not equal.}
     A:=Universe(x1);
     require A cmpeq Universe(x2): "The matrices must be defined over the same algebra.";
     // Matrices of different sizes are different. Magma's own matrices of different sizes cannot be
@@ -313,7 +303,6 @@ intrinsic 'eq'(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> BoolElt
     end if;
 end intrinsic;
 
-/// Returns a hash value of the matrix, computed from the rational coordinates of its components, so that equal matrices have the same hash value. The value is stored in the attribute `HashValue`. Magma uses it to build sets, indexed sets and associative arrays of matrices: only matrices with the same hash value are compared with `eq`. Different matrices might have the same hash value: this only costs an extra comparison.
 intrinsic Hash(x::AlgEtQMtrx) -> RngIntElt
 {Returns a hash value of the matrix, computed from the rational coordinates of its components, so that equal matrices have the same hash value. The value is stored in the attribute HashValue. Magma uses it to build sets, indexed sets and associative arrays of matrices: only matrices with the same hash value are compared with eq. Different matrices might have the same hash value: this only costs an extra comparison.}
     if not assigned x`HashValue then
@@ -333,9 +322,9 @@ end intrinsic;
 // +
 // The operations on two or more matrices check the sizes first (also -, *, &+ and &* below):
 // otherwise the error comes from the components, e.g. "Arguments are not compatible".
-/// x1+x2.
+/// Returns the sum $x_1+x_2$.
 intrinsic '+'(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> AlgEtQMtrx
-{x1+x2.}
+{Returns the sum x1+x2.}
     A:=Universe(x1);
     require A cmpeq Universe(x2): "The matrices must be defined over the same algebra.";
     require NumberOfRows(x1) eq NumberOfRows(x2) and NumberOfColumns(x1) eq NumberOfColumns(x2) : "The matrices must have the same size.";
@@ -345,16 +334,16 @@ intrinsic '+'(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> AlgEtQMtrx
 end intrinsic;
 
 // -
-/// -x1.
+/// Returns $-x_1$.
 intrinsic '-'(x1::AlgEtQMtrx) -> AlgEtQMtrx
-{-x1.}
+{Returns -x1.}
     A:=Universe(x1);
     return CreateMtrxFromComponents(A,<-c : c in Components(x1)>);
 end intrinsic;
 
-/// x1-x2.
+/// Returns the difference $x_1-x_2$.
 intrinsic '-'(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> AlgEtQMtrx
-{x1-x2.}
+{Returns the difference x1-x2.}
     A:=Universe(x1);
     require A cmpeq Universe(x2): "The matrices must be defined over the same algebra.";
     require NumberOfRows(x1) eq NumberOfRows(x2) and NumberOfColumns(x1) eq NumberOfColumns(x2) : "The matrices must have the same size.";
@@ -364,9 +353,9 @@ intrinsic '-'(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> AlgEtQMtrx
 end intrinsic;
 
 // *
-/// x1*x2.
+/// Returns the product $x_1x_2$.
 intrinsic '*'(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> AlgEtQMtrx
-{x1*x2.}
+{Returns the product x1*x2.}
     A:=Universe(x1);
     require A cmpeq Universe(x2): "The matrices must be defined over the same algebra.";
     require NumberOfColumns(x1) eq NumberOfRows(x2) : "The number of columns of x1 must be the number of rows of x2.";
@@ -375,9 +364,9 @@ intrinsic '*'(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> AlgEtQMtrx
     return CreateMtrxFromComponents(A,<comp1[i]*comp2[i] : i in [1..#comp1]> );
 end intrinsic;
 
-/// x1*x2.
+/// Returns the product $x_1x_2$.
 intrinsic '*'(x1::.,x2::AlgEtQMtrx) -> AlgEtQMtrx
-{x1*x2.}
+{Returns the product x1*x2.}
     bool,x1:=IsCoercible(Universe(x2),x1);
     require bool : "The factor x1 must be coercible into the algebra of x2.";
     comp1:=Components(x1);
@@ -385,9 +374,9 @@ intrinsic '*'(x1::.,x2::AlgEtQMtrx) -> AlgEtQMtrx
     return CreateMtrxFromComponents(Universe(x2),<comp1[i]*comp2[i] : i in [1..#comp1]> );
 end intrinsic;
 
-/// x1*x2.
+/// Returns the product $x_1x_2$.
 intrinsic '*'(x1::AlgEtQMtrx,x2::.) -> AlgEtQMtrx
-{x1*x2.}
+{Returns the product x1*x2.}
     bool,x2:=IsCoercible(Universe(x1),x2);
     require bool : "The factor x2 must be coercible into the algebra of x1.";
     comp1:=Components(x1);
@@ -398,9 +387,9 @@ end intrinsic;
 // The next two are needed: without them, a*M and M*a with a::AlgEtQElt are dispatched to the
 // intrinsics '*'(x1::AlgEtQElt,x2::.) and '*'(x1::.,x2::AlgEtQElt) of Elt.m, which try to coerce
 // the matrix into the algebra.
-/// x1*x2.
+/// Returns the product $x_1x_2$.
 intrinsic '*'(x1::AlgEtQElt,x2::AlgEtQMtrx) -> AlgEtQMtrx
-{x1*x2.}
+{Returns the product x1*x2.}
     bool,x1:=IsCoercible(Universe(x2),x1);
     require bool : "The factor x1 must be coercible into the algebra of x2.";
     comp1:=Components(x1);
@@ -408,9 +397,9 @@ intrinsic '*'(x1::AlgEtQElt,x2::AlgEtQMtrx) -> AlgEtQMtrx
     return CreateMtrxFromComponents(Universe(x2),<comp1[i]*comp2[i] : i in [1..#comp1]> );
 end intrinsic;
 
-/// x1*x2.
+/// Returns the product $x_1x_2$.
 intrinsic '*'(x1::AlgEtQMtrx,x2::AlgEtQElt) -> AlgEtQMtrx
-{x1*x2.}
+{Returns the product x1*x2.}
     bool,x2:=IsCoercible(Universe(x1),x2);
     require bool : "The factor x2 must be coercible into the algebra of x1.";
     comp1:=Components(x1);
@@ -418,33 +407,33 @@ intrinsic '*'(x1::AlgEtQMtrx,x2::AlgEtQElt) -> AlgEtQMtrx
     return CreateMtrxFromComponents(Universe(x1),<comp1[i]*comp2[i] : i in [1..#comp1]> );
 end intrinsic;
 
-/// x1*x2.
+/// Returns the product $x_1x_2$.
 intrinsic '*'(x1::RngIntElt,x2::AlgEtQMtrx) -> AlgEtQMtrx
-{x1*x2.}
+{Returns the product x1*x2.}
     return CreateMtrxFromComponents(Universe(x2),<x1*c : c in Components(x2)>);
 end intrinsic;
 
-/// x1*x2.
+/// Returns the product $x_1x_2$.
 intrinsic '*'(x1::FldRatElt,x2::AlgEtQMtrx) -> AlgEtQMtrx
-{x1*x2.}
+{Returns the product x1*x2.}
     return CreateMtrxFromComponents(Universe(x2),<x1*c : c in Components(x2)>);
 end intrinsic;
 
-/// x1*x2.
+/// Returns the product $x_1x_2$.
 intrinsic '*'(x1::AlgEtQMtrx,x2::RngIntElt) -> AlgEtQMtrx
-{x1*x2.}
+{Returns the product x1*x2.}
     return CreateMtrxFromComponents(Universe(x1),<c*x2 : c in Components(x1)>);
 end intrinsic;
 
-/// x1*x2.
+/// Returns the product $x_1x_2$.
 intrinsic '*'(x1::AlgEtQMtrx,x2::FldRatElt) -> AlgEtQMtrx
-{x1*x2.}
+{Returns the product x1*x2.}
     return CreateMtrxFromComponents(Universe(x1),<c*x2 : c in Components(x1)>);
 end intrinsic;
 
-/// x^n.
+/// Returns $x^n$. If $n$ is negative, then $x$ must be invertible.
 intrinsic '^'(x::AlgEtQMtrx,n::RngIntElt) -> AlgEtQMtrx
-{x^n.}
+{Returns x^n. If n is negative, then x must be invertible.}
     A:=Universe(x);
     require IsSquareMatrix(x) : "The matrix must be square.";
     if n eq 0 then
@@ -473,7 +462,6 @@ end intrinsic;
 // Sums and Products of sequences
 //------------
 
-/// Given a sequence of AlgEtQMtrx returns the sum of the matrices.
 intrinsic '&+'(seq::SeqEnum[AlgEtQMtrx]) -> AlgEtQMtrx
 {Given a sequence of AlgEtQMtrx returns the sum of the matrices.}
     require #seq ne 0 : "The sequence must be non-empty.";
@@ -489,7 +477,6 @@ intrinsic '&+'(seq::SeqEnum[AlgEtQMtrx]) -> AlgEtQMtrx
     return out;
 end intrinsic;
 
-/// Given a sequence of AlgEtQMtrx returns the product of the matrices.
 intrinsic '&*'(seq::SeqEnum[AlgEtQMtrx]) -> AlgEtQMtrx
 {Given a sequence of AlgEtQMtrx returns the product of the matrices.}
     require #seq ne 0 : "The sequence must be non-empty.";
@@ -515,7 +502,7 @@ end intrinsic;
 // InsertBlock
 //------------
 
-/// Returns the matrix obtained by inserting the matrix y in x at position [i,j].
+/// Returns the matrix obtained by inserting the matrix $y$ in $x$ at position $[i,j]$.
 intrinsic InsertBlock(x::AlgEtQMtrx,y::AlgEtQMtrx,i::RngIntElt,j::RngIntElt) -> AlgEtQMtrx
 {Returns the matrix obtained by inserting the matrix y in x at position [i,j].}
     A:=Universe(x);
@@ -531,9 +518,9 @@ end intrinsic;
 // Solution
 //------------
 
-/// Returns a solution V to the system V.x=y.
+/// Returns a solution $V$ of the system $V\cdot x=y$.
 intrinsic Solution(x::AlgEtQMtrx,y::AlgEtQMtrx)->AlgEtQMtrx
-{Returns a solution V to the system V.x=y.}
+{Returns a solution V of the system V*x=y.}
     A:=Universe(x);
     require Universe(y) cmpeq A : "The matrices must be defined over the same algebra.";
     N:=#Components(x);

@@ -28,30 +28,37 @@ freeze;
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 /////////////////////////////////////////////////////
+// References cited in this file:
+// [ICM] S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101
+//       (2020).
+// [Mod] S. Marseglia, "Modules over orders, conjugacy classes of integral matrices, and abelian
+//       varieties over finite fields", Res. Number Theory 11 (2025).
 
 declare verbose PowerBass, 1;
 
 import "../AlgEtQ/Lattices.m" : crQZ, crZQ, Columns, hnf, MatrixAtoQ, MatrixQtoA, zb_from_dM,
                                 hnf_from_hash;
 
-/* 
+/*
     Let M be an S-module in the K-algebra V.
-    Assume that V is a 'pure-power' of K, that is, V = K^s for some positive integer s.
-    If S is a Bass order then there are elements e1,...,es in M and fractional S-ideals I1,...,Is such that
-    M = I1*e1 + ... + Is*es (direct sum).
-    
-    Relabel the fractional ideals such that
-    (I1:I1) c (I2:I2) c ... c (Is:Is) [ the inclusion don't need to be strict ]
-    Set Si:=(Ii:Ii).
-    Then the S-isomorphism class of M is uniquely determined by the the tuple of orders (S1,...,Ss) and 
-    the isomorphism class of the 'Steinitz class' I1*...*Is, which is an Ss-ideal.
-    This a theorem of Bass.
+    Assume that V is a 'pure power' of K, that is, V = K^s for some positive integer s.
+    If S is a Bass order then there are elements e1,...,es of V and fractional S-ideals I1,...,Is
+    such that M = I1*e1 + ... + Is*es (direct sum).
 
-    In this package, we include functionalities to determine
+    Relabel the fractional ideals such that
+    (I1:I1) c (I2:I2) c ... c (Is:Is) [ the inclusions need not be strict ].
+    Set Si:=(Ii:Ii).
+    Then the S-isomorphism class of M is uniquely determined by the tuple of orders (S1,...,Ss) and
+    the isomorphism class of the 'Steinitz class' I1*...*Is, which is an Ss-ideal.
+    This classification is due to Bass and to Borevič-Faddeev, see [Mod, Section 1.3], and it is
+    stated in [ICM, Corollary 8.2(b)] for S = Z[x]/(f).
+
+    In this file, we include functionalities to determine
     - if an S-module M has a 'Bass decomposition'
     - the Bass decomposition
     - the Steinitz class
-    - the module M' in 'standard form' S1*e1+...+Ss*es where Si are overorders of S for i=1,..,s-1 and Ss is a fractional ideal
+    - the module M' in 'standard form' S1*e1+...+Ss*es where Si are overorders of S for
+      i=1,..,s-1 and Ss is a fractional ideal
     - all isomorphism classes
 */
 
@@ -84,7 +91,7 @@ declare attributes AlgEtQ : PurePowerData;
 
 is_pure_power_compute:=function(m)
 //Given a m:K->V module returns whether V is isomorphic to K^r, for some r, and, if so, also a
-//sequence of elements of V which are the r distinct copies if 1_K in V and an isomorphism K^r->V,
+//sequence of elements of V which are the r distinct copies of 1_K in V and an isomorphism K^r->V,
 //together with embeddings K->Kr and projections Kr->K.
     K:=Domain(m);
     V:=Codomain(m);
@@ -97,10 +104,10 @@ is_pure_power_compute:=function(m)
     Knf:=[ DefiningPolynomial(L) : L in Components(K) ];
     Vnf:=[ DefiningPolynomial(L) : L in Components(V) ];
     if not #Seqset(Knf) eq #Components(K) then
-        error "The number fields defining K are not distinct";
+        error "The number fields defining K are not distinct.";
     end if;
     if not Seqset(Knf) eq Seqset(Vnf) then
-        error "There is no componentwise diagonal action of K on V";
+        error "There is no componentwise diagonal action of K on V.";
     end if;
     ind:=[ Index(Knf,fV) : fV in Vnf]; // there is only one index in Knf for each fV since 
                                        // Knf is a product of distinct number fields
@@ -185,8 +192,9 @@ end function;
 // Multiplicator Ring
 // ------------------- //
 
+/// Given a module $M$ over an order $R$, returns the biggest overorder $S$ of $R$ such that $SM=M$, that is, the multiplicator ring of $M$.
 intrinsic compute_multiplicator_overorder(M::AlgEtQMod)->AlgEtQOrd
-{given an AlgEtQMod over the order R, it returns the biggest overorder S of R such that S*M=M}
+{Given a module M over an order R, returns the biggest overorder S of R such that S*M=M, that is, the multiplicator ring of M.}
     if not assigned M`multiplicator_overorder then
         if assigned M`DirectSumRep then
             mult_rings:=[ MultiplicatorRing(J[1]) : J in M`DirectSumRep ];
@@ -241,10 +249,10 @@ bass_factor:=function(gens_input,Rg,mAgs,embs,projs)
     // Let u be a unit of Ags. Write Ags = Ag*u + B where B is isomorphic to Ag^(s-1).
     // Let p_u be the projection along u defined by sending x*u+b (with x in Ag and b in B) to x.
     //
-    // We need a generators u from gens such that th fractional Rg-ideal J:=p_u(M) satisfies
+    // We need a generator u from gens such that the fractional Rg-ideal J:=p_u(M) satisfies
     // (J:J)=T. If no u in gens satisfies this property, we act with a matrix rU in GL_ns(Z) on
     // gens, so that the obtained set also has Zspan M, until we find one.
-    // An element u with the property above exists in M, by a Theorem of Bass.
+    // An element u with the property above exists in M, by a theorem of Bass.
     //
     // TODO It would be nice to find a deterministic method.
     k1:=1;
@@ -336,14 +344,15 @@ bass_factor:=function(gens_input,Rg,mAgs,embs,projs)
     return J,v,gens_M0;
 end function;
 
+/// Given an $R$-module $M$ in $V=K^s$, where $K$ is the algebra of $R$, returns a sequence of pairs $\langle J_i,v_i\rangle$, where $J_i$ is a fractional $R$-ideal and $v_i:K\to V$, such that $M = J_1v_1(1)\oplus\cdots\oplus J_sv_s(1)$. Also $(J_i:J_i)\subseteq(J_{i+1}:J_{i+1})$. The order $R$ must be Bass when $s>1$.
 intrinsic DirectSumRepresentation(M::AlgEtQMod)->SeqEnum[Tup]
-{Given an R-module M in V=K^s, with R Bass, it returns a sequence of pairs <J,m> where J is a fractional R ideal and m:Algebra(R)->UniverseAlgebra, such that M =  J1*m1(One(R))+...+Js*ms(One(R)) where the sum is direct. Also (Ji:Ji) subseteq (Ji+1:Ji+1).}
+{Given an R-module M in V=K^s, where K is the algebra of R, returns a sequence of pairs <J,v> where J is a fractional R-ideal and v:K->V, such that M = J1*v1(1)+...+Js*vs(1), where the sum is direct. Also (Ji:Ji) subseteq (Ji+1:Ji+1). The order R must be Bass when s>1.}
     if not assigned M`DirectSumRep then    
         UA,mR:=UniverseAlgebra(M);
         Rg:=Order(M);
         // AGstoUA:Ags^s->UA isomorphism
         is_pure_power,ones,AgstoUA,embs,projs:=is_pure_power_internal(mR);
-        require is_pure_power : "The universe algebra is not of the form K^r.";
+        require is_pure_power : "The universe algebra must be of the form K^r.";
         Ags:=Domain(AgstoUA);
         Ag:=Algebra(Rg);
         n:=Dimension(Ag);
@@ -373,7 +382,7 @@ intrinsic DirectSumRepresentation(M::AlgEtQMod)->SeqEnum[Tup]
                 assert #gens_I0 eq rank*n;
                 // Assume that rk_Rg(<gens_loop>_Z) = r.
                 // Then rk_Rg(<gens_I0>_Z) = r-1.
-                // he next run of bass_factor should happen in Ag^(r-1), appropriately embedded is
+                // The next run of bass_factor should happen in Ag^(r-1), appropriately embedded in
                 // Ag^s, where s=rk_Rg(M).
                 if rank ge 1 then  
                     mI0:=Matrix([[p(g):p in projs_loop]:g in gens_I0]);
@@ -436,7 +445,7 @@ intrinsic DirectSumRepresentation(M::AlgEtQMod)->SeqEnum[Tup]
             end if;
             M`DirectSumRep:=[<Ideal(Rg,zbM),mR>];
         else
-            error "implemented only for the squarefree or power-of-bass case";
+            error "Only implemented for the squarefree or power-of-Bass case.";
         end if;
     end if;
     return M`DirectSumRep;
@@ -460,7 +469,8 @@ chains_of_overorders:=procedure(r,~chain,~all_chains)
 end procedure;
 
 direct_sums_overorders:=function(R,r)
-//given a (Bass) order R and a rank r, it returns all sequences S_1,..,S_r where R\subseteq S_i
+// Given a (Bass) order R and a rank r, returns all the chains S_1 c S_2 c ... c S_r of overorders
+// of R, as a tuple of tuples
 	choo:=<>;
 	oo:=OverOrders(R);
 	for S in oo do
@@ -470,25 +480,31 @@ direct_sums_overorders:=function(R,r)
 	return choo;
 end function;
 
+/// Given a Bass order $R$ and a positive integer $r$, returns representatives of all the isomorphism classes of the torsion-free $R$-modules of rank $r$, as $R$-module lattices in $K^r$, where $K$ is the algebra of $R$. See Corollary 8.2(b) of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).
 intrinsic IsomorphismClassesOverBassOrder(R::AlgEtQOrd, r::RngIntElt)->SeqEnum[AlgEtQMod]
-{Given a Bass order R and a rank r, it returns representatives of all the isomorphism classes of torsion-free R modules of rank r.}
-	require r gt 0 : "the second input must be a positive integer";  
+{Given a Bass order R and a positive integer r, returns representatives of all the isomorphism classes of the torsion-free R-modules of rank r, as R-module lattices in K^r, where K is the algebra of R. See Corollary 8.2(b) of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).}
+	require r gt 0 : "The rank r must be a positive integer.";  
     Kis:=Components(Algebra(R));
     V:=EtaleAlgebra([Kis[j] : i in [1..r] , j in [1..#Kis]]); // V=K^r
     map:=NaturalAction(Algebra(R),V);
 	return IsomorphismClassesOverBassOrder(R,map);
 end intrinsic;
 
+/// Given a Bass order $R$ and a map `map` $:K\to U$, where $K$ is the algebra of $R$, returns representatives of all the isomorphism classes of the $R$-module lattices in $U$. We need $U$ to be isomorphic to a power of $K$. See Corollary 8.2(b) of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).
 intrinsic IsomorphismClassesOverBassOrder(R::AlgEtQOrd, map::Map )->SeqEnum[AlgEtQMod]
-{Given a Bass order R and a map:Algebra(R)->UA, it returns representatives of all the isomorphism classes of torsion-free R modules inside R. We need UA to be isomorphic to a power of Algebra(R).}
+{Given a Bass order R and a map:K->U, where K is the algebra of R, returns representatives of all the isomorphism classes of the R-module lattices in U. We need U to be isomorphic to a power of K. See Corollary 8.2(b) of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).}
     is_pure_power,ones:=is_pure_power_internal(map);
-    require is_pure_power : "The universe algebra is not of the form K^r.";
-    require IsBass(R) : "the first input must be a Bass order";
+    require is_pure_power : "The universe algebra must be of the form K^r.";
+    require IsBass(R) : "The order R must be a Bass order.";
     UA:=Codomain(map);
     assert Type(UA) eq AlgEtQ;
     AR:=Algebra(R);
     assert Dimension(UA) mod Dimension(AR) eq 0;
     r:=Dimension(UA) div Dimension(AR);
+    // [ICM, Corollary 8.2(b)]: the classes correspond to the chains S1 c ... c Sr of overorders of
+    // R (the multiplicator rings) together with the classes of the Steinitz classes with
+    // multiplicator ring Sr, which form Pic(Sr) since R is Bass [ICM, Proposition 3.7]. The modules
+    // S1+...+S(r-1)+I, with I in Pic(Sr), are representatives.
     seqs:=<>;
     choo:=direct_sums_overorders(R,r);
     for ch in choo do
@@ -536,8 +552,9 @@ end intrinsic;
 // SteinitzClass
 // ------------------- //
 
+/// Given a module $M$, returns the product $J_1\cdots J_s$ of the fractional ideals $J_i$ of `DirectSumRepresentation(M)`, that is, the Steinitz class of $M$.
 intrinsic SteinitzClass(M::AlgEtQMod)->AlgEtQIdl
-{returns the product of the fractional ideals in the input}
+{Given a module M, returns the product J1*...*Js of the fractional ideals Ji of DirectSumRepresentation(M), that is, the Steinitz class of M.}
     if not assigned M`SteinitzClass then
 	    M`SteinitzClass:=&*[ D[1] : D in DirectSumRepresentation(M) ];
     end if;
@@ -549,9 +566,10 @@ end intrinsic;
 // ------------------- //
 
 std_Bass_map:=function(bc,UA,isom,embs,projs)
-// given a sequence I1,...,Ir of ideals of K it returns the hom:UA->UA that 
-// sends I1+...+Is to S1+...+Ss-1+I1*..*Is acting on column vectors
-// with S1 Bass and S1 in S2 in S3 in ... in Ss-1 in Sr = (I1*...*Is:I1*...*Is)
+// Given the sequence bc of the fractional ideals I1,...,Is of the DirectSumRep of a module over a
+// Bass order, with Si=(Ii:Ii) and S1 c S2 c ... c Ss, returns the hom:UA->UA that sends
+// I1+...+Is to S1+...+S(s-1)+I1*...*Is, acting on column vectors. Note that
+// Ss = (I1*...*Is:I1*...*Is).
     s:=#bc;
     AR:=Algebra(bc[1]);
     id:=IdentityMatrix(AR,s);
@@ -578,18 +596,22 @@ std_Bass_map:=function(bc,UA,isom,embs,projs)
     return hom_id;
 end function;
 
+/// Given a module $M$ over a Bass order $R$ in $V=K^s$, where $K$ is the algebra of $R$, with `DirectSumRepresentation(M)` equal to $[\langle J_1,v_1\rangle,\dots,\langle J_s,v_s\rangle]$, returns `seq` and `map`, where `seq` is a sequence of pairs $\langle S_i,e_i\rangle$ with:
+/// - $e_i:K\to V$ the map $x\mapsto m(x)o_i$, where $m$ is the action map and $o_i$ is the $i$-th copy of $1_K$ in $V$ (an idempotent);
+/// - $S_i=(J_i:J_i)$, as a fractional $R$-ideal, for $i=1,\dots,s-1$, and $S_s=J_1\cdots J_s$ the Steinitz class of $M$; note that $S_1\subseteq\cdots\subseteq S_{s-1}\subseteq(S_s:S_s)$;
+/// - `map` an $R$-linear automorphism of $V$ that sends $M$ onto $S_1e_1(1)\oplus\cdots\oplus S_se_s(1)$.
 intrinsic StandardDirectSumRepresentation(M::AlgEtQMod)->SeqEnum[Tup],Map
-{Returns seq,map, where seq is a sequence of pairs <Si,ei> with:
-    - ei:Algebra(R)->UA that sends 1_R to the ith orthogonal idempotent of the UniverseAlgebra UA, and
-    - Si is the multiplicator ring of Ji (from the DirectSumRepresentation) for i = 1,...,s-1 and Ss is the SteinitzClass.
+{Given a module M over a Bass order R in V=K^s, where K is the algebra of R, with DirectSumRepresentation(M) equal to [<J1,v1>,...,<Js,vs>], returns seq,map, where seq is a sequence of pairs <Si,ei> with:
+    - ei:K->V the map x:->m(x)*oi, where m is the action map and oi is the i-th copy of 1_K in V (an idempotent);
+    - Si=(Ji:Ji), as a fractional R-ideal, for i = 1,...,s-1, and Ss=J1*...*Js the Steinitz class of M;
       [ note : S1 in S2 in ... in Ss-1 in (Ss:Ss) ].
-    - map:UA->UA is an R-linear morphism that sends the DirectSumRepresentation into seq.}
+    - map:V->V an R-linear automorphism of V that sends M onto S1*e1(1)+...+Ss*es(1).}
     if not assigned M`StandardDirectSumRep then
         UA,mR:=UniverseAlgebra(M);
         R:=Order(M);
-        require IsBass(R) : "the order is not Bass";
+        require IsBass(R) : "The order of M must be a Bass order.";
         is_pure_power,oid,isom,embs,projs:=is_pure_power_internal(mR);
-        require is_pure_power : "The universe algebra is not of the form K^r.";
+        require is_pure_power : "The universe algebra must be of the form K^r.";
         AR:=Algebra(R);
         oneAR:=One(AR);
         DRS:=DirectSumRepresentation(M);
@@ -627,19 +649,22 @@ end intrinsic;
 // Isomorphism testing for AlgEtQMod over Bass Orders
 // ------------------- //
 
+/// Given two modules $M_1$ and $M_2$ over the same Bass order $R$, in the same universe algebra $V=K^s$, where $K$ is the algebra of $R$, returns whether they are isomorphic and, if so, also an $R$-linear automorphism of $V$ sending $M_1$ onto $M_2$. See Corollary 8.2(b) of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).
 intrinsic IsIsomorphicOverBassOrder( M1::AlgEtQMod, M2::AlgEtQMod )->BoolElt,Map
-{Returns wheter two AlgEtQMods M1 and M2 are isomorphic and if so it returns also a map from the common universe algebra that sends M1 into M2.}    
+{Given two modules M1 and M2 over the same Bass order R, in the same universe algebra V=K^s, where K is the algebra of R, returns whether they are isomorphic and, if so, also an R-linear automorphism of V sending M1 onto M2. See Corollary 8.2(b) of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).}
     UA,mR:=UniverseAlgebra(M1);
     R:=Order(M1);
     AR:=Algebra(R);
-    require UniverseAlgebra(M2) eq UA : "the modules don't live in the same algebra";
-    require R eq Order(M2) : "the modules are not defined over the same order";
-    require IsBass(R) : "the order is not Bass";
+    require UniverseAlgebra(M2) eq UA : "The modules must be in the same universe algebra.";
+    require R eq Order(M2) : "The modules must be over the same order.";
+    require IsBass(R) : "The order of the modules must be a Bass order.";
     is_pure_power,ones,isom,embs,projs:=is_pure_power_internal(mR);
-    require is_pure_power : "The universe algebra is not of the form K^r.";
+    require is_pure_power : "The universe algebra must be of the form K^r.";
     Std1,mStd1:=StandardDirectSumRepresentation(M1);   
     Std2,mStd2:=StandardDirectSumRepresentation(M2);
     s:=#Std1;
+    // [ICM, Corollary 8.2(b)]: M1 and M2 are isomorphic if and only if they have the same
+    // multiplicator rings S1,...,S(s-1) and isomorphic Steinitz classes
     test:=&and[ Std1[j,1] eq Std2[j,1] : j in [1..s-1] ];
     if test then
         test,x:=IsIsomorphic(Std1[s,1],Std2[s,1]); // Std1[s]=x*Std2[s]
@@ -732,7 +757,7 @@ end intrinsic;
     try
         _:=DirectSumRepresentation(M);
     catch e
-        failed:="not of the form" in Join(Split(e`Object," \n")," ");
+        failed:="of the form K^r" in Join(Split(e`Object," \n")," ");
     end try;
     error if not failed, "DirectSumRepresentation: the error of the require was not raised";
     printf ".";

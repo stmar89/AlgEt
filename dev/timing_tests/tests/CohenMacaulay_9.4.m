@@ -6,6 +6,7 @@
     index of P*S^t in S^t at the non-Gorenstein primes, a test of TraceDualIdeal, ColonIdeal and Index over many
     small orders. Replaces CohenMacaulay_9.1 (the first three fields, 276 overorders, about 6 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

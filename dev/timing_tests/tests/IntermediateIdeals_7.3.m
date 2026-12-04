@@ -16,6 +16,7 @@
     the same lattices in every version. Replaces IntermediateIdeals_7.1 (the last case alone, about 0.2 s since
     dbe773c).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

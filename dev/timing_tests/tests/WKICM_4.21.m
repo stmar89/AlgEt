@@ -6,6 +6,7 @@
     19656 to 24570 overorders. Mid-size examples where the gluing of the local classes dominates. Replaces
     WKICM_4.12 (x^4 + 3^5 5^3 7^2, 1500 classes, about 2 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

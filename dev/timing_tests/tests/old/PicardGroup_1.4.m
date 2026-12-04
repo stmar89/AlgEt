@@ -9,6 +9,7 @@
     stored as Z-bases. The test starts from ideals, since the coordinates of a class depend on the generators chosen
     for Pic(E), which may change with the tree.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

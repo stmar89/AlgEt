@@ -8,6 +8,7 @@
     OverOrders. The overorders are computed in another copy of the algebra (not timed). Replaces
     GraphOverOrders_3.4 (one quartic of the family, after OverOrders, on 12 fresh copies, about 1 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

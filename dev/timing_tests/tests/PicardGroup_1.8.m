@@ -10,6 +10,7 @@
     x^10-x^9+4x^8-6x^7+8x^6-16x^5+16x^4-24x^3+32x^2-16x+32 (q = 2, four components). Replaces PicardGroup_1.2
     (PicardGroup of T alone, 12 times, about 4 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

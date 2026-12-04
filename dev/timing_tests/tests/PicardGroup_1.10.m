@@ -11,6 +11,7 @@
     below (state 1), in each order. Replaces PicardGroup_1.4 (50 discrete logarithms in the first order, about 12 s
     with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

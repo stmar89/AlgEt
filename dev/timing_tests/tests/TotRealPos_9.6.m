@@ -10,6 +10,7 @@
     Z[2 zeta_7], Z[2 zeta_9] and the equation order of x^8+81 (q = 3). Replaces TotRealPos_9.3 (the 19 overorders of
     Z[F,2/F] for x^8+16, about 1 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

@@ -7,6 +7,7 @@
     used to spend ~8 s in ResidueField, which searched S/P for a root of a polynomial. Pic(E) has invariants
     [2,6,24,48,48,240].
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

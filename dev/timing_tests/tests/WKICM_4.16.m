@@ -9,6 +9,7 @@
     depend on the code. Replaces WKICM_4.2 (WKICM_bar of one order of type 3, on 6 fresh copies, about 5 s with
     9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

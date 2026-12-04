@@ -7,6 +7,7 @@
     a long time, with erratic timings caused by the random choices in CoprimeRepresentative; the RngOrd version is
     the natural yardstick.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

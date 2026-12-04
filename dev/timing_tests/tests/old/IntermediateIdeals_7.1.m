@@ -7,6 +7,7 @@
     constituents. The three variants exercise the minimal-submodule search (MinimalSubmodules over F_p), the
     multiplicator-ring filter and the maximal-submodule search; the first is the slowest block of the fast tests.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

@@ -6,6 +6,7 @@
     field F_9 and one above 2 with residue field F_2. WKICM splits the computation into the two local orders R+P^kO,
     computes their classes by recursion, and glues the local parts (the "divide and patch" branch).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

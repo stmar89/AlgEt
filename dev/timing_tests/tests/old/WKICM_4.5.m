@@ -6,6 +6,7 @@
     above 5), so the local-global gluing of WKICM runs over three local orders and the 315 classes are the product
     of the three sets of local classes.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

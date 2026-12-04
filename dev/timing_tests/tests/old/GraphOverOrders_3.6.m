@@ -5,6 +5,7 @@
     from the 5 local graphs and the matching of tuples with the sorted output of OverOrders is the expensive part.
     See OverOrders_3.3.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

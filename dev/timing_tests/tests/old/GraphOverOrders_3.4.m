@@ -4,6 +4,7 @@
     Why: 2 singular primes, so the graph is the product of two local graphs and the code has to match the Cartesian
     product of the local lattices with the sorted output of OverOrders. See OverOrders_3.1.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

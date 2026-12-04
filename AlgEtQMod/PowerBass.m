@@ -8,6 +8,7 @@ freeze;
 // Copyright (c) 2022–2026 Stefano Marseglia
 // stefano.marseglia89@gmail.com
 // https://stmar89.github.io/index.html
+// Original code available at https://github.com/stmar89/AlgEt
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal

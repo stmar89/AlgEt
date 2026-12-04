@@ -7,6 +7,7 @@
     Inputs (fixed, see README): the 6 primes (from PrimesAbove with a2f3804 on 2026-11-10, sorted by their minimal
     integer) stored as Z-bases in a fixed order; the elements come from the Lehmer generator below (state 1).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

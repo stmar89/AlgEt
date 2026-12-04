@@ -8,6 +8,7 @@
     degree <= 10 and q <= 9 for orders Z[F,q/F] of big index. Replaces WKICM_4.6 (Z[F,25/F] in three imaginary quadratic
     fields, 5 singular primes, 560 classes, about 3 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

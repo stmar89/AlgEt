@@ -4,6 +4,7 @@
     recursion over the minimal overorders; several overorders have Cohen-Macaulay type > 2. The 173 classes were
     first computed with the old method in 189000 s.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

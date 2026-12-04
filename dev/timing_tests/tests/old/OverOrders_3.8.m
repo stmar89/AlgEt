@@ -5,6 +5,7 @@
     lattice of overorders at P is deep: 74 of the 110 overorders are not Gorenstein. A test of MinimalOverOrdersAtPrime
     with a large T/P (subspaces of F_2^7 and their Frobenius-invariance), where the type-2 enumeration is the cost.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

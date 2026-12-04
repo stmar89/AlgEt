@@ -9,6 +9,7 @@
     ideals of index at most 3000 is asserted for each order.
     Replaces IdealsOfIndex_7.2 (the first order with N = 1..30, about 0.4 s since dbe773c).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

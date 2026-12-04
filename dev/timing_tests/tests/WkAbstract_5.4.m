@@ -7,6 +7,7 @@
     IsWeaklyEquivalent (two colon ideals and a product each): with 204 classes the table takes minutes (~270 s in
     2025), which makes it the benchmark for the cost of '*' and '!' in AlgEtQWECM.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

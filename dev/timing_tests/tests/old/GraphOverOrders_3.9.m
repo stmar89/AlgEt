@@ -7,6 +7,7 @@
     of overorders is the product of two local lattices, one of them large; building the graph from the local graphs
     takes 4 times longer than OverOrders itself (88 s vs 21 s in 2025).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

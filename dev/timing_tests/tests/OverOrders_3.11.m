@@ -6,6 +6,7 @@
     MinimalOverOrdersAtPrime on thousands of orders. Replaces OverOrders_3.2 (3 singular primes, 3312 overorders,
     about 2 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

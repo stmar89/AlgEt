@@ -10,6 +10,7 @@
     Inputs (fixed, see README): the representatives p(g) of 10 random classes per order, computed with a2f3804 on
     2026-11-10 and stored as Z-bases.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

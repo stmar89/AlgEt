@@ -12,6 +12,7 @@
     Replaces SmallRepresentative_2.1 (the 3548th power of a prime in the quartic field of x^4-1000(x^3+x^2+x+1),
     1693 digits, about 1 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 // Stores zb as the Z-basis of J without any computation: before 2026-11-26 the attribute ZBasis is the
 // sequence, since then a record (zbasis_fmt in Ord.m), whose format is read from an existing record.

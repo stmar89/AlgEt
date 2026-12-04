@@ -6,6 +6,7 @@
     measures the whole chain PicardGroup, WKICM, ICM on many different orders. Replaces ICM_5.2 (only
     x^4-17x^2+841, q = 29, 920 classes, about 1.5 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

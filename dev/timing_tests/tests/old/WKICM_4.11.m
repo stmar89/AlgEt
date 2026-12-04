@@ -6,6 +6,7 @@
     and 7 with residue fields F_9 and F_49, and one above 257, which splits. E is Gorenstein and Pic(E) has 12288
     elements. Compare with WKICM_4.8 (two different quartic CM fields, similar size).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

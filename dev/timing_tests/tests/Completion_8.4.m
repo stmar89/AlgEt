@@ -9,6 +9,7 @@
     degrees.
     Replaces Completion_8.2 (18 primes in the algebra of (x^8+16)(x^8+81), about 3 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

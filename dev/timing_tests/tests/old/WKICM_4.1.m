@@ -7,6 +7,7 @@
     in O (e = 8); R is Gorenstein but not Bass (some overorders have Cohen-Macaulay type > 1). A quick test of the
     WKICM recursion over the overorders.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

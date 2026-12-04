@@ -6,6 +6,7 @@
     two above 13), so the lattice of overorders is a product of 5 small local lattices (compare with 3.2, three deep
     local lattices of about the same total size): the Cartesian product and the final sorting weigh more here.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

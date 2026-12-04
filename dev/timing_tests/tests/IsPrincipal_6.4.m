@@ -12,6 +12,7 @@
     generator below (state 1) whose class is not trivial; I^n is taken through its HNF basis. Replaces
     IsPrincipal_6.2 (two principal ideals of the first order, with 3 seeds each, about 0.4 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

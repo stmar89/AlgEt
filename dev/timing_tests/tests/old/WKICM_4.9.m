@@ -5,6 +5,7 @@
     branch of WKICM_bar enumerates subspaces of F_11-vector spaces and their orbits under (O/11O)^*: about 250 s in
     2025 for 35 classes, i.e. the cost of the enumeration with a large residue field, not of the output.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

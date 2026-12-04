@@ -6,6 +6,7 @@
     A stress test (about 320 s in 2025) of the recursion over 2286 overorders, of the gluing of two local parts, and
     of the Hash-based sets of ideals. Compare with GraphOverOrders_3.17 (the same order, among others).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

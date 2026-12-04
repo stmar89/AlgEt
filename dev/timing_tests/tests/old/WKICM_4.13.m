@@ -5,6 +5,7 @@
     (P:P)/P = O/2O of dimension 5; [O:S] = 2^5 and S has Cohen-Macaulay type 5 = n-1, with 9 of the 18 overorders not
     Gorenstein. The general branch of WKICM_bar in a totally real setting, in ~3 s.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

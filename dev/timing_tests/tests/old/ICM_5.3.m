@@ -6,6 +6,7 @@
     and 40 overorders, 28 of them not Gorenstein; Cl(O) = Z/2 and Pic(S) has 12 elements. WKICM(S) has 357 classes
     (the general branch, ~7 s) and the ideal class monoid 3712 (~13 s in 2025).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

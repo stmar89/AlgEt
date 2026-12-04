@@ -7,6 +7,7 @@
     type > 2. The ramification is wild in all the cases (p divides the degree) except x^7+2^5. x^9+3^5 (1177 classes)
     takes most of the time. Replaces WKICM_4.3 (x^8+16, 173 classes, about 4 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

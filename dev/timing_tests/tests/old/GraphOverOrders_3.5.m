@@ -4,6 +4,7 @@
     Why: 3 singular primes with deep local lattices; with 3312 overorders the quadratic parts of the code (pairs of
     overorders, lookups in sequences) dominate. See OverOrders_3.2.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

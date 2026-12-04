@@ -6,6 +6,7 @@
     sets of local classes. Found by a search over the Weil polynomials of degree <= 10 and q <= 9 for orders Z[F,q/F] of
     big index. Replaces WKICM_4.5 (Z[F,25/F] for a sextic, 3 singular primes, 315 classes, about 2 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

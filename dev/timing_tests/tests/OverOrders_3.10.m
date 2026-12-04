@@ -8,6 +8,7 @@
     medium orders. Replaces OverOrders_3.1 (x^4-10000(x^3+x^2+x+1), 297 overorders, on 10 fresh copies, about 3 s
     with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

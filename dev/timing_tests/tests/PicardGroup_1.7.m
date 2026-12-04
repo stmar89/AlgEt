@@ -9,6 +9,7 @@
     RngOrd E (checked in November 2026, not in the test since it takes up to 2 minutes per order). Replaces
     PicardGroup_1.1 (k = 1 on 5 fresh copies, about 2 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

@@ -8,6 +8,7 @@
     Z[F,q/F] of big index. Replaces WKICM_4.1 (Z[F,2/F] for x^8+16, 31 classes, on 10 fresh copies, about 4 s with
     9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

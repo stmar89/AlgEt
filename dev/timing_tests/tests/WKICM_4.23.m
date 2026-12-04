@@ -7,6 +7,7 @@
     the local weak classes ("divide and patch") and the multiplicator rings of the glued classes dominate.
     Replaces WKICM_4.8 (the equation order of (x^4+16)(x^4+81), 4896 classes, about 7 s since c7ffa0a).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

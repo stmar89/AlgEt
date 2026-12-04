@@ -6,6 +6,7 @@
     with the Picard representatives and the sorting of the classes by multiplicator ring. Replaces ICM_5.1
     ((x^2+5)(x^2+20), 1356 classes, about 3 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

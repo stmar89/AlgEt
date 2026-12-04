@@ -5,6 +5,7 @@
     (totally ramified in O) and above 5 (which splits completely in O), so the lattice of overorders is the product
     of two local lattices of different nature. A quick test of the Hofmann-Sircana algorithm.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

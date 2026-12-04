@@ -8,6 +8,7 @@
     overorders, ICM on 14 different orders. Replaces ICM_5.3 (only d = 5, 7, 11, 3712 classes, about 12 s with
     9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

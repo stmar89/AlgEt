@@ -7,6 +7,7 @@
     ideal and the index of P*S^t in S^t at the non-Gorenstein primes: a test of TraceDualIdeal, ColonIdeal and Index
     over many small orders.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

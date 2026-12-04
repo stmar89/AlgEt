@@ -13,6 +13,7 @@
     below (state 1), in each order; the powers are taken through their HNF bases. Replaces PicardGroup_1.6 (10
     discrete logarithms of small ideals in each order, about 1 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

@@ -8,6 +8,7 @@
     ChineseRemainderTheorem, now fixed: a quick test of the whole PicardGroup machinery (residue rings, CRT, unit
     groups, gluing with Cl(O)) on an order that is not an equation order.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

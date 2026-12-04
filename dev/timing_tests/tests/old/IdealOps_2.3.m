@@ -7,6 +7,7 @@
     The elementary operations behind every other test.
     Inputs (fixed, see README): the generators come from the Lehmer generator below (state 1).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

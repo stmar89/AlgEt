@@ -5,6 +5,7 @@
     types are at most 3, but there are 2288 trace dual ideals and indices to compute in an algebra of dimension 8.
     About 80 s in 2025, i.e. 35 ms per overorder: the per-order overhead of TraceDualIdeal/ColonIdeal/Index.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

@@ -11,6 +11,7 @@
     GraphOverOrders_3.5 (the sextic, after OverOrders, which leaves the minimal inclusions stored, about 1 s with
     9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

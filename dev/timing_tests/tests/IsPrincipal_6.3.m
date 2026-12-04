@@ -12,6 +12,7 @@
     Lehmer generator below (state 1); the products are taken through their HNF bases. Replaces IsPrincipal_6.1 (20
     non-principal ideals of the first order, about 1 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

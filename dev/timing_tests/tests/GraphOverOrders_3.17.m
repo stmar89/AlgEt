@@ -10,6 +10,7 @@
     every P-overorder. The overorders are computed in another copy of the algebra (not timed). Replaces
     GraphOverOrders_3.9 (the first order, after OverOrders, about 3 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

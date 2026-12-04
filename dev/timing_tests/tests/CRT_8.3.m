@@ -11,6 +11,7 @@
     on the code, and their HNF bases are checked; the elements come from the Lehmer generator below (state 1).
     Replaces CRT_8.1 (the 6 primes of the conductor of (x^8+16)(x^8+81), about 5 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

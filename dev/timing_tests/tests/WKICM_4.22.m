@@ -7,6 +7,7 @@
     hundreds of non-Gorenstein overorders. Replaces WKICM_4.13 (Z + 2O in the same field, 66 classes, about 3 s with
     9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

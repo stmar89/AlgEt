@@ -9,6 +9,7 @@
     Inputs (fixed, see README): the generators come from the Lehmer generator below (state 1 in each algebra).
     Replaces IdealOps_2.3 (600 of each in (x^8+16)(x^8+81), products without Z-bases, about 6 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

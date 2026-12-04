@@ -5,6 +5,7 @@
 /////////////////////////////////////////////////////
 // Stefano Marseglia, Utrecht University, stefano.marseglia89@gmail.com
 // https://stmar89.github.io/index.html
+// Original code available at https://github.com/stmar89/AlgEt
 /////////////////////////////////////////////////////
 
 // This is a variation of rec_wk_icm.m, started while finishing up the paper on July 2023.

@@ -5,6 +5,7 @@
     above 7 (e = f = 2). Pic(E) has 17280 elements. A mid-size example where the local lattices are of different
     nature; its 4 singular primes also make IsPrincipal slow (see IsPrincipal_6.2).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

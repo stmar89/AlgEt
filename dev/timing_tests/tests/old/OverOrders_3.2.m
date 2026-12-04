@@ -6,6 +6,7 @@
     (three ramified primes of O above it). Deep local lattices: the biggest lattice of the suite together with 3.3,
     and a good profile of MinimalOverOrdersAtPrime.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

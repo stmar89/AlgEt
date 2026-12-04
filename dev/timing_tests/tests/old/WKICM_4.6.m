@@ -7,6 +7,7 @@
     powers and LLL reductions. R is Gorenstein; compare with WKICM_4.2 (an overorder of type 3 in the same algebra)
     and OverOrders_3.3 (the equation order).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

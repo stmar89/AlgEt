@@ -6,6 +6,7 @@
     components), so WKICM is just the 24 overorders; Pic(E) has 320 elements and the 1356 ideal classes come from
     the products of weak classes with Picard representatives, where the time goes (~12 s in 2025).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

@@ -12,6 +12,7 @@
     a times the HNF basis of a^-1 L, the same in every version. Replaces ZBasisLLL_2.2 (20 ideals in the first
     algebra, with entries of about 100 digits, 250 rounds, about 6 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 // Stores zb as the Z-basis of J without any computation: before 2026-11-26 the attribute ZBasis is the
 // sequence, since then a record (zbasis_fmt in Ord.m), whose format is read from an existing record.

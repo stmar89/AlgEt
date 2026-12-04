@@ -6,6 +6,7 @@
     Pic(E) has 663552 elements. Many small local lattices and a big product: the gluing of the local weak classes
     ("divide and patch") dominates.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

@@ -6,6 +6,7 @@
     order (rank 3, with roots of unity of order 16); the totally positive units are found by solving a system over
     F_2 given by the signs at the 4 real places. The same overorders as in WKICM_4.1.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

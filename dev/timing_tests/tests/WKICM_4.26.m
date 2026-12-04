@@ -8,6 +8,7 @@
     totally real field, one or two components.
     Replaces WKICM_4.10 (the first case alone, about 1.4 s since c7ffa0a).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

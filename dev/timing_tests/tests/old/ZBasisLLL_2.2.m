@@ -9,6 +9,7 @@
     were computed with ShortElement(ColonIdeal(R,I)) with a2f3804 on 2026-11-10 and are stored; the basis is a times
     the HNF basis of I.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

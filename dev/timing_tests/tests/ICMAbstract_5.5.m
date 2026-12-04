@@ -9,6 +9,7 @@
     Inputs (fixed, see README): 20 ideals y*I, with I the representative of a random class and y a random element of
     R, computed with a2f3804 on 2026-11-10 and stored as Z-bases.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

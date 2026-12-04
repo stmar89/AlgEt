@@ -1,4 +1,5 @@
 /* vim: set syntax=magma :*/
+// Original code available at https://github.com/stmar89/AlgEt
 
     //SetAssertions(2);
 

@@ -5,6 +5,7 @@
     (quotients P/P^2 and a CRT with 18 moduli), in an algebra of dimension 16 with 2 components; the primes above 2
     and 3 are ramified (e = 8 and e = 2), the others have residue degree 4.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

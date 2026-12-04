@@ -8,6 +8,7 @@
     2026-11-29, and one p^e at a time since 2026-11-30). An algebra of dimension 16 with 2 components, where E/N E is
     large.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

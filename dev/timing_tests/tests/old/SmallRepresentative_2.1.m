@@ -9,6 +9,7 @@
     Inputs (fixed, see README): cI as computed by CoprimeRepresentative with a2f3804 on 2026-11-10, stored as a
     Z-basis; the input of SmallRepresentative is the HNF basis of cI^3548, the same in every version.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

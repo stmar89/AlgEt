@@ -5,6 +5,7 @@
     > 2; this is the stress test for the recursion of WKICM, for the Hash-based sets of orders and ideals, and for the
     memory footprint. v1.0.2 does not finish it within the default 40-minute limit (aerox, babbage, laplace).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

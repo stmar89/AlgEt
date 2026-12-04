@@ -8,6 +8,7 @@
     ramified) and Q(5^(1/5)) (5 totally ramified). The type-2 enumeration of subspaces of T/P in
     MinimalOverOrdersAtPrime is the cost. Replaces OverOrders_3.8 (Z + 2O in Q(zeta_16), about 5 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

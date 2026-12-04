@@ -9,6 +9,7 @@
     MinimalOverOrdersAtPrime and the creation of the overorders are the cost.
     Replaces OverOrders_3.13 (the first 7 algebras alone, about 5 s since d100018).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

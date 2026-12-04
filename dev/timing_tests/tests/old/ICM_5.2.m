@@ -5,6 +5,7 @@
     so the 8 overorders give the 8 weak classes, and Pic(E) has 576 elements; the ideal class monoid has 920 classes
     (~10 s in 2025).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

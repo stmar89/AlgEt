@@ -7,6 +7,7 @@
     overorders are computed in another copy of the algebra (not timed). Replaces GraphOverOrders_3.6 (5 singular
     primes, 3200 vertices, after OverOrders, about 1 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

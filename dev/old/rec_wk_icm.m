@@ -5,6 +5,7 @@
 /////////////////////////////////////////////////////
 // Stefano Marseglia, Utrecht University, stefano.marseglia89@gmail.com
 // https://stmar89.github.io/index.html
+// Original code available at https://github.com/stmar89/AlgEt
 /////////////////////////////////////////////////////
 
 

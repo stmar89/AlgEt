@@ -7,6 +7,7 @@
     so the lattice of overorders is the product of 8 local lattices. The biggest OverOrders computation of the suite:
     the Cartesian product, the orders generated from pairs of Z-bases and the final sorting dominate.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

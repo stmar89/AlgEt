@@ -7,6 +7,7 @@
     has a huge index in the unit group of O. Replaces PicardGroup_1.3 (the same with (x^8+16)(x^8+81), about 1 s with
     9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

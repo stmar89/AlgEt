@@ -7,6 +7,7 @@
     of local weak classes: the gluing ("divide and patch") and the multiplicator rings of the glued classes dominate.
     Replaces WKICM_4.11 (the first case alone, about 5 s since c7ffa0a).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

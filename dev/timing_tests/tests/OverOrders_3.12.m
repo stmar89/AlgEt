@@ -6,6 +6,7 @@
     small local lattices, so most of the time goes into the sums of local overorders and the final sorting.
     Replaces OverOrders_3.3 (5 singular primes, 3200 overorders, about 3 s with 9362a5e).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

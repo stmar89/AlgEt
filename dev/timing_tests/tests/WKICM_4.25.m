@@ -8,6 +8,7 @@
     several minutes).
     Replaces WKICM_4.9 (p = 11 in Q(zeta_5) alone, about 0.5 s since cc447b8).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

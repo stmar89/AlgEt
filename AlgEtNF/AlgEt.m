@@ -3,6 +3,7 @@
 /////////////////////////////////////////////////////
 // Stefano Marseglia, stefano.marseglia89@gmail.com
 // https://stmar89.github.io/index.html
+// Original code available at https://github.com/stmar89/AlgEt
 // 
 // Distributed under the terms of the GNU Lesser General Public License (L-GPL)
 //      http://www.gnu.org/licenses/

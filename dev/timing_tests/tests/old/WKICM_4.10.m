@@ -7,6 +7,7 @@
     Few overorders but many classes, found by the general branch of WKICM_bar through a large enumeration of subspaces
     over F_2 in dimension 7 (about 270 s in 2025).
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

@@ -10,6 +10,7 @@
     Inputs (fixed, see README): two ideals p(g)*p(-g), for random classes g, whose generator the short-element
     shortcut does not find, computed with a2f3804 and Magma 2.30-1 on 2026-11-10 and stored as Z-bases.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 SetClassGroupBounds("GRH");

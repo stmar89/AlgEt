@@ -6,6 +6,7 @@
     above 13) and Cohen-Macaulay type 3, so WKICM_bar goes through the general branch: local computations at each
     singular prime (orders S+P^kO), then the gluing of the local classes.
 */
+// Original code available at https://github.com/stmar89/AlgEt
 AttachSpec(spec);
 SetSeed(1);
 _<x>:=PolynomialRing(Integers());

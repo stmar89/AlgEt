@@ -33,30 +33,32 @@ declare verbose IsomModules, 2;
 import "../AlgEtQ/Lattices.m" : crQZ, crZQ, Columns;
 import "PowerBass.m" : is_pure_power_internal;
 
-/* TODO
-
-*/
-
 //------------
 // Isomorphism Testing for modules
 //------------
 
+/// Given two modules I and J returns whether they are isomorphic. In the two special cases below, when they are isomorphic, it also returns an isomorphism, as a map from the universe algebra to itself sending I onto J; otherwise the second output is not assigned.
+/// The vararg UseSpecializedMethod (default true) triggers the use of specialized code in the following two special cases: when I and J are fractional ideals, or when they are modules in V over a Bass order S in K with V = K^s for some s.
+/// The vararg Method allows to choose if the isomorphism testing is done with "Magma", very slow, or with the Hecke/Nemo package for julia, which is much faster.
+/// To use the latter option, install julia, add the package Hecke and build the package.
+/// Detailed instructions are provided in the example file in the GitHub repository.
+/// Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/" (the ".so" might be different according to your OS, according to the output of the julia command "Hecke.build()").
 intrinsic IsIsomorphic(I::AlgEtQMod,J::AlgEtQMod : Method:="Magma",UseSpecializedMethod:=true) -> BoolElt, Map
 {Given two modules I and J returns whether they are isomorphic. In the two special cases below, when they are isomorphic, it also returns an isomorphism, as a map from the universe algebra to itself sending I onto J; otherwise the second output is not assigned.
 The vararg UseSpecializedMethod (default true) triggers the use of specialized code in the following two special cases: when I and J are fractional ideals, or when they are modules in V over a Bass order S in K with V = K^s for some s.
 The vararg Method allows to choose if the isomorphism testing is done with "Magma", very slow, or with the Hecke/Nemo package for julia, which is much faster.
 To use the latter option, install julia, add the package Hecke and build the package.
 Detailed instructions are provided in the example file in the GitHub repository.
-Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/" (the ".so" might be different according to your SO, according to the output of the julia command "Hecke.build()").}
+Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/" (the ".so" might be different according to your OS, according to the output of the julia command "Hecke.build()").}
 //TODO return also the isomorphism. Below there are some comments about it. Add it above as well.
 
     // #Method first: Method[1..5] fails on a shorter string, before the message of the require
-    require Method eq "Magma" or (#Method ge 5 and Method[1..5] eq "julia") : "Method should be Magma or julia or a string of julia command";
+    require Method eq "Magma" or (#Method ge 5 and Method[1..5] eq "julia") : "The vararg Method must be \"Magma\" or a string starting with \"julia\".";
     V,m:=UniverseAlgebra(I);
     VJ,mJ:=UniverseAlgebra(J);
     S:=Order(I);
-    require S eq Order(J) : "The modules must be over the same order";
-    require V eq VJ and forall{b : b in Basis(Algebra(S)) | m(b) eq mJ(b)} : "the modules are not compatible";
+    require S eq Order(J) : "The modules must be over the same order.";
+    require V eq VJ and forall{b : b in Basis(Algebra(S)) | m(b) eq mJ(b)} : "The modules must be compatible.";
     
     if UseSpecializedMethod then
         if V eq Algebra(S) and forall{b:b in AbsoluteBasis(V)|m(b) eq b} then 
@@ -91,8 +93,8 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/" (the ".so
     pi:=m(pi);
     // pi is now a primitive element of K such that Z[pi] c S.
     
-    // based on the following, two Z[pi] modules are isomorphic iff the matrices representing
-    // multiplcition by pi are Z-conjugate.
+    // Two Z[pi] modules are isomorphic iff the matrices representing
+    // multiplication by pi are Z-conjugate.
     // The Z-bases are not LLL-reduced first: on modules over Z+3O in a cubic field, AreGLConjugate
     // was 43% slower with the LLL-reduced bases (ZBasisLLL).
     // The matrices of the multiplication by pi in the Z-bases of I and J (row i: the coordinates of
@@ -126,7 +128,7 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/" (the ".so
         julia_str:=Pipe(Method cat "IsIsomorphic_julia_script.jl " cat file,"");
         assert julia_str[1..7] eq "Vector[";
         indices:=eval(julia_str[8..Index(julia_str,"]")]);
-        // file is erase inside the julia script immediately after loading
+        // file is erased inside the julia script immediately after loading
         if #indices eq 2 then
         // the matrices are not conjugate
             return false,_;
@@ -146,19 +148,25 @@ end intrinsic;
 // Isomorphism Classes for modules
 //------------
 
+/// Given an order R in some AlgEtQ K, where K acts on some V, by m:K->V, returns representatives of the isomorphism classes of the R-module lattices in V.
+/// The vararg UseSpecializedMethod (default true) triggers the use of specialized code in the following two special cases: when K=V by using IdealClassMonoid, or when V = K^s for some s and R is Bass, by using IsomorphismClassesOverBassOrder.
+/// The vararg Method allows to choose if the isomorphism testing is done with "Magma", very slow, or with the Hecke/Nemo package for julia, which is much faster.
+/// To use the latter option, install julia, add the package Hecke and build the package.
+/// Detailed instructions are provided in the example file in the GitHub repository.
+/// Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/" (the ".so" might be different according to your OS, according to the output of the julia command "Hecke.build()").
 intrinsic IsomorphismClasses(R::AlgEtQOrd,m::Map : Method:="Magma", UseSpecializedMethod:=true) -> SeqEnum[AlgEtQMod]
-{Given an order R in some AlgEtQ K, where K acts on some V, by m:K->V, returns representatives of the isomorphism classes of the S-module lattices in V.
+{Given an order R in some AlgEtQ K, where K acts on some V, by m:K->V, returns representatives of the isomorphism classes of the R-module lattices in V.
 The vararg UseSpecializedMethod (default true) triggers the use of specialized code in the following two special cases: when K=V by using IdealClassMonoid, or when V = K^s for some s and R is Bass, by using IsomorphismClassesOverBassOrder.
 The vararg Method allows to choose if the isomorphism testing is done with "Magma", very slow, or with the Hecke/Nemo package for julia, which is much faster.
 To use the latter option, install julia, add the package Hecke and build the package.
 Detailed instructions are provided in the example file in the GitHub repository.
-Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/" (the ".so" might be different according to your SO, according to the output of the julia command "Hecke.build()").}
+Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/AlgEtQMod/" (the ".so" might be different according to your OS, according to the output of the julia command "Hecke.build()").}
     // #Method first: Method[1..5] fails on a shorter string, before the message of the require
-    require Method eq "Magma" or (#Method ge 5 and Method[1..5] eq "julia") : "Method should be Magma or julia or a string of julia command";
+    require Method eq "Magma" or (#Method ge 5 and Method[1..5] eq "julia") : "The vararg Method must be \"Magma\" or a string starting with \"julia\".";
     // the code below assumes that m is the natural action of K on V (it matches the components of K
     // and V by their defining polynomials)
-    require Domain(m) cmpeq Algebra(R) : "the domain of the map must be the algebra of the order";
-    require forall{ b : b in AbsoluteBasis(Domain(m)) | m(b) eq NaturalAction(Domain(m),Codomain(m))(b) } : "the map must be the natural action of the algebra of the order";
+    require Domain(m) cmpeq Algebra(R) : "The domain of m must be the algebra of R.";
+    require forall{ b : b in AbsoluteBasis(Domain(m)) | m(b) eq NaturalAction(Domain(m),Codomain(m))(b) } : "The map m must be the natural action of the algebra of R.";
 
     if UseSpecializedMethod then
         if Codomain(m) eq Domain(m) and forall{b:b in AbsoluteBasis(Domain(m))|m(b) eq b} then 
@@ -179,7 +187,6 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/" (the ".so
     end if;
     pi:=m(pi);
     O:=MaximalOrder(K);
-    ff:=Conductor(R);
     Vnf:=Components(V);
     Knfpoly:=[ DefiningPolynomial(L) : L in Components(K) ];
     Vnfpoly:=[ DefiningPolynomial(L) : L in Vnf ];
@@ -190,9 +197,9 @@ Method should be of the form "julia -J /tmp/Hecke.so ~/path/to/AlgEt/" (the ".so
     ff:=ExtendToMaximalOrder(Conductor(R));
     test,ff_prod:=IsProductOfIdeals(ff);
     assert test;
-    // last occurence of each number field from the dec of K
+    // last occurrence of each number field of the decomposition of K, as an index in the
+    // decomposition of V
     ind:=[ #Vnfpoly+1 - Index(Reverse(Vnfpoly),fK)  : fK in Knfpoly ];
-                                                                       // in the decomposition of V
     tup:=<ff_prod[Index(Knfpoly,Vnfpoly[i])] : i in [1..#Vnf]>;
     assert forall{i : i in [1..#tup] | Vnf[i] eq NumberField(Order(tup[i]))};
     Mff:=Module(R,m,tup);

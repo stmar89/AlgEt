@@ -41,12 +41,13 @@ lift_map:=function(V,Q,q)
     return func< ys | #ys eq 0 select [V|] else MatrixQtoA(V,Matrix(Rationals(),[ Eltseq(y) : y in ys ])*L) >;
 end function;
 
+/// Given S-modules J subset I, returns the minimal (with respect to inclusion) S-modules M such that J subsetneq M subset I. Note that J is never in the output.
 intrinsic MinimalIntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQMod]
 {Given S-modules J subset I, returns the minimal (with respect to inclusion) S-modules M such that J subsetneq M subset I. Note that J is never in the output.}
     assert2 J subset I; // not a require: it costs an inclusion test, and these are called
                         // recursively
     S:=Order(I);
-    require S eq Order(J) : "The modules must be over the same order";
+    require S eq Order(J) : "The modules must be over the same order.";
     if J eq I then 
         return {@ @};
     else
@@ -88,13 +89,14 @@ intrinsic MinimalIntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQM
     end if;
 end intrinsic;
 
+/// Given S-modules J subset I, returns all the S-modules K such that J subset K subset I. They are produced recursively starting from the minimal ones.
 intrinsic IntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQMod]
 {Given S-modules J subset I, returns all the S-modules K such that J subset K subset I. They are produced recursively starting from the minimal ones.}
     V,m:=UniverseAlgebra(I);
     VJ,mJ:=UniverseAlgebra(J);
-    require Order(I) eq Order(J) : "The modules must be over the same order";
-    require V eq VJ and forall{b : b in Basis(Algebra(Order(I))) | m(b) eq mJ(b)} : "the modules are not compatible";
-    require J subset I : "The module J needs to be inside I";
+    require Order(I) eq Order(J) : "The modules must be over the same order.";
+    require V eq VJ and forall{b : b in Basis(Algebra(Order(I))) | m(b) eq mJ(b)} : "The modules must be compatible.";
+    require J subset I : "The module J must be contained in I.";
     queue:={@ J @};
     output:={@ J @};
     done:={@ @};
@@ -107,12 +109,13 @@ intrinsic IntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQMod]
     return output;
 end intrinsic;
 
+/// Given S-modules J subset I, returns the maximal (with respect to inclusion) S-modules K such that J subset K subsetneq I. Note I is never in the output, while J is in the output if and only if the S-module I/J is simple, in which case the output consists only of J.
 intrinsic MaximalIntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQMod]
 {Given S-modules J subset I, returns the maximal (with respect to inclusion) S-modules K such that J subset K subsetneq I. Note I is never in the output, while J is in the output if and only if the S-module I/J is simple, in which case the output consists only of J.}
     assert2 J subset I; // not a require: it costs an inclusion test, and these are called
                         // recursively
     S:=Order(I);
-    require S eq Order(J) : "The modules must be over the same order";
+    require S eq Order(J) : "The modules must be over the same order.";
     if J eq I then
         return {@ @}; // as for the ideals: I is never in the output
     else
@@ -150,17 +153,18 @@ intrinsic MaximalIntermediateModules(I::AlgEtQMod,J::AlgEtQMod)->SetIndx[AlgEtQM
     end if;
 end intrinsic;
 
+/// Given S-modules J subset I, and an overorder O of S, it returns all the S-modules N such that J subset N subset I and NO=I. Note: we need O!!I eq I. They are produced recursively starting from the maximal ones.
 intrinsic IntermediateModulesWithTrivialExtension(I::AlgEtQMod,J::AlgEtQMod,O::AlgEtQOrd)->SetIndx[AlgEtQMod]
 {Given S-modules J subset I, and an overorder O of S, it returns all the S-modules N such that J subset N subset I and NO=I. Note: we need O!!I eq I. They are produced recursively starting from the maximal ones.}
     V,m:=UniverseAlgebra(I);
     VJ,mJ:=UniverseAlgebra(J);
     S:=Order(I);
-    require S eq Order(J) : "The modules must be over the same order";
-    require V eq VJ and forall{b : b in Basis(Algebra(S)) | m(b) eq mJ(b)} : "the modules are not compatible";
-    require J subset I : "The module J needs to be inside I";
-    require S subset O : "The order O must be bigger than the order of I"; 
+    require S eq Order(J) : "The modules must be over the same order.";
+    require V eq VJ and forall{b : b in Basis(Algebra(S)) | m(b) eq mJ(b)} : "The modules must be compatible.";
+    require J subset I : "The module J must be contained in I.";
+    require S subset O : "The order O must contain the order of I."; 
     IO:=O!!I;
-    require S!!IO eq I : "I must be an O-module";
+    require S!!IO eq I : "I must be an O-module.";
     queue:={@ I @};
     output:={@ I @};
     done:={@ @};
@@ -205,7 +209,7 @@ end intrinsic;
     try
         _:=IntermediateModules(M1,N2);
     catch err
-        test:="not compatible" in Join(Split(err`Object," \n")," ");
+        test:="must be compatible" in Join(Split(err`Object," \n")," ");
     end try;
     assert test;
     printf ".";

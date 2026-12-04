@@ -13,12 +13,12 @@
     Here the allowed types, their functions and their formatting:
 
     type "text":
-    /// TEXT is markdown formatted documentation (note the space before TEXT). 
+    /// TEXT is markdown formatted documentation (note the space before TEXT).
         It has two possible functions:
         - If they appear immediately after a sectioning command (with no intervening space) then they document the section.
         - Otherwise they must be followed by an intrinsic which they document. In this case the parser will ignore the documentation included between braces {xxx}.
 
-    type "sec":    
+    type "sec":
     ///# NAME define sections. Additional #s give deeper sections.
 
     type "ditto":
@@ -26,6 +26,24 @@
 
     types "hide-all" and "hide-non":
     all the code between this commands is ignred by the parser.
+
+    How to write the documentation of an intrinsic (the rules of the package):
+    - The description between braces {xxx} is what Magma shows when the user types the name of the
+      intrinsic; the section texts (///# and the /// lines after it) are comments of the .m file and are
+      never shown by Magma. So the {xxx} is the reference description, and it must be self-contained: no
+      "defined above", "as before" or "see the section".
+    - A /// text before an intrinsic replaces its {xxx} in the manual, where it is read as markdown with
+      LaTeX ($...$). Write one only when the description has math symbols or variables that read better in
+      LaTeX ($I$, $\mathbb{Z}$, $[S:R]$, $I \subseteq S$, ...); its content is the same as the {xxx}. A /// that
+      would add no LaTeX is not written: the manual then shows the {xxx}.
+    - The /// lines are followed directly by the line "intrinsic ...": no empty line and no comment in
+      between, otherwise the doc is dropped (an error is printed).
+    - An empty line separates the text of a section from the /// lines of the next intrinsic: otherwise those
+      lines are read as part of the section text, and the intrinsic gets its {xxx} in the manual.
+    - Only the first line of the signature is written in the manual: keep the signature on one line.
+    - An intrinsic after ///ditto gets the doc of the previous one in the manual; its own {xxx} is still the
+      one Magma shows, so it is a full description too.
+    - Every * is written as \* (markdown).
 
 */
 

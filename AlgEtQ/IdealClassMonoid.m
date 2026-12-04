@@ -47,9 +47,9 @@ import "PicardGroup.m" : valid_for;
 /// We have a partitioning $\mathcal{I}(R) = \bigsqcup_S \mathcal{I}_S(R)$ where the disjoint union is taken over the overorders $S$ of $R$ and $\mathcal{I}_S(R)$ is the subset of $\mathcal{I}(R)$ consisting of ideal classes with multiplicator ring $S$.
 /// The computation is then performed by first computing $\mathcal{W}(R)$ and then observing that for each overorder $S$ of $R$, the Picard group $\mathrm{Pic}(S)$ acts freely on $\mathcal{I}_S(R)$ with quotient space $\mathcal{W}_S(R)$.
 
-/// Given an order $S$, returns a sequence of fractional $S$-ideals representing the ideal classes. The parameter `GRH` determines whether the computation of the Picard groups of the overorders of $S$ is done using the GRH bound.
+/// Given an order $S$, returns a sequence of fractional $S$-ideals representing the ideal classes. The parameter `GRH` (default false) can be set to true to assume GRH in the computation of the Picard groups of the overorders of $S$. The output is stored in $S$: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.
 intrinsic IdealClassMonoid(S::AlgEtQOrd : GRH:=false ) -> SeqEnum
-{Given an order S, returns a sequence of fractional S-ideals representing the ideal classes. The parameter GRH  determines whether the computation of the Picard groups of the overorders of S is done using the GRH bound.}
+{Given an order S, returns a sequence of fractional S-ideals representing the ideal classes. The parameter GRH (default false) can be set to true to assume GRH in the computation of the Picard groups of the overorders of S. The output is stored in S: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.}
     return ICM(S : GRH:=GRH);
 end intrinsic;
 
@@ -76,9 +76,9 @@ intrinsic ICM(S::AlgEtQOrd : GRH:=false ) -> SeqEnum
     return S`ICM[1];
 end intrinsic;
 
-/// Given an order $S$, returns a sequence containing all representatives of the ideal classes of fractional $S$-ideals with multiplicator ring $S$.
+/// Given an order $S$, returns a sequence containing all representatives of the ideal classes of fractional $S$-ideals with multiplicator ring $S$. The parameter `GRH` (default false) can be set to true to assume GRH in the computation of the Picard group of $S$. The output is stored in $S$: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.
 intrinsic IdealClassesWithPrescribedMultiplicatorRing(S::AlgEtQOrd : GRH:=false ) -> SeqEnum
-{Given an order S, returns a sequence containing all representatives of the ideal classes of fractional S-ideals with multiplicator ring S.}
+{Given an order S, returns a sequence containing all representatives of the ideal classes of fractional S-ideals with multiplicator ring S. The parameter GRH (default false) can be set to true to assume GRH in the computation of the Picard group of S. The output is stored in S: a result computed without GRH is returned also when GRH is assumed, while a result computed under GRH is computed again when it is asked without GRH.}
     return ICM_bar(S : GRH:=GRH);
 end intrinsic;
 

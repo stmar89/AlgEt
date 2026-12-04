@@ -56,7 +56,7 @@ declare attributes AlgEtQICMElt : Parent,
                                   HashValue; // the integer returned by Hash
 
 ///## Abstract representation of the ideal class monoid
-/// The second way method to compute the ideal class monoid of an order $R$, returns an abstract representation of $\mathcal{I}(R)$ with type `AlgEtQICM` together with a map to a set of representatives. Each class has type `AlgEtQICMElt`, and it is internally represented as pair consisting of a weak equivalence class (of type `AlgEtQWECMElt`) and an element of the representation of $\mathrm{Pic}(S)$ (as an abstract abelian group), where $S$ is the corresponding multiplicator ring. This representation is more efficient than the previous one, since it does not need to compute in advance and store a representative for each ideal class.
+/// The second method to compute the ideal class monoid of an order $R$, returns an abstract representation of $\mathcal{I}(R)$ with type `AlgEtQICM` together with a map to a set of representatives. Each class has type `AlgEtQICMElt`, and it is internally represented as a pair consisting of a weak equivalence class (of type `AlgEtQWECMElt`) and an element of the representation of $\mathrm{Pic}(S)$ (as an abstract abelian group), where $S$ is the corresponding multiplicator ring. This representation is more efficient than the previous one, since it does not need to compute in advance and store a representative for each ideal class.
 /// Ideal classes can be created using the coercion operator `!` starting from an overorder $S$ of $R$ or a fractional $S$-ideal. Ideal classes can be multiplied using the operator `*`.
 
 //////////////////
@@ -104,11 +104,11 @@ end intrinsic;
 intrinsic '!'(icm::AlgEtQICM, x::.) -> AlgEtQICMElt
 {Coerce x into icm, when possible.}
     bool,x:=IsCoercible(icm,x);
-    require bool : "The element cannot be coerced in the ideal class monoid.";
+    require bool : "The element must be coercible into the ideal class monoid.";
     return x;
 end intrinsic;
 
-/// Return whether $x$ is in $\mathrm{icm}$.
+/// Returns whether $x$ is in $\mathrm{icm}$.
 intrinsic 'in'(x::AlgEtQICMElt,icm::AlgEtQICM) -> BoolElt
 {Returns whether x is in icm.}
     return Parent(x) cmpeq icm;
@@ -120,29 +120,32 @@ intrinsic Parent(x::AlgEtQICMElt)->AlgEtQICM
     return x`Parent;
 end intrinsic;
 
-/// Returns the weak equivalence class of x.
+/// Returns the weak equivalence class of $x$.
 intrinsic WEClass(x::AlgEtQICMElt)->AlgEtQWECMElt
 {Returns the weak equivalence class of x.}
     return x`WEClass;
 end intrinsic;
 
-/// Returns the elements of the abstract abelian group representing $\mathrm{Pic}(T)$, where $T$ is the multiplicator ring of x, together with the map from $\mathrm{Pic}(T)$ to the set of representing ideals.
+/// Returns the element of the abstract abelian group representing the Picard group $\mathrm{Pic}(T)$, where $T$ is the multiplicator ring of $x$, together with the map from $\mathrm{Pic}(T)$ to the set of representing ideals.
 intrinsic PicClass(x::AlgEtQICMElt)->GrpAbElt,Map
-{Returns the elements of the PicardGroup Pic(T) of the multiplicator ring T of x together with the map from Pic(T) to the set of representing ideals.}
+{Returns the element of the abstract abelian group representing the Picard group Pic(T), where T is the multiplicator ring of x, together with the map from Pic(T) to the set of representing ideals.}
     return Explode(x`PicClass);
 end intrinsic;
 
+/// Returns a deterministically computed ideal representing the given ideal class. This is not stored in an attribute to save memory.
 intrinsic Ideal(x::AlgEtQICMElt)->AlgEtQIdl
 {Returns a deterministically computed ideal representing the given ideal class. This is not stored in an attribute to save memory.}
     m:=RepresentativeMap(Parent(x));
     return m(x);
 end intrinsic;
 
+/// Returns the multiplicator ring of the given ideal class.
 intrinsic MultiplicatorRing(x::AlgEtQICMElt)->AlgEtQOrd
 {Returns the multiplicator ring of the given ideal class.}
     return MultiplicatorRing(WEClass(x));
 end intrinsic;
 
+/// Returns whether the two elements define the same class.
 intrinsic 'eq'(x::AlgEtQICMElt,y::AlgEtQICMElt)->BoolElt
 {Returns whether the two elements define the same class.}
     if not IsIdentical(Parent(x),Parent(y)) and Parent(x) eq Parent(y) then
@@ -215,10 +218,11 @@ ext_map_Pic:=function(icm,S)
     return icm`ExtensionMapsPics[S];
 end function;
 
+/// Returns the ideal class corresponding to the product of the two given ideal classes.
 intrinsic '*'(x::AlgEtQICMElt,y::AlgEtQICMElt)->AlgEtQICMElt
-{Returns ideal class corresponding to the product of the two given ideal classes.}
+{Returns the ideal class corresponding to the product of the two given ideal classes.}
     icm:=Parent(x);
-    require icm eq Parent(y) : "The classes do not belong to the same ideal class monoid.";
+    require icm eq Parent(y) : "The classes must belong to the same ideal class monoid.";
     if not IsIdentical(icm,Parent(y)) then
         // another monoid of the same order, with other Picard groups (see pinned_picard_group)
         y:=icm!y;
@@ -298,6 +302,7 @@ end intrinsic;
 // AlgEtQICMElt : special classes //
 ////////////////////////////////////
 
+/// Returns whether the given ideal class is the neutral element of the ideal class monoid it belongs to.
 intrinsic IsOne(x::AlgEtQICMElt)->BoolElt
 {Returns whether the given ideal class is the neutral element of the ideal class monoid it belongs to.}
     if not assigned x`IsOne then
@@ -306,8 +311,9 @@ intrinsic IsOne(x::AlgEtQICMElt)->BoolElt
     return x`IsOne;
 end intrinsic;
 
+/// Returns whether the given ideal class is invertible in its own multiplicator ring.
 intrinsic IsInvertibleInMultiplicatorRing(x::AlgEtQICMElt)->BoolElt
-{Returns whether given ideal class is invertible in its own multiplicator ring.}
+{Returns whether the given ideal class is invertible in its own multiplicator ring.}
     if not assigned x`IsInvertibleInMultiplicatorRing then
         x`IsInvertibleInMultiplicatorRing:=IsIdempotent(WEClass(x));
     end if;
@@ -325,24 +331,28 @@ intrinsic Print(W::AlgEtQICM)
 end intrinsic;
 ///hide-none
 
+/// Returns the order of the given ideal class monoid.
 intrinsic Order(icm::AlgEtQICM)->AlgEtQOrd
-{Returns the order of given ideal class monoid.}
+{Returns the order of the given ideal class monoid.}
     return icm`Order;
 end intrinsic;
 
+/// Returns the map from the given ideal class monoid to the set of ideals which returns the representative of each class.
 intrinsic RepresentativeMap(icm::AlgEtQICM)->Map
 {Returns the map from the given ideal class monoid to the set of ideals which returns the representative of each class.}
     return icm`Map;
 end intrinsic;
 
+/// Returns whether the two ideal class monoids are the same, that is, if the underlying orders are so.
 intrinsic 'eq'(icm1::AlgEtQICM,icm2::AlgEtQICM)->BoolElt
-{Returns whether the two ideal class monoid are the same, that is, if the underlying orders are so.}
+{Returns whether the two ideal class monoids are the same, that is, if the underlying orders are so.}
     if IsIdentical(icm1,icm2) then
         return true;
     end if;
     return Order(icm1) eq Order(icm2);
 end intrinsic;
 
+/// Returns the size of the given ideal class monoid.
 intrinsic '#'(icm::AlgEtQICM)->RngIntElt
 {Returns the size of the given ideal class monoid.}
     size:=0;
@@ -353,6 +363,7 @@ intrinsic '#'(icm::AlgEtQICM)->RngIntElt
     return size;
 end intrinsic;
 
+/// Returns the sequence of the classes in the given ideal class monoid.
 intrinsic Classes(icm::AlgEtQICM)->SeqEnum[AlgEtQICMElt]
 {Returns the sequence of the classes in the given ideal class monoid.}
     W:=WeakEquivalenceClassMonoidAbstract(Order(icm));
@@ -367,12 +378,14 @@ intrinsic Classes(icm::AlgEtQICM)->SeqEnum[AlgEtQICMElt]
     return output;
 end intrinsic;
 
+/// Returns the sequence of representatives of the classes in the given ideal class monoid.
 intrinsic Representatives(icm::AlgEtQICM)->SeqEnum[AlgEtQIdl]
 {Returns the sequence of representatives of the classes in the given ideal class monoid.}
     m:=RepresentativeMap(icm);
     return [m(c):c in Classes(icm)];
 end intrinsic;
 
+/// Returns the neutral element of the given ideal class monoid.
 intrinsic One(icm::AlgEtQICM)->AlgEtQICMElt
 {Returns the neutral element of the given ideal class monoid.}
     if not assigned icm`One then
@@ -382,6 +395,7 @@ intrinsic One(icm::AlgEtQICM)->AlgEtQICMElt
     return icm`One;
 end intrinsic;
 
+/// Returns a random element of the given ideal class monoid.
 intrinsic Random(icm::AlgEtQICM)->AlgEtQICMElt
 {Returns a random element of the given ideal class monoid.}
     return Random(Classes(icm));

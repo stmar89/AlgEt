@@ -51,6 +51,7 @@ import "Lattices.m" : inclusion_matrix, int_matrix, copy_attributes;
 // Trace and Norm
 //------------
 
+/// Returns the (absolute) trace of the element.
 intrinsic Trace(x::AlgEtQElt) -> FldRatElt
 {Returns the (absolute) trace of the element.}
     return AbsoluteTrace(x);
@@ -62,6 +63,7 @@ intrinsic AbsoluteTrace(x::AlgEtQElt) -> FldRatElt
     return &+[AbsoluteTrace(y) : y in Components(x)];
 end intrinsic;
 
+/// Returns the (absolute) norm of the element.
 intrinsic Norm(x::AlgEtQElt) -> FldRatElt
 {Returns the (absolute) norm of the element.}
     return AbsoluteNorm(x);
@@ -112,11 +114,12 @@ inverse_trace_form:=function(A)
     return A`InverseTraceForm;
 end function;
 
+/// Returns the trace dual ideal of the given fractional ideal.
 intrinsic TraceDualIdeal(I::AlgEtQIdl) -> AlgEtQIdl
 {Returns the trace dual ideal of the given fractional ideal.}
     if not assigned I`TraceDualIdeal then
         A:=Algebra(I);
-        require PrimeField(A) eq BaseField(A) : "implemented only for algebras over the prime field";
+        require PrimeField(A) eq BaseField(A) : "The algebra of I must be defined over the prime field.";
         S:=Order(I);
         // Let M be the matrix of the absolute coordinates of the Z-basis of I (one row for each
         // element) and T the trace form on the absolute basis of A. The traces of the products of
@@ -138,6 +141,7 @@ intrinsic TraceDualIdeal(I::AlgEtQIdl) -> AlgEtQIdl
     return I`TraceDualIdeal;
 end intrinsic;
 
+/// Returns the trace dual ideal of the given order.
 intrinsic TraceDualIdeal(O::AlgEtQOrd) -> AlgEtQIdl
 {Returns the trace dual ideal of the given order.}
     if not assigned O`TraceDualIdeal then

@@ -60,8 +60,9 @@ declare attributes AlgEtQWECMElt : Parent,
 ///////////////////
 
 function CreateAlgEtQWECMElt(W,I)
-// a the weak equiv class monoid of an order R, of type AlgEtQWECM and a fractional R-ideal, it
-// creates an element of the monoid to be used only when creating the weak equivalence class monoid
+// Given the weak equivalence class monoid W of an order R (of type AlgEtQWECM) and a fractional
+// R-ideal I, creates an element of the monoid: to be used only when creating the weak equivalence
+// class monoid.
     x:=New(AlgEtQWECMElt);
     x`Parent:=W;
     x`Ideal:=I;
@@ -95,7 +96,7 @@ end intrinsic;
 intrinsic '!'(W::AlgEtQWECM, x::.) -> AlgEtQWECMElt
 {Given a weak equivalence class monoid W, coerces x into W, when possible.}
     bool,x:=IsCoercible(W,x);
-    require bool : "The element cannot be coerced in the weak equivalence class monoid.";
+    require bool : "The element must be coercible into the weak equivalence class monoid.";
     return x;
 end intrinsic;
 
@@ -105,22 +106,25 @@ intrinsic 'in'(x::AlgEtQWECMElt,W::AlgEtQWECM) -> BoolElt
     return Parent(x) cmpeq W;
 end intrinsic;
 
-/// Returns the weak equivalence class monoid to which the class $x$ belongs to.
+/// Returns the weak equivalence class monoid to which the class $x$ belongs.
 intrinsic Parent(x::AlgEtQWECMElt)->AlgEtQWECM
 {Returns the parent of x, that is, the weak equivalence class monoid it belongs to.}
     return x`Parent;
 end intrinsic;
 
+/// Returns the stored ideal representing the class.
 intrinsic Ideal(x::AlgEtQWECMElt)->AlgEtQIdl
 {Returns the stored ideal representing the class.}
     return x`Ideal;
 end intrinsic;
 
+/// Returns the multiplicator ring of the class.
 intrinsic MultiplicatorRing(x::AlgEtQWECMElt)->AlgEtQOrd
 {Returns the multiplicator ring of the class.}
     return MultiplicatorRing(Ideal(x));
 end intrinsic;
 
+/// Equality testing for classes.
 intrinsic 'eq'(x::AlgEtQWECMElt,y::AlgEtQWECMElt)->BoolElt
 {Equality testing for classes.}
     I:=Ideal(x);
@@ -149,7 +153,7 @@ end intrinsic;
 /// Given a class $x$ and a fractional ideal $J$ weakly equivalent to the stored representative, changes the attribute `Ideal` of the class to $J$.
 intrinsic SetRepresentative(x::AlgEtQWECMElt,J::AlgEtQIdl)
 {Given a class x and a fractional ideal J weakly equivalent to the stored representative, changes the attribute Ideal of the class to J.}
-    require IsWeaklyEquivalent(Ideal(x),J) : "The given ideal does not define the same class";
+    require IsWeaklyEquivalent(Ideal(x),J) : "The given ideal must define the same class.";
     x`Ideal:=J;
 end intrinsic;
 
@@ -175,10 +179,11 @@ intrinsic MultiplicationTable(W::AlgEtQWECM)->Assoc
     return W`MultiplicationTable;
 end intrinsic;
 
+/// Returns the weak equivalence class corresponding to the product of the two given classes.
 intrinsic '*'(x::AlgEtQWECMElt,y::AlgEtQWECMElt)->AlgEtQWECMElt
-{Returns weak equivalence class corresponding to the product of the two given classes.}
+{Returns the weak equivalence class corresponding to the product of the two given classes.}
     W:=Parent(x);
-    require W eq Parent(y) : "The classes do not belong to the same weak equivalence class monoid";
+    require W eq Parent(y) : "The classes must belong to the same weak equivalence class monoid.";
     if not assigned W`MultiplicationTable then
         W`MultiplicationTable:=AssociativeArray();
     end if;
@@ -222,6 +227,7 @@ end intrinsic;
 // AlgEtQWECMElt : special classes //
 ////////////////////////////////////
 
+/// Returns whether the given class is the neutral element of the weak equivalence class monoid it belongs to.
 intrinsic IsOne(x::AlgEtQWECMElt)->BoolElt
 {Returns whether the given class is the neutral element of the weak equivalence class monoid it belongs to.}
     if not assigned x`IsOne then
@@ -230,8 +236,9 @@ intrinsic IsOne(x::AlgEtQWECMElt)->BoolElt
     return x`IsOne;
 end intrinsic;
 
+/// Returns whether the given class is an idempotent of the weak equivalence class monoid it belongs to.
 intrinsic IsIdempotent(x::AlgEtQWECMElt)->BoolElt
-{Returns whether the given class is an idempotent of weak equivalence class monoid it belongs to.}
+{Returns whether the given class is an idempotent of the weak equivalence class monoid it belongs to.}
     if not assigned x`IsIdempotent then
         x`IsIdempotent:=x*x eq x;
     end if;
@@ -340,6 +347,7 @@ intrinsic RepresentativeMap(W::AlgEtQWECM)->Map
     return W`Map;
 end intrinsic;
 
+/// Equality testing for weak equivalence class monoids, that is, if the underlying orders are equal.
 intrinsic 'eq'(W::AlgEtQWECM,WW::AlgEtQWECM)->BoolElt
 {Equality testing for weak equivalence class monoids, that is, if the underlying orders are equal.}
     if IsIdentical(W,WW) then
@@ -403,7 +411,7 @@ end intrinsic;
 intrinsic Localization(W::AlgEtQWECM,P::AlgEtQIdl)->AlgEtQWECM
 {Given the weak equivalence class monoid of an order R in the etale algebra K and a prime P of R, returns the weak equivalence class monoid of the unique overorder of R which is locally equal to R at P and locally maximal at every other prime. This order is R+P^kO, where O is the maximal order of K and k is a non-negative big-enough integer.}
     R:=Order(W);
-    require Order(P) eq R and IsPrime(P) : "P needs to be a maximal ideal of the underlying order of W";
+    require Order(P) eq R and IsPrime(P) : "P must be a maximal ideal of the underlying order of W.";
     RPs:=local_orders(R,[ P ]); // the order R+P^kO
     return WeakEquivalenceClassMonoidAbstract(RPs[1]);
 end intrinsic;
@@ -415,7 +423,7 @@ end intrinsic;
 /// Given a weak equivalence class monoid $W$ and a sequence of classes in $W$, returns whether the sequence is a generating set of $W$.
 intrinsic IsGeneratingSet(W::AlgEtQWECM,seq::SeqEnum[AlgEtQWECMElt])->BoolElt
 {Given a weak equivalence class monoid W and a sequence of classes in W, returns whether the sequence is a generating set of W.}
-    require forall{w:w in seq|w in W} : "The sequence does not consists of elements of W.";
+    require forall{w:w in seq|w in W} : "The sequence must consist of elements of W.";
     sub:={@ One(W) @};
     for w in seq do
         Include(~sub,w);

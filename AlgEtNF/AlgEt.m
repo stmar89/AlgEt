@@ -38,7 +38,8 @@ declare attributes AlgEtNF : DefiningPolynomial,
                            // ass_algebra, 
                            Dimension,
                            AbsoluteDimension,
-                           BaseField, //a tup : <F,m> where F is the Base field and m is the diagonal embedding into A
+                           BaseField, // a tup : <F,m> where F is the Base field and m is the
+                                      // diagonal embedding into A
                            HasBaseField, //a boolean
                            PrimeField,
                            Components; //a tup of 3 sequences: the first are the NF, 

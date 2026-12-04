@@ -106,14 +106,15 @@ end intrinsic;
 intrinsic '!'(A::AlgEtQ, x::.) -> AlgEtQElt
 {Coerce x into A.}
     bool,x:=IsCoercible(A,x);
-    require bool : "The element cannot be coerced in the algebra.";
+    require bool : "The element must be coercible into the algebra.";
     return x;
 end intrinsic;
 
 ///## Attributes
 
+/// Returns the algebra to which the element belongs.
 intrinsic Parent(x::AlgEtQElt) -> AlgEtQ
-{Returns the algebra to which the element belongs to.}
+{Returns the algebra to which the element belongs.}
   return x`Algebra;
 end intrinsic;
 
@@ -123,6 +124,7 @@ intrinsic Algebra(x::AlgEtQElt) -> AlgEtQ
   return Parent(x);
 end intrinsic;
 
+/// Returns the components of the element.
 intrinsic Components(x::AlgEtQElt) -> Tup
 {Returns the components of the element.}
   return x`Components;
@@ -130,17 +132,19 @@ end intrinsic;
 
 ///## Basis and coordinates
 
+/// Returns a basis of the algebra over the base field.
 intrinsic Basis(A::AlgEtQ) -> SeqEnum
 {Returns a basis of the algebra over the base field.}
     if not assigned A`Basis then
         nf,embs:=Components(A);
-        require HasBaseField(A) : "The number fields do not have a common base field.";
+        require HasBaseField(A) : "The number fields must have a common base field.";
         cc:= &cat[ [embs[i](b) : b in Basis(nf[i])] : i in [1..#nf]];
         A`Basis := [ A ! c : c in cc ];
     end if;
     return A`Basis;
 end intrinsic;
 
+/// Returns a basis of the algebra over the prime field.
 intrinsic AbsoluteBasis(A::AlgEtQ) -> SeqEnum
 {Returns a basis of the algebra over the prime field.}
     if not assigned A`AbsoluteBasis then
@@ -157,6 +161,7 @@ intrinsic '.'(A::AlgEtQ,i::RngIntElt)->AlgEtQElt
     return AbsoluteBasis(A)[i];
 end intrinsic;
 
+/// Given an element, returns the coordinates relative to the absolute basis of the algebra, which are elements of the prime rational field.
 intrinsic AbsoluteCoordinates(x::AlgEtQElt) -> SeqEnum
 {Given an element, returns the coordinates relative to the absolute basis of the algebra, which are elements of the prime rational field.}
     if not assigned x`AbsoluteCoordinates then
@@ -169,27 +174,30 @@ intrinsic AbsoluteCoordinates(x::AlgEtQElt) -> SeqEnum
     return x`AbsoluteCoordinates;
 end intrinsic;
 
+/// Given a sequence of elements, returns the coordinates relative to the absolute basis of the algebra, which are elements of the prime rational field.
 intrinsic AbsoluteCoordinates(seq::SeqEnum[AlgEtQElt]) -> SeqEnum
 {Given a sequence of elements, returns the coordinates relative to the absolute basis of the algebra, which are elements of the prime rational field.}
     return [ AbsoluteCoordinates(x) : x in seq ];
 end intrinsic;
 
+/// Given an element and a basis over the prime field, returns the coordinates of the element with respect to the given basis.
 intrinsic AbsoluteCoordinates(x::AlgEtQElt , basis::SeqEnum[AlgEtQElt]) -> SeqEnum
 {Given an element and a basis over the prime field, returns the coordinates of the element with respect to the given basis.}
     return AbsoluteCoordinates([x],basis)[1];
 end intrinsic;
 
+/// Given a sequence of elements and a basis over the prime field, returns a sequence whose entries are the coordinates with respect to the given basis.
 intrinsic AbsoluteCoordinates(seq::SeqEnum[AlgEtQElt] , basis::SeqEnum[AlgEtQElt]) -> SeqEnum
 {Given a sequence of elements and a basis over the prime field, returns a sequence whose entries are the coordinates with respect to the given basis.}
     // seq or basis might be empty: the algebra is taken from the first one which is not (an empty
     // basis is never a basis)
-    require #seq gt 0 or #basis gt 0 : "the elements given do not form a basis";
+    require #seq gt 0 or #basis gt 0 : "The elements given must form a basis.";
     A:=#seq gt 0 select Algebra(seq[1]) else Algebra(basis[1]);
-    require forall{ b : b in basis | Algebra(b) cmpeq A } : "the basis must be in the algebra of the elements";
+    require forall{ b : b in basis | Algebra(b) cmpeq A } : "The basis must be in the algebra of the elements.";
     // the size before the matrix, since Matrix fails on an empty sequence
-    require #basis eq AbsoluteDimension(A) : "the elements given do not form a basis";
+    require #basis eq AbsoluteDimension(A) : "The elements given must form a basis.";
     Mbasis:=Matrix([ AbsoluteCoordinates(b) : b in basis ]);
-    require Determinant(Mbasis) ne 0 : "the elements given do not form a basis";
+    require Determinant(Mbasis) ne 0 : "The elements given must form a basis.";
     if #seq eq 0 then
         return []; // as AbsoluteCoordinates(seq); Matrix below fails on an empty sequence
     end if;
@@ -224,16 +232,19 @@ end intrinsic;
 
 ///## Special elements
 
+/// The multiplicative neutral element.
 intrinsic One(A::AlgEtQ) -> AlgEtQElt
 {The multiplicative neutral element.}
     return A![1 : i in [1..#Components(A)]];
 end intrinsic;
 
+/// The additive neutral element.
 intrinsic Zero(A::AlgEtQ) -> AlgEtQElt
 {The additive neutral element.}
     return A![0 : i in [1..#Components(A)]];
 end intrinsic;
 
+/// Returns the idempotents of the étale algebra.
 intrinsic Idempotents(A::AlgEtQ) -> SeqEnum
 {Returns the idempotents of the étale algebra.}
     if not assigned A`Idempotents then
@@ -246,6 +257,7 @@ intrinsic Idempotents(A::AlgEtQ) -> SeqEnum
     return A`Idempotents;
 end intrinsic;
 
+/// Returns the orthogonal idempotent elements of the étale algebra, which are the unit elements of the components.
 intrinsic OrthogonalIdempotents(A::AlgEtQ) -> SeqEnum
 {Returns the orthogonal idempotent elements of the étale algebra, which are the unit elements of the components.}
     if not assigned A`OrthogonalIdempotents then
@@ -302,11 +314,13 @@ end intrinsic;
 
 ///## Units and zero divisors
 
+/// Returns whether the element is a unit.
 intrinsic IsUnit(x::AlgEtQElt) -> BoolElt
 {Returns whether the element is a unit.}
     return forall{ c : c in Components(x) | c ne 0};
 end intrinsic;
 
+/// Returns whether the element is a zero-divisor.
 intrinsic IsZeroDivisor(x::AlgEtQElt) -> BoolElt
 {Returns whether the element is a zero-divisor.}
     return not IsUnit(x);
@@ -314,9 +328,10 @@ end intrinsic;
 
 ///## Random elements
 
+/// Returns a random element of the étale algebra A: the quotient of two random elements whose absolute coordinates are integers bounded in absolute value by the positive integer bd, the denominator being a unit. The absolute coordinates of the output are not bounded by bd in general.
 intrinsic Random(A::AlgEtQ , bd::RngIntElt) -> AlgEtQElt
 {Returns a random element of the étale algebra A: the quotient of two random elements whose absolute coordinates are integers bounded in absolute value by the positive integer bd, the denominator being a unit. The absolute coordinates of the output are not bounded by bd in general.}
-    require bd gt 0 : "The bound needs to be a positive integer.";
+    require bd gt 0 : "The bound must be a positive integer.";
     abs:=AbsoluteBasis(A);
     coeff:=[ Random(-bd,bd) : i in [1..#abs] ];
     num:=&+[abs[i]*coeff[i] : i in [1..#abs]];
@@ -336,7 +351,7 @@ end intrinsic;
 /// Returns a random unit of the étale algebra $A$: the quotient of two units which are combinations of the powers $1,a,\ldots,a^{n-1}$ of the primitive element $a$ of $A$ ($n$ the dimension of $A$) with integer coefficients bounded in absolute value by the positive integer `bd` (default 3 for the vararg). The coefficients of the output are not bounded by `bd` in general.
 intrinsic RandomUnit(A::AlgEtQ , bd::RngIntElt) -> AlgEtQElt
 {Returns a random unit of the étale algebra A: the quotient of two units which are combinations of the powers 1,a,...,a^(n-1) of the primitive element a of A (n the dimension of A) with integer coefficients bounded in absolute value by the positive integer bd (default 3 for the vararg). The coefficients of the output are not bounded by bd in general.}
-    require bd gt 0 : "The bound needs to be a positive integer.";
+    require bd gt 0 : "The bound must be a positive integer.";
     // the power basis of the primitive element (stored in A): unlike the equation orders of the
     // components, it is defined for every algebra, also when the primitive element is not
     // integral (e.g. for a component NumberField(2*x^2+1))
@@ -416,7 +431,7 @@ end intrinsic;
 intrinsic '+'(x1::.,x2::AlgEtQElt) -> AlgEtQElt
 { " } // "
     bool,x1:=IsCoercible(Algebra(x2),x1);
-    require bool : "x1 not coercible";
+    require bool : "The element x1 must be coercible into the algebra of x2.";
     return x1 + x2;
 end intrinsic;
 
@@ -424,7 +439,7 @@ end intrinsic;
 intrinsic '+'(x1::AlgEtQElt,x2::.) -> AlgEtQElt
 { " } // "
     bool,x2:=IsCoercible(Algebra(x1),x2);
-    require bool : "x2 not coercible";
+    require bool : "The element x2 must be coercible into the algebra of x1.";
     return x1 + x2;
 end intrinsic;
 
@@ -475,7 +490,7 @@ end intrinsic;
 intrinsic '-'(x1::.,x2::AlgEtQElt) -> AlgEtQElt
 { " } // "
     bool,x1:=IsCoercible(Algebra(x2),x1);
-    require bool : "x1 not coercible";
+    require bool : "The element x1 must be coercible into the algebra of x2.";
     return x1 - x2;
 end intrinsic;
 
@@ -483,7 +498,7 @@ end intrinsic;
 intrinsic '-'(x1::AlgEtQElt,x2::.) -> AlgEtQElt
 { " } // "
     bool,x2:=IsCoercible(Algebra(x1),x2);
-    require bool : "x2 not coercible";
+    require bool : "The element x2 must be coercible into the algebra of x1.";
     return x1 - x2;
 end intrinsic;
 
@@ -525,7 +540,7 @@ end intrinsic;
 intrinsic '*'(x1::.,x2::AlgEtQElt) -> AlgEtQElt
 { " } // "
     bool,x1:=IsCoercible(Algebra(x2),x1);
-    require bool : "x1 not coercible";
+    require bool : "The element x1 must be coercible into the algebra of x2.";
     return x1 * x2;
 end intrinsic;
 
@@ -533,7 +548,7 @@ end intrinsic;
 intrinsic '*'(x1::AlgEtQElt,x2::.) -> AlgEtQElt
 { " } // "
     bool,x2:=IsCoercible(Algebra(x1),x2);
-    require bool : "x2 not coercible";
+    require bool : "The element x2 must be coercible into the algebra of x1.";
     return x1 * x2;
 end intrinsic;
 
@@ -564,7 +579,7 @@ end intrinsic;
 /// Returns the multiplicative inverse of a unit of the étale algebra.
 intrinsic Inverse(x::AlgEtQElt) -> AlgEtQElt
 {Multiplicative inverse of x.}
-    require IsUnit(x) : "The element is not invertible.";
+    require IsUnit(x) : "The element must be invertible.";
     A:=Parent(x);
     comp:=< 1/(Components(x)[i]) : i in [1..#Components(A)] >;
     y:=CreateAlgEtQElt(A,comp);
@@ -582,7 +597,7 @@ intrinsic '^'(x::AlgEtQElt,n::RngIntElt) -> AlgEtQElt
         y:=CreateAlgEtQElt(A,comp);
         return y;
     elif n lt 0 then
-        require IsUnit(x) : "The element is not invertible.";
+        require IsUnit(x) : "The element must be invertible.";
         comp:=< Components(x)[i]^n : i in [1..#Components(A)] >;
         y:=CreateAlgEtQElt(A,comp);
         return y;
@@ -594,7 +609,7 @@ intrinsic '/'(x1::AlgEtQElt,x2::AlgEtQElt) -> AlgEtQElt
 {Division of x1 by x2.}
     A:=Parent(x1);
     require A cmpeq Parent(x2): "The elements must belong to the same algebra.";
-    require IsUnit(x2) : "The denominator is not invertible.";
+    require IsUnit(x2) : "The denominator must be invertible.";
     comp:=< Components(x1)[i]/Components(x2)[i] : i in [1..#Components(A)] >;
     y:=CreateAlgEtQElt(A,comp);
     return y;
@@ -604,7 +619,7 @@ end intrinsic;
 intrinsic '/'(x1::.,x2::AlgEtQElt) -> AlgEtQElt
 { " } // "
     bool,x1:=IsCoercible(Algebra(x2),x1);
-    require bool : "x1 not coercible";
+    require bool : "The element x1 must be coercible into the algebra of x2.";
     return x1 / x2;
 end intrinsic;
 
@@ -612,7 +627,7 @@ end intrinsic;
 intrinsic '/'(x1::AlgEtQElt,x2::.) -> AlgEtQElt
 { " } // "
     bool,x2:=IsCoercible(Algebra(x1),x2);
-    require bool : "x2 not coercible";
+    require bool : "The element x2 must be coercible into the algebra of x1.";
     return x1 / x2;
 end intrinsic;
 
@@ -642,6 +657,7 @@ end intrinsic;
 
 ///## Operations on sequences of elements
 
+/// Returns the sum of the elements of the sequence.
 intrinsic '&+'(seq::SeqEnum[AlgEtQElt]) -> AlgEtQElt
 {Returns the sum of the elements of the sequence.}
     if #seq eq 0 then
@@ -656,6 +672,7 @@ intrinsic '&+'(seq::SeqEnum[AlgEtQElt]) -> AlgEtQElt
     return out;
 end intrinsic;
 
+/// Returns the product of the elements of the sequence.
 intrinsic '&*'(seq::SeqEnum[AlgEtQElt]) -> AlgEtQElt
 {Returns the product of the elements of the sequence.}
     if #seq eq 0 then
@@ -679,8 +696,8 @@ end intrinsic;
 intrinsic _DotProduct(a::SeqEnum[AlgEtQElt], b::SeqEnum[AlgEtQElt]) -> AlgEtQElt
 {Given sequences a and b, such that #a eq #b, returns &+[a[i]*b[i] : i in [1..#a]].}
     A := Universe(a);
-    require A eq Universe(b) : "The sequences don't have the same universe";
-    require #a eq #b : "The sequences don't have the same size";
+    require A eq Universe(b) : "The sequences must have the same universe.";
+    require #a eq #b : "The sequences must have the same size.";
     if #a eq 0 then
         return Zero(A); // the empty sum: there is no bs[1] below
     end if;
@@ -695,7 +712,7 @@ end intrinsic;
 intrinsic _DotProduct(a::SeqEnum[RngQZElt], b::SeqEnum[AlgEtQElt]) -> AlgEtQElt
 { " } // "
     A := Universe(b);
-    require #a eq #b : "The sequences don't have the same size";
+    require #a eq #b : "The sequences must have the same size.";
     if #a eq 0 then
         return Zero(A); // the empty sum: there is no bs[1] below
     end if;
@@ -720,10 +737,10 @@ intrinsic DotProduct(a::SeqEnum, b::SeqEnum) -> Any
         return _DotProduct(a, b);
     else
         // Fallback to the generic intrinsic
-        require #a eq #b : "The sequences don't have the same size";
+        require #a eq #b : "The sequences must have the same size.";
         // &+ of an empty sequence needs a universe, which is known (above) only for sequences of
         // elements of an étale algebra: e.g. DotProduct([],[]) is not defined
-        require #a gt 0 : "The sequences are empty and the universe of the result is not known";
+        require #a gt 0 : "The sequences must not be empty, since the universe of the result is not known.";
         return &+[a[i]*b[i] : i in [1..#a]];
     end if;
 end intrinsic;
@@ -739,10 +756,11 @@ end intrinsic;
 intrinsic MinimalPolynomial(x::AlgEtQElt) -> RngUPolElt
 {Returns the minimal polynomial of the element over the base field.}
     A:=Algebra(x);
-    require HasBaseField(A) : "The number fields of A should all be defined over the same base ring.";
+    require HasBaseField(A) : "The number fields of A must all be defined over the same base ring.";
     return MinimalPolynomial(x, BaseField(A));
 end intrinsic;
 
+/// Returns the minimal polynomial of the element over the field F.
 intrinsic MinimalPolynomial(x::AlgEtQElt, F::Fld) -> RngUPolElt
 {Returns the minimal polynomial of the element over the field F.}
     m:=LCM( [ MinimalPolynomial(c, F) : c in Components(x) ] );
@@ -750,6 +768,7 @@ intrinsic MinimalPolynomial(x::AlgEtQElt, F::Fld) -> RngUPolElt
     return m;
 end intrinsic;
 
+/// Returns the minimal polynomial of the element over the prime field.
 intrinsic AbsoluteMinimalPolynomial(x::AlgEtQElt) -> RngUPolElt
 {Returns the minimal polynomial of the element over the prime field.}
     return MinimalPolynomial(x, PrimeField(Algebra(x)));
@@ -807,6 +826,7 @@ is_integral_nf_elt:=function(c)
     return true;
 end function;
 
+/// Returns whether the element is integral (over the integers).
 intrinsic IsIntegral(x::AlgEtQElt) -> BoolElt
 {Returns whether the element is integral (over the integers).}
     // x is integral if and only if each of its components is: one component at a time, without the
@@ -833,7 +853,7 @@ intrinsic Evaluate(f::RngUPolElt,a::AlgEtQElt) -> AlgEtQElt
     // other coefficients do not coerce into A: Horner's rule in each component
     nf:=Components(A);
     require forall{ K : K in nf | forall{ c : c in cs | IsCoercible(K,c) } } :
-                    "The coefficients of the polynomial do not coerce into the components of the algebra.";
+                    "The coefficients of the polynomial must coerce into the components of the algebra.";
     comps:=Components(a);
     out:=< >;
     for i in [1..#nf] do

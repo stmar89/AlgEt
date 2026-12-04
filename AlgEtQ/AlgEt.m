@@ -63,8 +63,8 @@ intrinsic EtaleAlgebra(seq::SeqEnum[FldNum]) -> AlgEtQ
 {Given a sequence of number fields which are absolute extensions of the rational field, returns the étale algebra corresponding to the direct product. The number fields with DefiningPolynomial of degree one need to be created with DoLinearExtension set to true. A number field defined by more than one polynomial, such as NumberField([x^2-2,x^2-3] : Abs), is replaced by an isomorphic field defined by one polynomial, computed by SimpleExtension: this field is the component of the algebra, and the elements of the given field can still be coerced into the algebra.}
 // funny stuff: ExtendedType([NumberField(g[1]) : g in Factorization(f)]); for
 // f:=(x^8+16)*(x^8+81); returns SeqEnum[FldNum] and not SeqEnum[FldNum[FldRat]]
-    require #seq gt 0 : "at least one number field is needed";
-    require forall{ K : K in seq | ISA(ExtendedType(K),FldNum[FldRat])} : "The given number fields are not absolute extensions of Q.";
+    require #seq gt 0 : "At least one number field must be given.";
+    require forall{ K : K in seq | ISA(ExtendedType(K),FldNum[FldRat])} : "The number fields must be absolute extensions of Q.";
     // The package needs a primitive element of each component (DefiningPolynomial as one
     // polynomial, e.g. in IsIntegral), and so do Magma's Subfields and HasComplexConjugate. Magma
     // coerces elements between a field and its SimpleExtension, in both directions.
@@ -144,7 +144,7 @@ end intrinsic;
     try
         _:=EtaleAlgebra(3+0*x);
     catch err
-        test:="at least one" in Join(Split(err`Object," \n")," ");
+        test:="At least one" in Join(Split(err`Object," \n")," ");
     end try;
     assert test;
     printf ".";
@@ -154,7 +154,7 @@ end intrinsic;
     try
         _:=EtaleAlgebra([]);
     catch err
-        test:="at least one" in Join(Split(err`Object," \n")," ");
+        test:="At least one" in Join(Split(err`Object," \n")," ");
     end try;
     assert test;
     printf ".";

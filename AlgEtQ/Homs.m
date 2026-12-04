@@ -41,6 +41,7 @@ import "Lattices.m" : MatrixAtoQ, MatrixQtoA;
 
 _Precision := Precision; // so we can use it when there is an optional parameter with the same name
 
+/// Returns the sequence of homomorphisms from the étale algebra to the complex field. The precision of the target can be set by the parameter "Precision".
 intrinsic HomsToC(A::AlgEtQ : Precision:=_Precision(GetDefaultRealField()))->SeqEnum[Map]
 {Returns the sequence of homomorphisms from the étale algebra to the complex field. The precision of the target can be set by the parameter "Precision".}
     // The maps are stored for each precision: a call with another precision does not replace the
@@ -70,8 +71,8 @@ intrinsic Hom(A::AlgEtQ , B::AlgEtQ , img::SeqEnum[AlgEtQElt] : CheckMultiplicat
     // The number of images first, since Universe fails on an empty sequence without universe. Then
     // the universe of img, which costs nothing: 'x in B' fails with Magma's own error ("no covering
     // structure") when x is an element of another algebra.
-    require #img eq #basis : "the number of images is not the absolute dimension of A.";
-    require Universe(img) cmpeq B : "the images are not elements of B.";
+    require #img eq #basis : "The number of images must be the absolute dimension of A.";
+    require Universe(img) cmpeq B : "The images must be elements of B.";
     image:=function(x)
         return DotProduct(AbsoluteCoordinates(x),img);
     end function;
@@ -93,11 +94,11 @@ intrinsic Hom(A::AlgEtQ , B::AlgEtQ , img::SeqEnum[AlgEtQElt] : CheckMultiplicat
     end if;
 
     if CheckMultiplicative then
-        require forall{ x : x,y in basis | m(x)*m(y) eq m(x*y) } : "the images do not define a multiplicative map.";
+        require forall{ x : x,y in basis | m(x)*m(y) eq m(x*y) } : "The images must define a multiplicative map.";
     end if;
 
     if CheckUnital then
-        require m(One(A)) eq One(B) : "One(A) is not sent to One(B)";
+        require m(One(A)) eq One(B) : "One(A) must be sent to One(B).";
     end if;
     return m;
 end intrinsic;
@@ -113,8 +114,8 @@ intrinsic NaturalAction(K::AlgEtQ, V::AlgEtQ)->Map
 { " } // "
     Knf:=[ DefiningPolynomial(L) : L in Components(K) ];
     Vnf:=[ DefiningPolynomial(L) : L in Components(V) ];
-    require #Seqset(Knf) eq #Components(K) : "The number fields defining K are not distinct";
-    require Seqset(Knf) eq Seqset(Vnf) : "There is no componentwise diagonal action of K on V";
+    require #Seqset(Knf) eq #Components(K) : "The number fields defining K must be distinct.";
+    require Seqset(Knf) eq Seqset(Vnf) : "The number fields of V must be those of K.";
     ind:=[ Index(Knf,fV) : fV in Vnf]; // there is only one index in Knf for each fV since Knf is a
                                        // product of distinct number fields
     // The components of V might be copies of the ones of K (the same defining polynomial, but
@@ -187,7 +188,7 @@ end intrinsic;
         try
             _:=Hom(A,B,img);
         catch e
-            failed:="not elements of B" in Join(Split(e`Object," \n")," ");
+            failed:="must be elements of B" in Join(Split(e`Object," \n")," ");
         end try;
         assert failed;
     end for;
@@ -196,7 +197,7 @@ end intrinsic;
         try
             _:=Hom(A,B,img);
         catch e
-            failed:="number of images" in Join(Split(e`Object," \n")," ");
+            failed:="number of images must" in Join(Split(e`Object," \n")," ");
         end try;
         assert failed;
     end for;

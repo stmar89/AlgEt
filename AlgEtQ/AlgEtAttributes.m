@@ -60,6 +60,7 @@ intrinsic Components(A::AlgEtQ) -> SeqEnum,SeqEnum,SeqEnum
     return Explode(A`Components);
 end intrinsic;
 
+/// Two étale algebras are equal if and only if they are the same object.
 intrinsic 'eq'(A1::AlgEtQ,A2::AlgEtQ) -> BoolElt
 {Two étale algebras are equal if and only if they are the same object.}
    // Elements, orders, ideals and the data cached on an algebra (for example its known orders and
@@ -76,7 +77,7 @@ intrinsic DefiningPolynomial(A::AlgEtQ) -> RngUPolElt
 {Returns the defining polynomial of A: the polynomial given to EtaleAlgebra, or, if A was created from number fields with distinct defining polynomials, their product.}
     if not assigned A`DefiningPolynomial then
         polys:=[DefiningPolynomial(L) : L in Components(A)];
-        require #polys eq #Seqset(polys) : "The number fields defining A are not distinct.";
+        require #polys eq #Seqset(polys) : "The number fields defining A must be distinct.";
         A`DefiningPolynomial:=&*(polys);
     end if;
     return A`DefiningPolynomial;
@@ -103,12 +104,13 @@ end intrinsic;
 intrinsic BaseField(A::AlgEtQ) -> FldRat,Map
 {Returns the common base field of the components of the étale algebra, if it exists, together with the diagonal embedding.}
     if not assigned A`BaseField then
-        require HasBaseField(A) : "The number fields should all be defined over the same base ring/field.";
+        require HasBaseField(A) : "The number fields must all be defined over the same base ring/field.";
         // if HasBaseField is true, then it is assigned
     end if;
     return Explode(A`BaseField);
 end intrinsic;
 
+/// Returns the prime field of the étale algebra.
 intrinsic PrimeField(A::AlgEtQ) -> FldRat
 {Returns the prime field of the étale algebra.}
     if not assigned A`PrimeField then
@@ -126,7 +128,7 @@ intrinsic Dimension(A::AlgEtQ)->RngIntElt
 {Returns the dimension of A over the base field, which in this case is the rational field.}
     if not assigned A`Dimension then
         nf:=Components(A);
-        require HasBaseField(A) : "The number fields of A should all be defined over the same base ring.";
+        require HasBaseField(A) : "The number fields of A must all be defined over the same base ring.";
         A`Dimension:=&+[Degree(E) : E in nf];
     end if;
     return A`Dimension;

@@ -53,7 +53,6 @@ end intrinsic;
 ///## Attributes
 
 ///### Components, equality testing and defining polynomial
-/// Two étale algebras are equal if and only if they are the same object: two algebras created separately, even from the same number fields, are different, and their elements cannot be coerced into each other.
 
 /// Returns the number fields of which $A$ is a product, together with embeddings and projections.
 intrinsic Components(A::AlgEtQ) -> SeqEnum,SeqEnum,SeqEnum
@@ -62,7 +61,7 @@ intrinsic Components(A::AlgEtQ) -> SeqEnum,SeqEnum,SeqEnum
 end intrinsic;
 
 intrinsic 'eq'(A1::AlgEtQ,A2::AlgEtQ) -> BoolElt
-{Two étale algebras are equal if and only if they are the same object.}
+{Two étale algebras are equal if and only if they are the same object: two algebras created separately, even from the same number fields, are different, and their elements cannot be coerced into each other.}
    // Elements, orders, ideals and the data cached on an algebra (for example its known orders and
    // its maximal order) belong to one algebra object: two different objects built from the same
    // number fields are different algebras, and their elements cannot be coerced into each other.

@@ -364,7 +364,7 @@ intrinsic '*'(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> AlgEtQMtrx
     return CreateMtrxFromComponents(A,<comp1[i]*comp2[i] : i in [1..#comp1]> );
 end intrinsic;
 
-/// Returns the product $x_1x_2$.
+///ditto
 intrinsic '*'(x1::.,x2::AlgEtQMtrx) -> AlgEtQMtrx
 {Returns the product x1*x2.}
     bool,x1:=IsCoercible(Universe(x2),x1);
@@ -374,7 +374,7 @@ intrinsic '*'(x1::.,x2::AlgEtQMtrx) -> AlgEtQMtrx
     return CreateMtrxFromComponents(Universe(x2),<comp1[i]*comp2[i] : i in [1..#comp1]> );
 end intrinsic;
 
-/// Returns the product $x_1x_2$.
+///ditto
 intrinsic '*'(x1::AlgEtQMtrx,x2::.) -> AlgEtQMtrx
 {Returns the product x1*x2.}
     bool,x2:=IsCoercible(Universe(x1),x2);
@@ -387,7 +387,7 @@ end intrinsic;
 // The next two are needed: without them, a*M and M*a with a::AlgEtQElt are dispatched to the
 // intrinsics '*'(x1::AlgEtQElt,x2::.) and '*'(x1::.,x2::AlgEtQElt) of Elt.m, which try to coerce
 // the matrix into the algebra.
-/// Returns the product $x_1x_2$.
+///ditto
 intrinsic '*'(x1::AlgEtQElt,x2::AlgEtQMtrx) -> AlgEtQMtrx
 {Returns the product x1*x2.}
     bool,x1:=IsCoercible(Universe(x2),x1);
@@ -397,7 +397,7 @@ intrinsic '*'(x1::AlgEtQElt,x2::AlgEtQMtrx) -> AlgEtQMtrx
     return CreateMtrxFromComponents(Universe(x2),<comp1[i]*comp2[i] : i in [1..#comp1]> );
 end intrinsic;
 
-/// Returns the product $x_1x_2$.
+///ditto
 intrinsic '*'(x1::AlgEtQMtrx,x2::AlgEtQElt) -> AlgEtQMtrx
 {Returns the product x1*x2.}
     bool,x2:=IsCoercible(Universe(x1),x2);
@@ -407,25 +407,25 @@ intrinsic '*'(x1::AlgEtQMtrx,x2::AlgEtQElt) -> AlgEtQMtrx
     return CreateMtrxFromComponents(Universe(x1),<comp1[i]*comp2[i] : i in [1..#comp1]> );
 end intrinsic;
 
-/// Returns the product $x_1x_2$.
+///ditto
 intrinsic '*'(x1::RngIntElt,x2::AlgEtQMtrx) -> AlgEtQMtrx
 {Returns the product x1*x2.}
     return CreateMtrxFromComponents(Universe(x2),<x1*c : c in Components(x2)>);
 end intrinsic;
 
-/// Returns the product $x_1x_2$.
+///ditto
 intrinsic '*'(x1::FldRatElt,x2::AlgEtQMtrx) -> AlgEtQMtrx
 {Returns the product x1*x2.}
     return CreateMtrxFromComponents(Universe(x2),<x1*c : c in Components(x2)>);
 end intrinsic;
 
-/// Returns the product $x_1x_2$.
+///ditto
 intrinsic '*'(x1::AlgEtQMtrx,x2::RngIntElt) -> AlgEtQMtrx
 {Returns the product x1*x2.}
     return CreateMtrxFromComponents(Universe(x1),<c*x2 : c in Components(x1)>);
 end intrinsic;
 
-/// Returns the product $x_1x_2$.
+///ditto
 intrinsic '*'(x1::AlgEtQMtrx,x2::FldRatElt) -> AlgEtQMtrx
 {Returns the product x1*x2.}
     return CreateMtrxFromComponents(Universe(x1),<c*x2 : c in Components(x1)>);

@@ -586,11 +586,8 @@ intrinsic Generators(I::AlgEtQIdl) -> SeqEnum[AlgEtQElt]
 end intrinsic;
 
 ///## Hashing and equality
-/// Let $I$ be a fractional $S$-ideal in an étale algebra over $\mathbb{Q}$.
-/// Let $P$ be the upper triangular Hermite normal form of the integer square matrix $d\cdot M$ where $M$ is the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of $I$ and $d$ is the least common denominator of its entries.
-/// The `Hash` of $I$ is defined to be the sequence consisting of the least common denominator of $\frac{1}{d}\cdot P$ and the entries of the upper triangular part of $\frac{1}{d}\cdot P$.
-/// This hashing method has no collisions and it is independent of the choice of $\mathbb{Z}$-basis from which we start the procedure.
-/// We observed that applying the in-built Hash function to the sequence defined above, while giving a smaller hash, it often leads to collisions. For this reason, equality is tested using the whole sequence.
+/// Fractional ideals are hashed and compared in the same way as orders: if $M$ is the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of a fractional ideal $I$, $d$ is the least common denominator of its entries, and $P$ is the upper triangular Hermite normal form of $d\cdot M$, then `myHash(I)` is the sequence of integers consisting of $d$ followed by the entries of the upper triangular part of $P$.
+/// It does not depend on the choice of the $\mathbb{Z}$-basis, and two fractional ideals (over the same order) are equal if and only if they have the same sequence; equality is tested using the whole sequence.
 /// The intrinsic `Hash` returns an integer computed from this sequence, which is used by Magma to build sets, indexed sets and associative arrays of fractional ideals: only ideals with the same hash value are compared with `eq`, so collisions only cost an extra comparison.
 
 /// Returns the hash of the fractional ideal $I$: the sequence of integers consisting of the least common denominator $e$ of $\frac{1}{d}P$ followed by the entries of the upper triangular part of $e\cdot\frac{1}{d}P$, row by row, where $P$ is the upper triangular Hermite normal form of $d\cdot M$, $M$ is the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of $I$ and $d$ is the least common denominator of its entries. It does not depend on the $\mathbb{Z}$-basis: two fractional ideals have the same lattice if and only if they have the same sequence. It is stored in the attribute `Hash`.

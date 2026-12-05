@@ -36,7 +36,7 @@ import "Lattices.m" : hnf, zb_dM;
 ///# Ideals with prescribed index
 /// Let $I$ be a fractional ideal or an order in an étale algebra over $\mathbb{Q}$.
 /// If $N$ is a positive integer, then there are finitely many fractional ideals $J$ (over the same order) such that $J \subseteq I$ and $[I:J]=N$.
-/// The following intrinsics allow to compute them.
+/// The following intrinsics allow to compute them. The first ones are for Magma's orders and fractional ideals in number fields (types `RngOrd`, `RngOrdIdl` and `RngOrdFracIdl`), the others for orders and fractional ideals in étale algebras over $\mathbb{Q}$.
 /// At the prime divisors of $N$ coprime to the conductor of the order (for example, at all of them if the order is the maximal order), one can use the unique factorization into primes to speed up the computation.
 
 /// Given an order $O$ in a number field and a positive integer $N$, returns all the integral fractional $O$-ideals $I$ of index $[O:I]=N$.

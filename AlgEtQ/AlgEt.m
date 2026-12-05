@@ -55,7 +55,7 @@ declare attributes AlgEtQ : DefiningPolynomial,
 /// If $A$ is created from components $K_1,\ldots,K_n$ whose defining polynomials $f_1(x),\ldots,f_n(x) \in F[x]$ are pairwise coprime, then $A$ is isomorphic to the étale algebra $F[x]/(f(x))$ where $f(x) = f_1(x)\cdot \cdots \cdot f_n(x)$, and $f(x)$ is the defining polynomial of $A$.
 
 ///# Étale algebras over $\mathbb{Q}$
-/// Currently we have implemented in MAGMA the type `AlgEtQ` which corresponds to étale algebras over the rational field $\mathbb{Q}$.
+/// The type `AlgEtQ` corresponds to étale algebras over the rational field $\mathbb{Q}$.
 /// An étale algebra over $\mathbb{Q}$ of type `AlgEtQ` can be created using either a sequence of number fields, given as absolute extensions of $\mathbb{Q}$, or a polynomial in $\mathbb{Z}[x]$ or $\mathbb{Q}[x]$ with no repeated complex roots.
 /// For such an algebra, the base field coincides with the prime field $\mathbb{Q}$.
 

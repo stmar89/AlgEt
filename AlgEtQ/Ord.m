@@ -447,7 +447,7 @@ intrinsic ProductOfEquationOrders(A::AlgEtQ)->AlgEtQOrd
     return A`ProductOfEquationOrders ;
 end intrinsic;
 
-///## Maximal Order
+///## Maximal order
 /// If $A$ has components $K_1,\ldots,K_n$ then product $\mathcal{O}_A$ of the ring of integers $\mathcal{O}_{K_i}$ of $K_i$ is an order, which contains every other order of $A$. For this reason, we refer to $\mathcal{O}_A$ as the `maximal order` of $A$.
 /// Whether an order is maximal is tested by `IsMaximal`.
 
@@ -487,13 +487,13 @@ intrinsic Generators(S::AlgEtQOrd)->SeqEnum[AlgEtQElt]
     return S`Generators;
 end intrinsic;
 
-///## Equality
-/// Equality of orders is performed using the `Hash` attribute which is constructed as follows.
-/// Let $S$ be an order.
-/// Let $P$ be the upper triangular Hermite normal form of the integer square matrix $d\cdot M$ where $M$ is the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of $S$ and $d$ is the least common denominator of its entries.
-/// The `Hash` of $S$ is defined to be the sequence consisting of $d$ and the entries of the upper triangular part of $P$ (which are integers).
-/// This hashing method has no collisions and it is independent of the choice of $\mathbb{Z}$-basis from which we start the procedure.
-/// We observed that applying the in-built Hash function to the sequence defined above, while giving a smaller hash, it often leads to collisions. For this reason, equality is tested using the whole sequence.
+///## Hashing and equality
+/// Equality of orders is tested with a sequence of integers, returned by `myHash`, which is constructed as follows.
+/// Let $S$ be an order, let $M$ be the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of $S$, and let $d$ be the least common denominator of its entries.
+/// Let $P$ be the upper triangular Hermite normal form of the integer square matrix $d\cdot M$.
+/// The sequence `myHash(S)` consists of $d$ followed by the entries of the upper triangular part of $P$.
+/// It does not depend on the choice of the $\mathbb{Z}$-basis, and two orders are equal if and only if they have the same sequence.
+/// We observed that applying the in-built Hash function to this sequence, while giving a smaller hash, often leads to collisions. For this reason, equality is tested using the whole sequence.
 /// The intrinsic `Hash` returns an integer computed from this sequence, which is used by Magma to build sets, indexed sets and associative arrays of orders: only orders with the same hash value are compared with `eq`, so collisions only cost an extra comparison.
 
 /// Returns the hash of the order $S$: the sequence of integers consisting of $d$ followed by the entries of the upper triangular part of $P$, where $P$ is the upper triangular Hermite normal form of $d\cdot M$, $M$ is the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of $S$ and $d$ is the least common denominator of its entries. It does not depend on the $\mathbb{Z}$-basis: two orders are equal if and only if their hashes are equal.

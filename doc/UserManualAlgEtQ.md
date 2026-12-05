@@ -8,7 +8,7 @@
  If $A$ is created from a polynomial $f(x)$, that is, $A = F[x]/(f(x))$, then $f(x)$ is the `defining polynomial` of $A$. The components of $A$ are then the fields defined by the irreducible factors of $f(x)$, so the product of their defining polynomials can differ from $f(x)$ by a non-zero constant factor, for example when $f(x)$ is not monic.
  If $A$ is created from components $K_1,\ldots,K_n$ whose defining polynomials $f_1(x),\ldots,f_n(x) \in F[x]$ are pairwise coprime, then $A$ is isomorphic to the étale algebra $F[x]/(f(x))$ where $f(x) = f_1(x)\cdot \cdots \cdot f_n(x)$, and $f(x)$ is the defining polynomial of $A$.
 # Étale algebras over $\mathbb{Q}$
- Currently we have implemented in MAGMA the type `AlgEtQ` which corresponds to étale algebras over the rational field $\mathbb{Q}$.
+ The type `AlgEtQ` corresponds to étale algebras over the rational field $\mathbb{Q}$.
  An étale algebra over $\mathbb{Q}$ of type `AlgEtQ` can be created using either a sequence of number fields, given as absolute extensions of $\mathbb{Q}$, or a polynomial in $\mathbb{Z}[x]$ or $\mathbb{Q}[x]$ with no repeated complex roots.
  For such an algebra, the base field coincides with the prime field $\mathbb{Q}$.
 ## Creation
@@ -18,11 +18,10 @@ Given a sequence of number fields which are absolute extensions of the rational 
  Given a polynomial $f$ with integer or rational coefficients, which is squarefree, that is, with no repeated complex roots, returns the étale algebra $\mathbb{Q}[x]/(f)$, which is the product of the number fields defined by the irreducible factors of $f$. A constant factor of $f$ is ignored: for example, $2x^2+2$ and $x^2+1$ give the same components. The defining polynomial of the output is $f$.
 ## Attributes
 ### Components, equality testing and defining polynomial
- Two étale algebras are equal if and only if they are the same object: two algebras created separately, even from the same number fields, are different, and their elements cannot be coerced into each other.
 <pre><b> Components</b>(A::AlgEtQ) -> SeqEnum,SeqEnum,SeqEnum</pre>
  Returns the number fields of which $A$ is a product, together with embeddings and projections.
 <pre><b> 'eq'</b>(A1::AlgEtQ,A2::AlgEtQ) -> BoolElt</pre>
-Two étale algebras are equal if and only if they are the same object.
+Two étale algebras are equal if and only if they are the same object: two algebras created separately, even from the same number fields, are different, and their elements cannot be coerced into each other.
 <pre><b> DefiningPolynomial</b>(A::AlgEtQ) -> RngUPolElt</pre>
  Returns the defining polynomial of $A$: the polynomial given to `EtaleAlgebra`, or, if $A$ was created from number fields with distinct defining polynomials, their product.
 ### Base field and prime field
@@ -46,7 +45,7 @@ Returns the prime field of the étale algebra.
 # Elements of étale algebras over $\mathbb{Q}$
  An element $x$ of an étale algebra $A$ over $\mathbb{Q}$ with components $K_1,\ldots,K_n$ is stored as a tuple of elements of the number fields. Such a tuple is referred to as the `components` of the element.
  Note that $x$ is a `unit` of $A$, that is, an invertible element, if all its components are non-zero. Otherwise, it is a `zero-divisor` of $A$.
- Elements of étale algebra of type `AlgEtQ` have type `AlgEtQElt`.
+ Elements of étale algebras of type `AlgEtQ` have type `AlgEtQElt`.
 ## Creation
 <pre><b> '!'</b>(A::AlgEtQ, x::.) -> AlgEtQElt</pre>
  Let $A$ be an étale algebra over $\mathbb{Q}$ with components $K_1,\ldots,K_n$.
@@ -217,7 +216,7 @@ This procedure checks whether the given order is already in the list of known or
 Returns the monogenic order of the étale algebra, which depends on the stored primitive element, defined only if the primitive element is integral.
 <pre><b> ProductOfEquationOrders</b>(A::AlgEtQ)->AlgEtQOrd</pre>
  Given an étale algebra $A$, returns the order consisting of the product of the equation orders of the number fields, defined only if the primitive elements of the components of degree at least $2$ are integral.
-## Maximal Order
+## Maximal order
  If $A$ has components $K_1,\ldots,K_n$ then product $\mathcal{O}_A$ of the ring of integers $\mathcal{O}_{K_i}$ of $K_i$ is an order, which contains every other order of $A$. For this reason, we refer to $\mathcal{O}_A$ as the `maximal order` of $A$.
  Whether an order is maximal is tested by `IsMaximal`.
 <pre><b> MaximalOrder</b>(A::AlgEtQ)->AlgEtQOrd</pre>
@@ -229,13 +228,13 @@ Returns the algebra of the order.
  Returns the stored $\mathbb{Z}$-basis of the order, the working one: it is replaced by `ZBasisLLL`, and also when a smaller $\mathbb{Z}$-basis of the same lattice becomes known (for example its Hermite normal form, computed by `myHash`), see `ReplaceZBasis`. So the coordinates returned by `AbsoluteCoordinates` refer to the $\mathbb{Z}$-basis stored at the time of the call.
 <pre><b> Generators</b>(S::AlgEtQOrd)->SeqEnum[AlgEtQElt]</pre>
  Return a set of generators as a $\mathbb{Z}$-algebra of the order.
-## Equality
- Equality of orders is performed using the `Hash` attribute which is constructed as follows.
- Let $S$ be an order.
- Let $P$ be the upper triangular Hermite normal form of the integer square matrix $d\cdot M$ where $M$ is the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of $S$ and $d$ is the least common denominator of its entries.
- The `Hash` of $S$ is defined to be the sequence consisting of $d$ and the entries of the upper triangular part of $P$ (which are integers).
- This hashing method has no collisions and it is independent of the choice of $\mathbb{Z}$-basis from which we start the procedure.
- We observed that applying the in-built Hash function to the sequence defined above, while giving a smaller hash, it often leads to collisions. For this reason, equality is tested using the whole sequence.
+## Hashing and equality
+ Equality of orders is tested with a sequence of integers, returned by `myHash`, which is constructed as follows.
+ Let $S$ be an order, let $M$ be the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of $S$, and let $d$ be the least common denominator of its entries.
+ Let $P$ be the upper triangular Hermite normal form of the integer square matrix $d\cdot M$.
+ The sequence `myHash(S)` consists of $d$ followed by the entries of the upper triangular part of $P$.
+ It does not depend on the choice of the $\mathbb{Z}$-basis, and two orders are equal if and only if they have the same sequence.
+ We observed that applying the in-built Hash function to this sequence, while giving a smaller hash, often leads to collisions. For this reason, equality is tested using the whole sequence.
  The intrinsic `Hash` returns an integer computed from this sequence, which is used by Magma to build sets, indexed sets and associative arrays of orders: only orders with the same hash value are compared with `eq`, so collisions only cost an extra comparison.
 <pre><b> myHash</b>(S::AlgEtQOrd)->SeqEnum[RngIntElt]</pre>
  Returns the hash of the order $S$: the sequence of integers consisting of $d$ followed by the entries of the upper triangular part of $P$, where $P$ is the upper triangular Hermite normal form of $d\cdot M$, $M$ is the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of $S$ and $d$ is the least common denominator of its entries. It does not depend on the $\mathbb{Z}$-basis: two orders are equal if and only if their hashes are equal.
@@ -355,11 +354,8 @@ Returns the order of definition of the fractional ideal.
 <pre><b> Generators</b>(I::AlgEtQIdl) -> SeqEnum[AlgEtQElt]</pre>
 Returns a sequence of generators of the fractional ideal over its order of definition.
 ## Hashing and equality
- Let $I$ be a fractional $S$-ideal in an étale algebra over $\mathbb{Q}$.
- Let $P$ be the upper triangular Hermite normal form of the integer square matrix $d\cdot M$ where $M$ is the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of $I$ and $d$ is the least common denominator of its entries.
- The `Hash` of $I$ is defined to be the sequence consisting of the least common denominator of $\frac{1}{d}\cdot P$ and the entries of the upper triangular part of $\frac{1}{d}\cdot P$.
- This hashing method has no collisions and it is independent of the choice of $\mathbb{Z}$-basis from which we start the procedure.
- We observed that applying the in-built Hash function to the sequence defined above, while giving a smaller hash, it often leads to collisions. For this reason, equality is tested using the whole sequence.
+ Fractional ideals are hashed and compared in the same way as orders: if $M$ is the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of a fractional ideal $I$, $d$ is the least common denominator of its entries, and $P$ is the upper triangular Hermite normal form of $d\cdot M$, then `myHash(I)` is the sequence of integers consisting of $d$ followed by the entries of the upper triangular part of $P$.
+ It does not depend on the choice of the $\mathbb{Z}$-basis, and two fractional ideals (over the same order) are equal if and only if they have the same sequence; equality is tested using the whole sequence.
  The intrinsic `Hash` returns an integer computed from this sequence, which is used by Magma to build sets, indexed sets and associative arrays of fractional ideals: only ideals with the same hash value are compared with `eq`, so collisions only cost an extra comparison.
 <pre><b> myHash</b>(I::AlgEtQIdl)->SeqEnum[RngIntElt]</pre>
  Returns the hash of the fractional ideal $I$: the sequence of integers consisting of the least common denominator $e$ of $\frac{1}{d}P$ followed by the entries of the upper triangular part of $e\cdot\frac{1}{d}P$, row by row, where $P$ is the upper triangular Hermite normal form of $d\cdot M$, $M$ is the matrix whose rows are the coefficients of a $\mathbb{Z}$-basis of $I$ and $d$ is the least common denominator of its entries. It does not depend on the $\mathbb{Z}$-basis: two fractional ideals have the same lattice if and only if they have the same sequence. It is stored in the attribute `Hash`.
@@ -658,7 +654,7 @@ Returns the trace dual ideal of the given order.
 # Ideals with prescribed index
  Let $I$ be a fractional ideal or an order in an étale algebra over $\mathbb{Q}$.
  If $N$ is a positive integer, then there are finitely many fractional ideals $J$ (over the same order) such that $J \subseteq I$ and $[I:J]=N$.
- The following intrinsics allow to compute them.
+ The following intrinsics allow to compute them. The first ones are for Magma's orders and fractional ideals in number fields (types `RngOrd`, `RngOrdIdl` and `RngOrdFracIdl`), the others for orders and fractional ideals in étale algebras over $\mathbb{Q}$.
  At the prime divisors of $N$ coprime to the conductor of the order (for example, at all of them if the order is the maximal order), one can use the unique factorization into primes to speed up the computation.
 <pre><b> IdealsOfIndex</b>(O::RngOrd, N::RngIntElt) -> SeqEnum[RngOrdIdl]</pre>
  Given an order $O$ in a number field and a positive integer $N$, returns all the integral fractional $O$-ideals $I$ of index $[O:I]=N$.
@@ -768,7 +764,7 @@ Returns whether the given fractional ideal is a principal ideal (over its order 
 # Weak equivalence class monoid
  Let $R$ be an order in an étale algebra over $\mathbb{Q}$. Then ideal multiplication induces a commutative monoid structure on the set of weak equivalence classes of fractional $R$-ideals called the `weak equivalence class monoid` of $R$. This commutative monoid, which we denote by $\mathcal{W}(R)$, is finite and has unit element given by the class of $R$. See Proposition 4.1 and Definition 4.2 of S. Marseglia, "Computing the ideal class monoid of an order", J. Lond. Math. Soc. (2) 101 (2020).
 <br> In MAGMA, there are two ways of computing $\mathcal{W}(R)$. The first returns it as a sequence of representatives of the classes. The second one returns it as an abstract commutative monoid, each element representing a class, together with a map returning a representative of each class. Further details will be given in the next subsections.
-## Weak equivalence class monoid as a sequence of representatives.
+## Weak equivalence class monoid as a sequence of representatives
  Since the multiplicator ring is an invariant of the weak equivalence class of a fractional $R$-ideal, we have a partitioning $\mathcal{W}(R) = \bigsqcup_S \mathcal{W}_S(R)$, where the disjoint union is taken over the overorders $S$ of $R$ and $\mathcal{W}_S(R)$ is the subset of $\mathcal{W}(R)$ consisting of the weak equivalence classes of fractional $R$-ideals with multiplicator ring $S$.
  Let $S$ be an overorder of $R$. If $S$ is Gorenstein then $\mathcal{W}_S(R)$ consists only of the class defined by $S$. If $S$ has Cohen-Macaulay type $2$ and $\mathfrak{p}$ is a prime of $S$, then each fractional $R$-ideal $I$ with multiplicator ring $S$ satisfies either $I_\mathfrak{p} \simeq S_\mathfrak{p}$ or $I_\mathfrak{p} \simeq S^t_\mathfrak{p}$. The second possibility occurs precisely when $S$ has Cohen-Macaulay type $2$ at the primes $\mathfrak{p}$. These classification results provide a very efficient method to compute $\mathcal{W}_S(R)$ for orders $S$ with Cohen-Macaulay type $\leq 2$. For the general case, an algorithm that includes a more expensive enumeration step is provided.
 <br> For further details, see:
@@ -780,7 +776,7 @@ Returns whether the given fractional ideal is a principal ideal (over its order 
  Given an order $E$, returns a set of representatives of the weak equivalence class monoid $\mathcal{W}(E)$.
 <pre><b> PopulateWKICM_bar</b>(E::AlgEtQOrd)</pre>
  Given an order $E$, computes and stores the overorders of $E$ (see `OverOrders`) and, for each overorder $S$ of $E$, the weak equivalence classes with multiplicator ring $S$ (see `WKICM_bar`), with the same recursion as `WKICM`, but without building the sequence of all weak equivalence classes of $E$ and of the orders visited by the recursion. It is called by `WKICM`, `ICM` and `WeakEquivalenceClassMonoidAbstract`.
-## Abstract representation of the weak equivalence class monoid.
+## Abstract representation of the weak equivalence class monoid
  The second method to compute $\mathcal{W}(R)$ returns an abstract representation of the monoid together with a map giving representatives. The monoid is of type `AlgEtQWECM` and each class is of type `AlgEtQWECMElt`. Classes can be created by feeding to the operator `!` an overorder $S$ of $R$, or a fractional $S$-ideal for an overorder $S$ of $R$.
  Whenever a class is created a representative is stored in an attribute.
  This representative can be changed using the intrinsic `SetRepresentative`.

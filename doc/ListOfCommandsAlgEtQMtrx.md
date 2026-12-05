@@ -52,23 +52,7 @@ Returns a hash value of the matrix, computed from the rational coordinates of it
  Returns $-x_1$.
 <pre><b> '-'</b>(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> AlgEtQMtrx</pre>
  Returns the difference $x_1-x_2$.
-<pre><b> '*'</b>(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> AlgEtQMtrx</pre>
- Returns the product $x_1x_2$.
-<pre><b> '*'</b>(x1::.,x2::AlgEtQMtrx) -> AlgEtQMtrx</pre>
- Returns the product $x_1x_2$.
-<pre><b> '*'</b>(x1::AlgEtQMtrx,x2::.) -> AlgEtQMtrx</pre>
- Returns the product $x_1x_2$.
-<pre><b> '*'</b>(x1::AlgEtQElt,x2::AlgEtQMtrx) -> AlgEtQMtrx</pre>
- Returns the product $x_1x_2$.
-<pre><b> '*'</b>(x1::AlgEtQMtrx,x2::AlgEtQElt) -> AlgEtQMtrx</pre>
- Returns the product $x_1x_2$.
-<pre><b> '*'</b>(x1::RngIntElt,x2::AlgEtQMtrx) -> AlgEtQMtrx</pre>
- Returns the product $x_1x_2$.
-<pre><b> '*'</b>(x1::FldRatElt,x2::AlgEtQMtrx) -> AlgEtQMtrx</pre>
- Returns the product $x_1x_2$.
-<pre><b> '*'</b>(x1::AlgEtQMtrx,x2::RngIntElt) -> AlgEtQMtrx</pre>
- Returns the product $x_1x_2$.
-<pre><b> '*'</b>(x1::AlgEtQMtrx,x2::FldRatElt) -> AlgEtQMtrx</pre>
+<pre><b> '*'</b>(x1::AlgEtQMtrx,x2::AlgEtQMtrx) -> AlgEtQMtrx</pre><pre><b> '*'</b>(x1::.,x2::AlgEtQMtrx) -> AlgEtQMtrx</pre><pre><b> '*'</b>(x1::AlgEtQMtrx,x2::.) -> AlgEtQMtrx</pre><pre><b> '*'</b>(x1::AlgEtQElt,x2::AlgEtQMtrx) -> AlgEtQMtrx</pre><pre><b> '*'</b>(x1::AlgEtQMtrx,x2::AlgEtQElt) -> AlgEtQMtrx</pre><pre><b> '*'</b>(x1::RngIntElt,x2::AlgEtQMtrx) -> AlgEtQMtrx</pre><pre><b> '*'</b>(x1::FldRatElt,x2::AlgEtQMtrx) -> AlgEtQMtrx</pre><pre><b> '*'</b>(x1::AlgEtQMtrx,x2::RngIntElt) -> AlgEtQMtrx</pre><pre><b> '*'</b>(x1::AlgEtQMtrx,x2::FldRatElt) -> AlgEtQMtrx</pre>
  Returns the product $x_1x_2$.
 <pre><b> '^'</b>(x::AlgEtQMtrx,n::RngIntElt) -> AlgEtQMtrx</pre>
  Returns $x^n$. If $n$ is negative, then $x$ must be invertible.

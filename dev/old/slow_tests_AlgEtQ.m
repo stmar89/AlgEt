@@ -1,26 +1,28 @@
 /////////////////////////////////////////////////////
-// Stefano Marseglia, Utrecht University, stefano.marseglia89@gmail.com
+// MIT License
+//
+// Copyright (c) 2022–2026 Stefano Marseglia
+// stefano.marseglia89@gmail.com
 // https://stmar89.github.io/index.html
 // Original code available at https://github.com/stmar89/AlgEt
-// 
-// Distributed under the terms of the GNU Lesser General Public License (L-GPL)
-//      http://www.gnu.org/licenses/
-// 
-// This program is free software; you can redistribute it and/or modify
-// it under the terms of the GNU Lesser General Public License as published by
-// the Free Software Foundation; either version 3.0 of the License, or
-// (at your option) any later version.
-// 
-// This program is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU Lesser General Public License for more details.
 //
-// You should have received a copy of the GNU Lesser General Public License
-// along with this program; if not, write to the Free Software
-// Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA
-// 
-// Copyright 2023, S. Marseglia
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
 /////////////////////////////////////////////////////
 
     "-------------------------------------------------------------";
@@ -99,7 +101,8 @@
     t1:=Cputime(t0);
     printf "Current running time = %o \n",t1;
     tprevbest:=0.260; //on laptop aerox
-    if Abs(t1 - tprevbest) gt tprevbest then //so fast than the small random component in SmallRepresentative triggers the warning
+    if Abs(t1 - tprevbest) gt tprevbest then // so fast than the small random component in
+                                             // SmallRepresentative triggers the warning
         if t1 lt tprevbest then
             printf "PicardGroup for %o got faster. Update the previous best known time\n",f;
         elif t1 gt tprevbest then
@@ -197,7 +200,8 @@
     end for;
     printf "Current running time = %o \n",t1;
     tprevbest:=0.180; //on laptop aerox
-    if Abs(t1 - tprevbest) gt tprevbest then //so fast that 10% would be below the precision of Cputime
+    if Abs(t1 - tprevbest) gt tprevbest then // so fast that 10% would be below the precision of
+                                             // Cputime
         if t1 lt tprevbest then
             printf "ZBasisLLL for a*I got faster. Update the previous best known time\n";
         elif t1 gt tprevbest then
@@ -350,7 +354,8 @@
     A:=EtaleAlgebra(f);
     F:=PrimitiveElement(A);
     R:=Order([F,2/F]); 
-    oo:=FindOverOrders(R : populateoo_in_oo:=true); //to avoid any computation related to the OverOrders
+    oo:=FindOverOrders(R : populateoo_in_oo:=true); // to avoid any computation related to the
+                                                    // OverOrders
     t0:=Cputime();
         _:=#WKICM(R);
     t1:=Cputime(t0);

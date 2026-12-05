@@ -1,28 +1,30 @@
 /* vim: set syntax=magma :*/
 
 /////////////////////////////////////////////////////
-// Stefano Marseglia, Utrecht University, stefano.marseglia89@gmail.com
+// MIT License
+//
+// Copyright (c) 2022–2026 Stefano Marseglia
+// stefano.marseglia89@gmail.com
 // https://stmar89.github.io/index.html
 // Original code available at https://github.com/stmar89/AlgEt
-// 
-// Distributed under the terms of the GNU Lesser General Public License (L-GPL)
-//      http://www.gnu.org/licenses/
-// 
-// This program is free software; you can redistribute it and/or modify
-// it under the terms of the GNU Lesser General Public License as published by
-// the Free Software Foundation; either version 3.0 of the License, or
-// (at your option) any later version.
-// 
-// This program is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU Lesser General Public License for more details.
 //
-// You should have received a copy of the GNU Lesser General Public License
-// along with this program; if not, write to the Free Software
-// Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA
-// 
-// Copyright 2023, S. Marseglia
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
 /////////////////////////////////////////////////////
 
     SetDebugOnError(true);
@@ -146,7 +148,8 @@
     time classes:=IsomorphismClasses(R,m : Method:="Magma", UseSpecializedMethod:=false);
     assert #classes eq #icm; // Since R is Bass, the ICM is Pic(R) cup Pic(O)
     assert forall{i:i,j in [1..#classes]|(i eq j) eq IsIsomorphic(classes[i],classes[j] : UseSpecializedMethod:=true)};
-    time classes:=IsomorphismClasses(R,m : Method:="julia -J /tmp/Hecke.so " cat path_to_package cat "AlgEt/AlgEtQMod/", UseSpecializedMethod:=false); // this is the ICM
+    // this is the ICM
+    time classes:=IsomorphismClasses(R,m : Method:="julia -J /tmp/Hecke.so " cat path_to_package cat "AlgEt/AlgEtQMod/", UseSpecializedMethod:=false);
     assert #classes eq #icm; // Since R is Bass, the ICM is Pic(R) cup Pic(O)
     assert forall{i:i,j in [1..#classes]|(i eq j) eq IsIsomorphic(classes[i],classes[j] : UseSpecializedMethod:=true)};
 
@@ -172,7 +175,8 @@
     time classes:=IsomorphismClasses(R,m : Method:="Magma");
     assert #classes eq #icm; // Since R is Bass, the ICM is Pic(R) cup Pic(O)
     assert forall{i:i,j in [1..#classes]|(i eq j) eq IsIsomorphic(classes[i],classes[j] : UseSpecializedMethod:=true)};
-    time classes:=IsomorphismClasses(R,m : Method:="julia -J /tmp/Hecke.so " cat path_to_package cat "AlgEt/AlgEtQMod/"); // this is the ICM
+    // this is the ICM
+    time classes:=IsomorphismClasses(R,m : Method:="julia -J /tmp/Hecke.so " cat path_to_package cat "AlgEt/AlgEtQMod/");
     assert #classes eq #icm; // Since R is Bass, the ICM is Pic(R) cup Pic(O)
     assert forall{i:i,j in [1..#classes]|(i eq j) eq IsIsomorphic(classes[i],classes[j] : UseSpecializedMethod:=true)};
     // V = K^2
@@ -231,8 +235,9 @@
     O:=MaximalOrder(K);
     V:=EtaleAlgebra([K1,K1,K2]); // V = K1^s1 x K2^s2
     m:=NaturalAction(K,V); // m:K -> V component-wise diagonal action of K on V
-    time classes:=IsomorphismClasses(R,m : Method:="julia -J /tmp/Hecke.so " cat path_to_package cat "AlgEt/AlgEtQMod/"); // changes this line accordingly to wheter you have used Hecke.Build() or not,
-                                                                                                       // and to the appriopriate path to the the packages AlgEtQ
+    // change this line according to whether you have used Hecke.Build() or not, and to the
+    // appropriate path to the packages AlgEtQ
+    time classes:=IsomorphismClasses(R,m : Method:="julia -J /tmp/Hecke.so " cat path_to_package cat "AlgEt/AlgEtQMod/");
     assert #classes eq 4;
 
     // ########## 
@@ -267,8 +272,9 @@
     test,ff_prod:=IsProductOfIdeals(ff);
     assert test;
     ind:=[ #Vnfpoly+1 - Index(Reverse(Vnfpoly),fA)  : fA in Anfpoly ]; // last occurence of each 
-                                                                       // number field from the dec of K 
-                                                                       // in the decomposition of V
+                                                                       // number field from the dec
+                                                                       // of K  in the decomposition
+                                                                       // of V
     Mff:=Module(R,m,<ff_prod[Index(Anfpoly,Vnfpoly[i])] : i in [1..#Vnf]>);
     candidates:=MaximalIntermediateModules(MO,Mff);
     for M in candidates do
@@ -331,7 +337,8 @@
     "-------------------------------------------------------------";
     "-------------------------------------------------------------";
     "The following test should require around ~10000 for the julia sieving. Here R is Bass, but we compute it with the slow method to test it.";
-    // Pic(O) is non triviali. Class construction is rther fast, isomorphism sieveng requires ~10000 secs using julia.
+    // Pic(O) is non triviali. Class construction is rther fast, isomorphism sieveng requires ~10000
+    // secs using julia.
     AttachSpec(path_to_package cat "AlgEt/spec");
     AttachSpec(path_to_package cat "AlgEt/specMod");
     AttachSpec(path_to_package cat "AlgEt/specMtrx");
@@ -342,8 +349,10 @@
     nf:=Components(K);
     pi:=PrimitiveElement(K);
     R:=Order([pi]);
-    // V = K^3 this is expected to be considerably slower. Because of the bugs described below, I never got to the end.
-    // There is a bug also in the Isomorphism testing routing the Magma. It returns false, when it should be true. It has been reported, but I don't expect any quick action.
+    // V = K^3 this is expected to be considerably slower. Because of the bugs described below, I
+    // never got to the end. There is a bug also in the Isomorphism testing routing the Magma. It
+    // returns false, when it should be true. It has been reported, but I don't expect any quick
+    // action.
     V:=EtaleAlgebra(&cat[nf : i in [1..3]]);
     m:=NaturalAction(K,V);
     //time classes:=IsomorphismClasses(R,m : Method:="Magma"); // 800 secs. Faster than expected.
@@ -367,7 +376,8 @@
     V:=EtaleAlgebra(&cat[nf : i in [1..3]]);
     m:=NaturalAction(K,V);
     time classes:=IsomorphismClasses(R,m : Method:="julia -J /tmp/Hecke.so " cat path_to_package cat "AlgEt/AlgEtQMod/");
-    assert #classes eq 6; // Example 6.1 in "Computing abelian varieties over finite fields isogenous to a power", by Marseglia
+    assert #classes eq 6; // Example 6.1 in "Computing abelian varieties over finite fields
+                          // isogenous to a power", by Marseglia
 
 
     

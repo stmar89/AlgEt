@@ -2,8 +2,8 @@
 
 A suite of timing tests for the package AlgEtQ (the files listed in `spec`), one test per file, run in parallel on a
 limited number of cores, with the timings logged per machine, Magma version and commit. It replaces the file of slow
-tests, now kept in `dev/old/slow_tests_AlgEtQ.m`. AlgEtNF and the packages of `specMod` (AlgEtQMod) and `specMtrx`
-(AlgEtQMtrx) are not covered. The baseline is commit d65a92f (until 2026-11-20 it was release v1.0.2): see History
+tests, now kept in `dev/old/slow_tests_AlgEtQ.m`. The packages of `specMod` (AlgEtQMod) and `specMtrx` (AlgEtQMtrx)
+are not covered. The baseline is commit d65a92f (until 2026-11-20 it was release v1.0.2): see History
 below.
 
 ## Running

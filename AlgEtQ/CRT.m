@@ -176,7 +176,7 @@ intrinsic ChineseRemainderTheoremFunctions(Is::SeqEnum[AlgEtQIdl])-> UserProgram
         Append(~quots,QI);
         Append(~maps,qI);
     end for;
-    require #Q eq &*[ #QI : QI in quots ] : "the ideals must be pairwise coprime";
+    require #Q eq &*[ #QI : QI in quots ] : "The ideals must be pairwise coprime.";
     D,embs,projs:=DirectSum(quots);
     assert2 IsIsomorphic(D,Q);
     isom:=iso<Q->D | [ &+[embs[j](maps[j](Q.i@@q)) : j in [1..#Is]] : i in [1..Ngens(Q)] ]>;

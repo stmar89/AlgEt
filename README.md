@@ -28,6 +28,8 @@ We also introduce the type `AlgEtQMtrx`, for matrices over `AlgEtQ`.
 For complete descriptions and more details we refer to the [`List of commands for AlgEtQMtrx`](https://github.com/stmar89/AlgEt/blob/main/doc/ListOfCommandsAlgEtQMtrx.md)
 To use them, use the magma commands `AttachSpec("spec"); AttachSpec("specMtrx");` (AlgEtQMtrx uses AlgEtQ, so `spec` is attached first), after opening magma in the folder where you have downloaded the repo.
 
+Magma (since version 2.30) includes an earlier version of AlgEtQ, based on v1.0.2. To use the version of this repository, attach the spec files as described above: the attached intrinsics take the place of the ones with the same signature which come with Magma.
+
 Functionalities for p-adic étale algebras, including how to build completion at rational primes, are developed by Casper Putz. Available [`here`](https://github.com/CPutz/etale-algebra-family).
 
 In the folder [`examples`](https://github.com/stmar89/AlgEt/blob/main/examples), you will find files containing the code to reproduce the examples from the papers in the references below, which should be of help to get a quick start on the functionalities.
@@ -38,6 +40,34 @@ In the file [`examples.txt`](https://github.com/stmar89/PolsAbVarFpCanLift/blob/
 
 Changelog
 --
+- v1.1.0 : TODO. Only the highlights are listed here: the complete list of changes is in [`CHANGELOG_v1.1.0.md`](https://github.com/stmar89/AlgEt/blob/main/CHANGELOG_v1.1.0.md).
+  - New functionalities:
+    - New `Hash` intrinsics for elements, orders, ideals, classes of the abstract monoids, modules and matrices. Sets, indexed sets and associative arrays of these objects are now much faster.
+    - Orders and ideals can be created from integer matrices (`Order(A,M,d)`, `Ideal(S,M,d)`), and they return their $\mathbb{Z}$-bases as integer matrices (`ZBasisMatrix`, `InclusionMatrix`, `RepresentationMatrix`).
+    - Primes of non-maximal orders without the maximal order: `PrimesAboveRationalPrime(S,p)`, `PrimeBelow(S,P)`. `Valuation` and `RamificationIndex` accept the invertible primes of any order, and `InertiaDegree` any prime.
+    - `IsWeakEquivalent` and `IsWeaklyEquivalent` now also return the colon ideals $(I:J)$ and $(J:I)$, when $I$ and $J$ are weakly equivalent.
+    - Totally real and totally positive elements and units are defined in every étale algebra over $\mathbb{Q}$, with exact tests. New `IsTotallyReal(A)` and `IsCMEtaleAlgebra(A)`.
+    - In total, 38 new intrinsic signatures and 6 new optional parameters. No public intrinsic was removed or renamed.
+  - Changed behaviour:
+    - The output of `OverOrders`, `FindOverOrders` and `OverOrdersAtPrime` is now sorted by increasing index $[S:R]$, with ties broken using `myHash`: $R$ is the first entry and the maximal order is the last one. The numbering of the vertices of `GraphOverOrders` changes accordingly.
+    - Outputs which involve a choice (representatives of classes, generators, short elements, the order of some lists) can be different from the ones of v1.0.2, and equally valid. Several of them no longer depend on Magma's random state.
+    - New checks of the input raise an error where v1.0.2 returned a wrong output without an error: for example `ModuleFromDirectSum` with maps which are not linear, the discrete logarithm of `PicardGroup(S)` applied to an ideal of another order, `Ideal(S,gens)` with generators which do not span a lattice of full rank.
+    - The error messages are reworded in one style. `IsProductOfIdeals` no longer requires the order of the ideal to be its multiplicator ring.
+    - Results which depend on GRH: one computed under GRH is no longer returned to a call without GRH.
+    - `ChangePrecision(PHI,prec)` of a CM-type returns a new CM-type and no longer modifies `PHI`.
+  - Timing improvements:
+    - TODO: total time of the timing tests: -XX% (v1.0.2 vs v1.1.0, median speed-up per test: XX)
+    - Large speed-ups for `PicardGroup`, the arithmetic of ideals, `OverOrders` and `GraphOverOrders`, `WKICM`, `ICM`, `IsPrincipal` and `UnitGroup` of non-maximal orders, `IntermediateIdeals`, `IdealsOfIndex`, primes and factorizations. Orders, ideals and modules now work with integer matrices, and the primes, the singular primes and the overorders of an order are computed without the maximal order.
+  - Bug fixes:
+    - About 40 bugs fixed. Among the ones which gave a wrong output: `IdealsOfIndex` could miss ideals, `Quotient` of ideals could return a wrong map after `ZBasisLLL`, `GraphOverOrders` could miss edges, `PlacesAboveRationalPrime` could return the primes above another prime, `subset` of modules over different orders could be wrong.
+  - Reorganization:
+    - Licence: the package is now distributed under the MIT licence (file `LICENSE` and headers of all the source files). Before, the file `LICENSE` named the CC BY 4.0 licence.
+    - The folder `AlgEtNF`, an old implementation of étale algebras over number fields, is removed. An étale algebra over a number field can be converted into one over $\mathbb{Q}$ by using absolute number fields, and then AlgEtQ applies.
+  - Documentation:
+    - The manual is reordered and regenerated from the current code, with precise citations of the papers in the texts of the chapters.
+  - Tests:
+    - The fast tests are split by source file and run in parallel with `make all`, also for AlgEtQMod and AlgEtQMtrx. New timing tests in `dev/timing_tests`.
+  - Many of the changes in this version were developed with the assistance of Claude (Anthropic).
 - v1.0.0 : October 14, 2025 - version submitted for inclusion in Magma.
 - v1.0.1 : June 5, 2026.
   - Bugfixes:
@@ -46,32 +76,12 @@ Changelog
   - Breaking changes and additional functionalities:
     - The intrinsic `EtaleAlgebra` now can take as input polynomials with rational or integral coefficients.
     - The precision parameter for various intrinsics is now consistently called `Precision`.
-    - Privatized internal intrinsics to compute intermediate ideal with underscore prefix (`_MinimalIntermediateIdeals`, etc.).
+    - Privatized internal intrinsics to compute intermediate ideals with underscore prefix (`_MinimalIntermediateIdeals`, etc.).
     - New public `IntermediateIdeals` intrinsic with boolean parameters `Maximal`, `Minimal`, `PrescribedMultiplicatorRing` returning only maximal, minimal and filtered by multiplicator ring intermediate ideals.
-    - The intrinsic `Map` to acess the representatives of the abstract representations of the ICM and the weak equivalence class monoid is now called `RepresentativeMap`.
+    - The intrinsic `Map` to access the representatives of the abstract representations of the ICM and the weak equivalence class monoid is now called `RepresentativeMap`.
 - v1.0.2 : October 22, 2026.
   - Bugfix:
-    - A bug occurring while multiplying or taking powers of elements of `AlgEtQICM` has been fixed.  
-- v1.0.3 : November 6, 2026.
-  - New functionalities:
-    - New `Hash` intrinsics for `AlgEtQElt`, `AlgEtQOrd` and `AlgEtQIdl`. Sets, indexed sets and associative arrays of elements, orders and fractional ideals are now much faster, since Magma only compares with `eq` the objects with the same hash value. For orders and ideals the hash value is computed from the sequence returned by `myHash`.
-    - `IsWeakEquivalent` and `IsWeaklyEquivalent` now also return the colon ideals $(I:J)$ and $(J:I)$, over the common multiplicator ring, when $I$ and $J$ are weakly equivalent. `IsIsomorphic` uses them instead of recomputing them.
-    - `MinimalOverOrdersAtPrime` has a new vararg `CheckIsKnownOrder` (default `true`). If set to `false`, the output is not checked against the known orders of the algebra and it is not stored in the attribute `MinimalOverOrders`.
-  - Breaking changes:
-    - The output of `OverOrders`, `FindOverOrders` and `OverOrdersAtPrime` is now sorted by increasing index $[S:R]$, with ties broken using `myHash`. In particular, $R$ is the first entry and the maximal order is the last one, and the output no longer depends on the order in which the overorders are found. The numbering of the vertices of `GraphOverOrders` follows the new order.
-  - Faster algorithms:
-    - `WKICM_bar`, and hence `WKICM`, `WeakEquivalenceClassMonoidAbstract`, `ICM` and `IdealClassMonoidAbstract`: new search for the weak equivalence classes at a singular prime $P$. Generators of the unit group of $(P:P)/P$ are computed directly, the conditions on the multiplicator ring and on the extension to $(P:P)$ are tested with linear algebra over the residue field, and only one subspace per orbit under the units is explored.
-    - `MinimalOverOrdersAtPrime`, and hence `MinimalOverOrders`, `OverOrders` and `GraphOverOrders`: whether a subspace of $(P:P)/R$ comes from an order is tested with linear algebra over the residue field, before creating any order. Non-minimal candidates are discarded without comparing orders.
-    - `PicardGroup`: the representatives of the classes and the discrete logarithm map now use `SmallRepresentative` on the intermediate ideals, which keeps the $\mathbb{Z}$-bases small.
-    - `ZBasisLLL`: if the Hermite normal form of the basis has smaller entries than the basis itself, the LLL algorithm is applied to the Hermite normal form. This makes `SmallRepresentative` much faster on ideals with large $\mathbb{Z}$-bases.
-    - `SmallRepresentative` reuses the inverse of the ideal, if already known.
-    - `ColonIdeal` only uses the generators of the second ideal instead of a full $\mathbb{Z}$-basis.
-    - Faster creation of elements from absolute coordinates, and faster removal of repeated generators when creating ideals.
-  - Bugfix:
-    - `ShortElement` now picks the element whose norm has the smallest absolute value. Before, it picked the one with the smallest norm, which could be negative and large in absolute value.
-  - Documentation and tests:
-    - User manual updated accordingly, and a few typos fixed.
-    - New fast tests (hashing, `ZBasisLLL`, `IsWeakEquivalent`) and new timing tests (`SmallRepresentative`, `ZBasisLLL`). The tests in the source files now attach `../spec` and consistently use `SetAssertions(2)`; the generated fast tests reset the assertion level in each block. Fixed the example command in `generate_tests.m`.
+    - A bug occurring while multiplying or taking powers of elements of `AlgEtQICM` has been fixed.
 
 References
 --

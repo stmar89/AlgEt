@@ -47,6 +47,7 @@ Changelog
     - Primes of non-maximal orders without the maximal order: `PrimesAboveRationalPrime(S,p)`, `PrimeBelow(S,P)`. `Valuation` and `RamificationIndex` accept the invertible primes of any order, and `InertiaDegree` any prime.
     - `IsWeakEquivalent` and `IsWeaklyEquivalent` now also return the colon ideals $(I:J)$ and $(J:I)$, when $I$ and $J$ are weakly equivalent.
     - Totally real and totally positive elements and units are defined in every étale algebra over $\mathbb{Q}$, with exact tests. New `IsTotallyReal(A)` and `IsCMEtaleAlgebra(A)`.
+    - `ResidueRingUnits(S,I)` accepts every integral ideal $I$ with $I = S\cap I\mathcal{O}$, where $\mathcal{O}$ is the maximal order (for example, a prime of $S$), and not only the ideals of $\mathcal{O}$ contained in $S$.
     - In total, 38 new intrinsic signatures and 6 new optional parameters. No public intrinsic was removed or renamed.
   - Changed behaviour:
     - The output of `OverOrders`, `FindOverOrders` and `OverOrdersAtPrime` is now sorted by increasing index $[S:R]$, with ties broken using `myHash`: $R$ is the first entry and the maximal order is the last one. The numbering of the vertices of `GraphOverOrders` changes accordingly.

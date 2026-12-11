@@ -47,7 +47,7 @@ declare verbose ResidueRingUnits, 3;
 //    used by the Picard groups of the non-maximal orders; the other readers use the first three
 //    entries.
 //  - conductor_sequence: the function conductor_sequence (see conductor_sequence_fmt).
-import "Lattices.m" : all_in;
+import "Lattices.m" : all_in, crQZ, crZQ, MatrixAtoQ;
 import "Idl.m" : all_but_one, is_ideal_of;
 
 declare attributes AlgEtQOrd: PicardGroup,
@@ -90,9 +90,34 @@ declare attributes AlgEtQIdl: residue_class_ring_unit_subgroup_generators,
 
 
 
-/// Given an order $S$ and an integral $S$-ideal $I$ whose multiplicator ring is the maximal order $\mathcal{O}$, returns the group $(S/I)^\times$ and a map to the algebra, which sends each element of $(S/I)^\times$ to a representative in $S$. If $S$ is maximal, the group is computed component by component by `RayResidueRing`. If $S$ is not maximal, then $(S/I)^\times$ is returned as a subgroup of $(\mathcal{O}/I)^\times$, and the map is defined on $(\mathcal{O}/I)^\times$.
+into_order:=function(S, J)
+// Given an order S and a fractional ideal J in the same algebra, returns a function which sends an
+// element x of S + J to an element of S congruent to x modulo J, and any other element to itself.
+// Let C be the matrix whose rows are the absolute coordinates of the Z-bases of S and of J, times
+// their common denominator d, and U*C = H its HNF: the first n rows of H (n the dimension) are a
+// Z-basis of S + J, and the other rows are zero. If d*x = c*H, then x = (c*U)*C/d, and the first n
+// entries of c*U are the coordinates, with respect to the Z-basis of S, of an element of S which
+// is congruent to x modulo J. The Z-basis of S is kept here: the stored one can be replaced later
+// (see ZBasisLLL).
+    zS:=ZBasis(S);
+    n:=#zS;
+    C:=VerticalJoin(MatrixAtoQ(zS),MatrixAtoQ(ZBasis(J)));
+    d:=LCM([ Denominator(e) : e in Eltseq(C) ]);
+    H,U:=HermiteForm(crQZ(d*C)); // U*crQZ(d*C) eq H
+    Hinv:=crZQ(RowSubmatrix(H,1,n))^-1;
+    U:=crZQ(RowSubmatrix(U,1,n));
+    return function(x)
+        c:=d*Vector(Rationals(),AbsoluteCoordinates(x))*Hinv;
+        if exists{ e : e in Eltseq(c) | Denominator(e) ne 1 } then
+            return x; // x is not in S + J
+        end if;
+        return DotProduct(Eltseq(c*U)[1..n],zS);
+    end function;
+end function;
+
+/// Given an order $S$ and an integral $S$-ideal $I$ which is the intersection of $S$ with an ideal of the maximal order $\mathcal{O}$, that is, $I = S \cap I\mathcal{O}$ (for example, an ideal of $\mathcal{O}$ contained in $S$, such as the conductor of $S$, or a prime of $S$), returns the group $(S/I)^\times$ and a map to the algebra, which sends each element of $(S/I)^\times$ to a representative in $S$. If $S$ is maximal, the group is computed component by component by `RayResidueRing`. If $S$ is not maximal, then $(S/I)^\times$ is returned as a subgroup of $(\mathcal{O}/I\mathcal{O})^\times$, and the map is defined on $(\mathcal{O}/I\mathcal{O})^\times$.
 intrinsic ResidueRingUnits(S::AlgEtQOrd,I::AlgEtQIdl) -> GrpAb,Map
-{Given an order S and an integral S-ideal I whose multiplicator ring is the maximal order O, returns the group (S/I)^* and a map to the algebra, which sends each element of (S/I)^* to a representative in S. If S is maximal, the group is computed component by component by RayResidueRing. If S is not maximal, then (S/I)^* is returned as a subgroup of (O/I)^*, and the map is defined on (O/I)^*.}
+{Given an order S and an integral S-ideal I which is the intersection of S with an ideal of the maximal order O, that is, I = S meet IO (for example, an ideal of O contained in S, such as the conductor of S, or a prime of S), returns the group (S/I)^* and a map to the algebra, which sends each element of (S/I)^* to a representative in S. If S is maximal, the group is computed component by component by RayResidueRing. If S is not maximal, then (S/I)^* is returned as a subgroup of (O/IO)^*, and the map is defined on (O/IO)^*.}
     // the attribute is stored in I, hence for Order(I) only: the order is checked also on cached
     // calls
     require is_ideal_of(I,S) : "I must be an S-ideal.";
@@ -101,7 +126,14 @@ intrinsic ResidueRingUnits(S::AlgEtQOrd,I::AlgEtQIdl) -> GrpAb,Map
         // The maximal order is needed below in both cases (its components, or O itself): computed
         // first, so that IsMaximal is only a comparison (see IsMaximal).
         _:=MaximalOrder(Algebra(S));
-        require IsMaximal(MultiplicatorRing(I)) : "The multiplicator ring of I must be the maximal order.";
+        // What is needed is I = S meet IO, which makes the map (S/I)^* -> (O/IO)^* injective (see
+        // below). The first check, I an ideal of O (its multiplicator ring is O) contained in S,
+        // implies the second one, and it is the typical case (PicardGroup and IsPrincipal call
+        // ResidueRingUnits(O,FO), for the extension FO of the conductor, whose multiplicator ring
+        // is stored): it only reads stored attributes, so it is almost free, while the second
+        // check computes an intersection.
+        known_O_ideal:=assigned I`MultiplicatorRing and IsMaximal(I`MultiplicatorRing);
+        require known_O_ideal or OneIdeal(S) meet (S!!ExtendToMaximalOrder(I)) eq I : "I must be the intersection of S with an ideal of the maximal order.";
         maximal_order_case:=function(S,I)
         // if S is maximal: (S/I)^* is the product of the groups (O_L/I_L)^* of the components, each
         // computed by Magma's RayResidueRing. For the methods see [HPP]: by the end of [HPP,
@@ -160,17 +192,26 @@ intrinsic ResidueRingUnits(S::AlgEtQOrd,I::AlgEtQIdl) -> GrpAb,Map
             // RayResidueRing is computed once
             O_I,map:=ResidueRingUnits(OO,IOO);
             // (S/I)^* is the subgroup of (OO/IOO)^* generated by the classes of the generators of
-            // (S/I)^*: the map (S/I)^* -> (OO/IOO)^* is injective since IOO meet S = I ([KP,
-            // Proposition 7.1], there locally at a prime). This is the second method of [KP,
-            // Section 7] to compute (S/I)^*.
+            // (S/I)^*: the map (S/I)^* -> (OO/IOO)^* is injective since IOO meet S = I (required
+            // above; [KP, Proposition 7.1], there locally at a prime). This is the second method of
+            // [KP, Section 7] to compute (S/I)^*.
             gens:=ResidueRingUnitsSubgroupGenerators(I);
             assert2 forall{ g : g in gens | map(g@@map)-g in IOO };
-            //assert2 forall{ g : g in gens | map(g@@map)-g in I };
             gens:=[ g@@map : g in gens ];
             D:=sub<O_I | gens >;
+            if not known_O_ideal and Index(IOO) ne Index(I) then
+                // I is not an ideal of OO: the representatives in OO given by map are congruent
+                // modulo IOO, and not modulo I, to elements of S, and they need not be in S. For
+                // the elements of D they are replaced by elements of S (see into_order), which are
+                // then made small modulo I.
+                to_S:=into_order(S,IOO);
+                mOO:=map;
+                map:=map< O_I -> Algebra(S) | x:->ShortElementModulo(to_S(mOO(x)),I), y:->y@@mOO >;
+            end if;
             I`ResidueRingUnits:=<D,map>;
         end if;
         assert2 forall{ gen : gen in Generators(D) | (map(gen))@@map eq gen };
+        assert2 forall{ gen : gen in Generators(D) | map(gen) in S };
         assert2 forall{ i : i,j in [1..Ngens(D)] | map(D.i+D.j) - map(D.i)*map(D.j) in I};
     end if;
     return Explode(I`ResidueRingUnits);
@@ -178,20 +219,26 @@ end intrinsic;
 
 ///ditto
 intrinsic ResidueRingUnits(I::AlgEtQIdl) -> GrpAb,Map
-{Given an integral ideal I whose multiplicator ring is the maximal order O, returns, for its order S, the group (S/I)^* and a map to the algebra, which sends each element of (S/I)^* to a representative in S. If S is maximal, the group is computed component by component by RayResidueRing. If S is not maximal, then (S/I)^* is returned as a subgroup of (O/I)^*, and the map is defined on (O/I)^*.}
+{Given an integral ideal I of an order S which is the intersection of S with an ideal of the maximal order O, that is, I = S meet IO (for example, an ideal of O contained in S, such as the conductor of S, or a prime of S), returns the group (S/I)^* and a map to the algebra, which sends each element of (S/I)^* to a representative in S. If S is maximal, the group is computed component by component by RayResidueRing. If S is not maximal, then (S/I)^* is returned as a subgroup of (O/IO)^*, and the map is defined on (O/IO)^*.}
     return ResidueRingUnits(Order(I),I);
 end intrinsic;
 
-/// Given an integral $S$-ideal $F$ which is also an ideal of the maximal order of the algebra (for example, the conductor of $S$), returns a set of elements of $S$ whose classes generate $(S/F)^\times$. They are computed prime by prime.
+/// Given an integral $S$-ideal $F$ which is the intersection of $S$ with an ideal of the maximal order $\mathcal{O}$ of the algebra, that is, $F = S \cap F\mathcal{O}$ (for example, an ideal of $\mathcal{O}$ contained in $S$, such as the conductor of $S$, or a prime of $S$), returns a set of elements of $S$ whose classes generate $(S/F)^\times$. They are computed prime by prime.
 intrinsic ResidueRingUnitsSubgroupGenerators(F::AlgEtQIdl) -> SetEnum[AlgEtQElt]
-{Given an integral S-ideal F which is also an ideal of the maximal order of the algebra (for example, the conductor of S), returns a set of elements of S whose classes generate (S/F)^*. They are computed prime by prime.}
+{Given an integral S-ideal F which is the intersection of S with an ideal of the maximal order O of the algebra, that is, F = S meet FO (for example, an ideal of O contained in S, such as the conductor of S, or a prime of S), returns a set of elements of S whose classes generate (S/F)^*. They are computed prime by prime.}
     if not assigned F`residue_class_ring_unit_subgroup_generators then
         S:=Order(F);
         A:=Algebra(S);
         // the maximal order is needed below: computed first, so that IsMaximal is only a comparison
         // (see IsMaximal)
         O:=MaximalOrder(A);
-        require F subset OneIdeal(S) and IsMaximal(MultiplicatorRing(F)) : "F must be an integral ideal of its order which is also an ideal of the maximal order.";
+        Fm:=ExtendToMaximalOrder(F);
+        // What the method below needs is F = S meet FO, with FO = Fm = F*O: see the exponent m
+        // below. The first check, F an ideal of O (its multiplicator ring is O) contained in S,
+        // implies the second one, and it is the typical case (PicardGroup and IsPrincipal call this
+        // intrinsic with the conductor, whose multiplicator ring is stored): it only reads stored
+        // attributes, so it is almost free, while the second check computes an intersection.
+        require (F subset OneIdeal(S) and assigned F`MultiplicatorRing and IsMaximal(F`MultiplicatorRing)) or OneIdeal(S) meet (S!!Fm) eq F : "F must be the intersection of its order with an ideal of the maximal order.";
         // The method of [KP, Section 7]: (S/F)^* is the product of the groups (S_P/F_P)^* for the
         // primes P of S containing F ([KP, Theorem 4.1]), and (S_P/F_P)^* is generated by a lift of
         // a generator of (S/P)^* and by generators of (1+P)/(1+P^2), (1+P^2)/(1+P^4), ..., up to a
@@ -200,18 +247,19 @@ intrinsic ResidueRingUnitsSubgroupGenerators(F::AlgEtQIdl) -> SetEnum[AlgEtQElt]
         // is generated by the elements 1+x for x in a Z-basis of P^b (the chain P, P^2, P^4, ... of
         // the quadratic method of [HPP, Section 4]). Each generator is chosen congruent to 1 modulo
         // the powers of the other primes, by the Chinese remainder theorem, as in [KP, Algorithm
-        // 4.4].
-        Fm:=ExtendToMaximalOrder(F);
+        // 4.4]. All of them are computed in S, from ideals of S: they are elements of S.
         l:=Factorization(Fm);
-        // the primes of S below the primes of O in the factorization: PrimeBelow returns the stored
-        // primes of S, already marked as prime, so their residue fields are computed once (and
-        // IsPrime is not needed)
+        // the primes of S below the primes of O in the factorization, which are the primes of S
+        // containing F (F is in P if and only if Fm is in a prime of O above P): PrimeBelow returns
+        // the stored primes of S, already marked as prime, so their residue fields are computed
+        // once (and IsPrime is not needed)
         l2:=[ <PrimeBelow(S,x[1]),x[2]>: x in l];
         primes:={x[1]:x in l2};
         // The exponent m of P, the second entry of its pair: the largest exponent in Fm = F*O of a
-        // prime of O above P. Then P^m is contained in F locally at P: m is at least the largest
+        // prime of O above P. Then P^m*O is contained in Fm locally at P: m is at least the largest
         // ceil(m_Q/e_Q) over the primes Q of O above P, with m_Q and e_Q the exponents of Q in Fm
-        // and in P*O, which is the smallest such exponent (the proof of [KP, Lemma 7.4]).
+        // and in P*O, which is the smallest such exponent (the proof of [KP, Lemma 7.4]). Hence P^m
+        // is contained in S meet Fm = F locally at P.
         primes:=[<x, Maximum([y[2]: y in l2 |y[1] eq x])>:x in primes];
         primes_powers:=[ p[1]^p[2] : p in primes ];
         // rests[i] is the intersection of the prime powers other than the i-th (they are coprime,
@@ -1397,6 +1445,35 @@ end intrinsic;
     F:=Conductor(S); _:=ResidueRingUnits(S,F);
     failed:=false; try _:=ResidueRingUnits(O,F); catch e failed:=true; end try; assert failed;
     assert #ResidueRingUnits(O,ExtendToMaximalOrder(F)) eq 8;
+    printf ".";
+    // ResidueRingUnitsSubgroupGenerators and ResidueRingUnits accept the integral S-ideals I with
+    // I = S meet IO which are not ideals of O: the intersections of S with ideals of O, for example
+    // the primes of S. The order of (S/I)^* is [S:I]*prod(1-1/[S:P]) over the primes P of S
+    // containing I, and the classes of the generators generate a subgroup of (O/IO)^* of this
+    // order, since (S/I)^* -> (O/IO)^* is injective. The representatives given by ResidueRingUnits
+    // are in S. P^2 and 3S below are not of this form: they are rejected.
+    n_units:=func< I | Index(OneIdeal(Order(I)),I)*&*[ Rationals() | 1-1/Index(OneIdeal(Order(I)),P) : P in PrimesAbove(I) ] >;
+    A:=EtaleAlgebra(x^2+1); O:=MaximalOrder(A); i:=PrimitiveElement(A); S:=Order([9*i]);
+    E:=EquationOrder(EtaleAlgebra(x^4+16)); OE:=MaximalOrder(Algebra(E));
+    tests:=[ <S,OneIdeal(S) meet (S!!(k*OneIdeal(O)))> : k in [2,3,6,18] ] cat
+           [ <E,OneIdeal(E) meet (E!!(Q^k))> : Q in PrimesAbove(2*OE), k in [1..3] ];
+    assert exists{ t : t in tests | Index(t[2]) ne Index(ExtendToMaximalOrder(t[2])) };
+    for t in tests do
+        T,I:=Explode(t);
+        gens:=ResidueRingUnitsSubgroupGenerators(I);
+        assert forall{ g : g in gens | g in T };
+        R,r:=ResidueRingUnits(MaximalOrder(Algebra(T)),ExtendToMaximalOrder(I));
+        assert #sub< R | [ g@@r : g in gens ] > eq n_units(I);
+        D,m:=ResidueRingUnits(T,I);
+        assert #D eq n_units(I);
+        assert forall{ d : d in Setseq(Generators(D)) cat [ Random(D) : j in [1..5] ] | m(d) in T and m(d)@@m eq d };
+    end for;
+    P:=OneIdeal(S) meet (S!!(3*OneIdeal(O)));
+    assert IsPrime(P);
+    for I in [ P^2, 3*OneIdeal(S) ] do
+        failed:=false; try _:=ResidueRingUnitsSubgroupGenerators(I); catch e failed:=true; end try; assert failed;
+        failed:=false; try _:=ResidueRingUnits(I); catch e failed:=true; end try; assert failed;
+    end for;
     printf ".";
     // ResidueRingUnits(E,F) stores (O/FO)^* in FO = ExtendToMaximalOrder(F), where PicardGroup
     // finds it.

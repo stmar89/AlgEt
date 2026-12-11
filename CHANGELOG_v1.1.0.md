@@ -95,6 +95,10 @@ Contents: [New functionalities](#new-functionalities), [Changed behaviour](#chan
 
 - `TotallyRealUnitGroup` and `TotallyRealPositiveUnitGroup` have a new parameter `GRH` (default `false`), which is
   passed to `UnitGroup`.
+- `ResidueRingUnits(S,I)` accepts every integral $S$-ideal $I$ which is the intersection of $S$ with an ideal of the
+  maximal order $\mathcal{O}$, that is, $I = S\cap I\mathcal{O}$ (for example, a prime of $S$), and not only the
+  ideals of $\mathcal{O}$ contained in $S$. For a non-maximal $S$, $(S/I)^\times$ is returned as a subgroup of
+  $(\mathcal{O}/I\mathcal{O})^\times$, and the map sends its elements to representatives in $S$.
 
 ### Weak equivalence and ideal class monoid
 
@@ -507,6 +511,9 @@ against v1.0.2.
 
 - `PicardGroup`, `UnitGroup`, `ICM` and `ICM_bar` returned a stored result computed under GRH also to a call without
   GRH (see "Changed behaviour").
+- `ResidueRingUnitsSubgroupGenerators(F)` accepted any ideal $F$, and its output need not generate $(S/F)^\times$
+  when $F \neq S\cap F\mathcal{O}$: for example, for $F = 3S$ with $S = \mathbb{Z}[9i]$ it returned $\{-1\}$, of
+  order 2, while $(S/F)^\times$ has order 6. It now raises an error for such an ideal.
 
 ### Weak equivalence and ideal class monoid
 
@@ -605,8 +612,8 @@ against v1.0.2.
   be applied as `f(x)`), `DirectProduct` (lists of maps), `IsIsomorphic` of modules (`BoolElt, Map`), `SteinitzClass`,
   `Entries`.
 - Corrected descriptions, among others: `HasComplexConjugate` (every component is a CM-field or a totally real field),
-  `DefiningPolynomial` and the text on the defining polynomial of an algebra, `ResidueRingUnits` (the multiplicator
-  ring of the ideal must be the maximal order), the homomorphisms of étale algebras (not necessarily unital), the
+  `DefiningPolynomial` and the text on the defining polynomial of an algebra, `ResidueRingUnits` (the conditions on
+  the ideal; non-maximal orders are supported), the homomorphisms of étale algebras (not necessarily unital), the
   conditions equivalent to weak equivalence, `ZeroMatrix`, `RandomMatrix` and `Trace` of matrices. Many typos fixed.
 - The header of `PicardGroup.m` no longer suggests `SetClassGroupBounds("GRH")`: the class groups are computed with
   `Proof:="Full"`, so the parameter `GRH` of the intrinsics must be used to assume GRH.

@@ -603,21 +603,77 @@ sum_hnf_dM:=function(M1,d1,M2,d2)
     return hnf(VerticalJoin((d div d1)*M1,(d div d2)*M2)),d;
 end function;
 
-meet_hnf_dM:=function(M1,d1,M2,d2)
-// Given square integer matrices M1 and M2 of full rank and positive integers d1 and d2, returns H
-// and d as in lattice_hnf for the intersection of the lattices spanned by the rows of (1/d1)*M1 and
-// of (1/d2)*M2, with d = LCM(d1,d2), not necessarily the denominator of the intersection. For a
-// chain of intersections whose intermediate lattices are not needed as objects (see WKICM).
+meet_2N:=function(M1,M2)
+// Given square integer matrices M1 and M2 of full rank, returns the HNF of the intersection of the
+// lattices spanned by their rows.
     N:=Ncols(M1);
-    d:=LCM(d1,d2);
-    MI:=(d div d1)*M1;
-    MJ:=(d div d2)*M2;
     MZ:=ZeroMatrix(Integers(),N,N);
-    M:=Matrix(HorizontalJoin(VerticalJoin(MI,MJ),VerticalJoin(MI,MZ)));
-    M:=hnf(M);
+    M:=hnf(HorizontalJoin(VerticalJoin(M1,M2),VerticalJoin(M1,MZ)));
     // The HNF of the intersection is the lower-right quadrant of M: a block of a matrix in HNF is
     // in HNF.
-    return Matrix(N,N,[M[i,j] : i,j in [N+1..2*N]]),d;
+    return Matrix(N,N,[M[i,j] : i,j in [N+1..2*N]]);
+end function;
+
+to_basis:=function(M,d,e,W)
+// Given the integer matrix M and the integer d>0 of a lattice, spanned by the rows of (1/d)*M, and
+// the inverse (1/e)*W of the matrix of a basis of Q^N (W integral, e>0), returns f and C such that
+// the rows of (1/f)*C are the coordinates of the rows of (1/d)*M in that basis, with C integral and
+// f and C divided by their gcd.
+    C:=M*W;
+    f:=d*e;
+    g:=gcd_with_entries(f,C);
+    if g ne 1 then
+        f:=f div g;
+        C:=Matrix(Integers(),Nrows(C),Ncols(C),[ c div g : c in Eltseq(C) ]);
+    end if;
+    return f,C;
+end function;
+
+is_meet_of_Z_and:=function(Hc,f,C)
+// Whether the rows of (1/f)*Hc span the intersection of Z^N and of the lattice L spanned by the
+// rows of (1/f)*C (Hc and C square integer matrices of full rank, f>0). The lattice M spanned by
+// the rows of (1/f)*Hc is the intersection if and only if it is contained in Z^N and in L, and
+// [Z^N:M] = [Z^N+L:L] (the index of the intersection in Z^N, by the second isomorphism theorem).
+// For the checks at assertion level 2 of meet_hnf_dM.
+    N:=Ncols(C);
+    in_Z:=forall{ c : c in Eltseq(Hc) | c mod f eq 0 };
+    in_L:=CanChangeRing(crZQ(Hc)*crZQ(C)^-1,Integers());
+    S:=hnf(VerticalJoin(f*IdentityMatrix(Integers(),N),C)); // f times Z^N+L
+    // [Z^N:M] = det(Hc)/f^N and [Z^N+L:L] = |det(C)|/det(S)
+    return in_Z and in_L and Abs(Determinant(Hc))*Determinant(S) eq f^N*Abs(Determinant(C));
+end function;
+
+meet_hnf_dM:=function(M1,d1,M2,d2)
+// Given square integer matrices M1 and M2 of full rank and positive integers d1 and d2, returns H
+// and d as in lattice_hnf for the intersection of the lattices L1 and L2 spanned by the rows of
+// (1/d1)*M1 and of (1/d2)*M2, with d not necessarily the denominator of the intersection. For a
+// chain of intersections whose intermediate lattices are not needed as objects (see WKICM).
+// The HNF of meet_2N works with integers of the size of the entries of M1 and M2. When the common
+// denominator d of L1 and L2 is huge, as in algebras whose components are given by polynomials of
+// large index in their maximal orders, it can be extremely slow, also for lattices which are close
+// to each other, and erratically so (e.g. depending on the order of the arguments). Then the
+// intersection is computed in the coordinates of the basis (1/d1)*M1 of L1: there L1 is Z^N, and
+// L2 is spanned by the coordinates of its basis in the basis of L1, which depend only on the
+// position of L2 relative to L1, not on the absolute basis of the algebra, and are small when the
+// two lattices are close (e.g. overorders of the same order, or an ideal and its order). The
+// result is brought back to absolute coordinates with one HNF of an N x N matrix, which is fast.
+// For small denominators the absolute coordinates are kept: the change of coordinates costs more
+// than it saves there. The bound of 64 bits was chosen experimentally.
+    N:=Ncols(M1);
+    d:=LCM(d1,d2);
+    if Ilog2(d) lt 64 then
+        return meet_2N((d div d1)*M1,(d div d2)*M2),d;
+    end if;
+    // The basis (1/d1)*M1 of L1 has inverse d1*M1^-1 = (1/e1)*W1, and the coordinates in it of the
+    // basis (1/d2)*M2 of L2 are the rows of (1/f)*C.
+    e1,W1:=int_matrix(d1*crZQ(M1)^-1);
+    f,C:=to_basis(M2,d2,e1,W1);
+    // Hc is f times the intersection of Z^N and of the lattice of (1/f)*C, that is, of L1 and L2,
+    // in the coordinates of L1.
+    Hc:=meet_2N(f*IdentityMatrix(Integers(),N),C);
+    assert2 is_meet_of_Z_and(Hc,f,C);
+    // back to absolute coordinates: the rows of (1/f)*Hc times the basis (1/d1)*M1
+    return hnf(Hc*M1),f*d1;
 end function;
 
 meet_hnf:=function(X1,X2)

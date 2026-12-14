@@ -2799,6 +2799,36 @@ end intrinsic;
     assert fails(func< | ColonIdeal(S,J) >,"The ideal J must be defined over the order O.");
     assert fails(func< | ColonIdeal(J,S) >,"The ideal I must be defined over the order O.");
     printf ".";
+    // Intersections in an algebra whose absolute basis is far from its lattices: the components
+    // are given by polynomials of large index in their maximal orders, so that the lattices have
+    // huge denominators and the intersections are computed in the coordinates of the first lattice
+    // (see meet_hnf_dM in Lattices.m). The algebra is isomorphic to the one of (x^2-5)*(x^2-3),
+    // where the denominators are small: in both the intersections have the defining properties,
+    // and the numbers of overorders and of weak equivalence classes of Z+6O (two singular primes:
+    // the multiplicator rings of the classes are intersections of local orders) agree.
+    _<x>:=PolynomialRing(Integers());
+    nums:=[];
+    for f in [ (x^2-5)*(x^2-3), (x^2-5*10^80)*(x^2-3*10^80) ] do
+        A:=EtaleAlgebra(f); O:=MaximalOrder(A);
+        S:=Order([ One(A) ] cat [ 6*z : z in ZBasis(O) ]);
+        pp:=SingularPrimes(S);
+        ids:=[ OneIdeal(S), Conductor(S) ] cat pp cat [ P^2 : P in pp ] cat
+             [ (1/MinimalInteger(P))*P : P in pp ];
+        for I,J in ids do
+            K:=I meet J;
+            assert K subset I and K subset J and Index(I,K) eq Index(I+J,J);
+        end for;
+        oo:=OverOrders(S);
+        for k in [1..20] do
+            T1:=Random(oo); T2:=Random(oo);
+            T:=T1 meet T2;
+            I1:=S!!OneIdeal(T1); I2:=S!!OneIdeal(T2); // T1 and T2 as S-ideals
+            assert T subset T1 and T subset T2 and Index(T1,T) eq Index(I1+I2,I2);
+        end for;
+        Append(~nums,[ #oo, #WKICM(S) ]);
+    end for;
+    assert nums[1] eq nums[2];
+    printf ".";
     SetAssertions(1);
     printf " all good!";
 */

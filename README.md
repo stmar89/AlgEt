@@ -57,7 +57,7 @@ Changelog
     - Results which depend on GRH: one computed under GRH is no longer returned to a call without GRH.
     - `ChangePrecision(PHI,prec)` of a CM-type returns a new CM-type and no longer modifies `PHI`.
   - Timing improvements:
-    - TODO: total time of the timing tests: -XX% (v1.0.2 vs v1.1.0, median speed-up per test: XX)
+    - Each of the 75 timing tests (`dev/timing_tests`) which finish with both versions is faster with v1.1.0: the median speed-up per test is 25, and the total time is 320 times smaller (918174 s against 2872 s; 41 times without the two longest tests). 11 more tests finish with v1.1.0 in less than 4 minutes, but not with v1.0.2 (stopped after more than 9 days, out of memory, a crash of Magma, or the bug of `GraphOverOrders`).
     - Large speed-ups for `PicardGroup`, the arithmetic of ideals, `OverOrders` and `GraphOverOrders`, `WKICM`, `ICM`, `IsPrincipal` and `UnitGroup` of non-maximal orders, `IntermediateIdeals`, `IdealsOfIndex`, primes and factorizations. Orders, ideals and modules now work with integer matrices, and the primes, the singular primes and the overorders of an order are computed without the maximal order.
   - Bug fixes:
     - About 40 bugs fixed. Among the ones which gave a wrong output: `IdealsOfIndex` could miss ideals, `Quotient` of ideals could return a wrong map after `ZBasisLLL`, `GraphOverOrders` could miss edges, `PlacesAboveRationalPrime` could return the primes above another prime, `subset` of modules over different orders could be wrong.

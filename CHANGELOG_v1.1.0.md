@@ -8,9 +8,10 @@ README listed under v1.0.3, a version which was never tagged or released.
 No public intrinsic was removed or renamed, and the existing signatures only gained optional parameters or additional
 return values (the default value of the parameter `Precision` of `AllCMTypes` and of `Homs` of a CM-type changed: see
 "Changed behaviour"). There are 38 new intrinsic signatures (30 in AlgEtQ, 5 in AlgEtQMod, 3 in AlgEtQMtrx). Most
-computations are faster, some of them much faster (TODO: confirm with the timing run). Since many algorithms changed,
-the outputs which involve a choice (representatives of classes, generators, the order of a list) can be different from
-the ones of v1.0.2, and equally valid: see "Changed behaviour".
+computations are faster, many of them much faster: each of the 75 timing tests which finish with both versions is faster
+with v1.1.0, 56 of them more than 10 times, and 11 more tests finish only with v1.1.0 (see "Timing improvements"). Since
+many algorithms changed, the outputs which involve a choice (representatives of classes, generators, the order of a
+list) can be different from the ones of v1.0.2, and equally valid: see "Changed behaviour".
 
 The package is now distributed under the MIT licence: see "Reorganization".
 
@@ -300,13 +301,23 @@ This section lists what a user of v1.0.2 may notice when running the same code w
 ## Timing improvements
 
 The timings of v1.0.2 and of v1.1.0 are compared with the timing tests of `dev/timing_tests` (see "Tests"), which are
-divided into the groups below.
+divided into the groups below. Both versions ran all the 88 tests, the 46 of the folder `tests` and the 42 retired ones
+of `tests/old`, once each and without a time limit, in December 2026, on a shared server with Magma 2.30-1 (the code of
+v1.1.0 as of commit a79fb66). The times are the CPU times of the timed parts of the tests.
 
-TODO: total time of the timing tests: -XX% (v1.0.2 vs v1.1.0, median speed-up per test: XX).
+75 tests finish with both versions, and each of them is faster with v1.1.0: the median speed-up per test is 25, from
+1.08 to about 70000, and 56 tests are more than 10 times faster. Their total time is 918174 s with v1.0.2 and 2872 s
+with v1.1.0, 320 times less; almost 90% of the time of v1.0.2 is spent in two tests (PicardGroup_1.11 and
+IsPrincipal_6.4), and without them the total is 41 times smaller. Of the other 13 tests, 11 finish with v1.1.0 in less
+than 4 minutes but not with v1.0.2: five were stopped after more than 9 days, one when it used more than 267 GB of
+memory, four stop at a failed assertion because of the bug of `GraphOverOrders` (see "Bug fixes"), and in one Magma
+crashed. The remaining two, retired tests, do not run with v1.1.0: they set attributes of v1.0.2 which no longer exist.
 
 ### Picard group
 
-TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
+Timing tests of this group: the 10 tests which finish with both versions take 360254 s with v1.0.2 and 478 s with v1.1.0
+(median speed-up per test 10.9, from 1.1 to 2800). PicardGroup_1.6 and PicardGroup_1.12 were stopped with v1.0.2 after
+more than 9 days; they take 1.3 s and 41 s with v1.1.0.
 
 - `PicardGroup` of a non-maximal order: the ideals met along the computation are replaced by small representatives,
   the large powers of the generators of the Picard group of the maximal order are no longer formed as ideals, and the
@@ -321,7 +332,9 @@ TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
 
 ### Ideal arithmetic
 
-TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
+Timing tests of this group: the 4 tests which finish with both versions take 9424 s with v1.0.2 and 684 s with v1.1.0
+(median speed-up per test 5.2, from 1.3 to 35). The retired tests SmallRepresentative_2.1 and ZBasisLLL_2.2 do not run
+with v1.1.0.
 
 - Orders, ideals and modules keep their $\mathbb{Z}$-bases as integer matrices, and the elements of a
   $\mathbb{Z}$-basis and the generators of an ideal are created only when they are asked for. Products, sums,
@@ -345,7 +358,10 @@ TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
 
 ### Overorders
 
-TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
+Timing tests of this group: the 13 tests which finish with both versions take 8555 s with v1.0.2 and 209 s with v1.1.0
+(median speed-up per test 43, from 6.4 to 840). GraphOverOrders_3.14 to 3.17 fail with v1.0.2, which finds too few edges
+(see "Bug fixes"), and take 14 s to 39 s with v1.1.0; OverOrders_3.18 was stopped with v1.0.2 after 6 days, when it used
+more than 267 GB of memory, and takes 171 s with v1.1.0.
 
 - `MinimalOverOrdersAtPrime`, and hence `MinimalOverOrders`, `OverOrders` and `GraphOverOrders`: whether a subspace of
   $(P:P)/R$ comes from an order is tested with linear algebra over the residue field, before creating any order; only
@@ -362,7 +378,9 @@ TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
 
 ### Weak equivalence classes (WKICM)
 
-TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
+Timing tests of this group: the 24 tests which finish with both versions take 30180 s with v1.0.2 and 385 s with v1.1.0
+(median speed-up per test 53, from 10 to 5800). WKICM_4.25 was stopped with v1.0.2 after more than 9 days, and with
+WKICM_4.26 Magma crashed after 4 days (segmentation fault); they take 208 s and 151 s with v1.1.0.
 
 - `WKICM_bar`, and hence `WKICM`, `WeakEquivalenceClassMonoidAbstract`, `ICM` and `IdealClassMonoidAbstract`: new search
   for the weak equivalence classes at a singular prime $P$. Generators of the unit group of $(P:P)/P$ are computed
@@ -378,7 +396,8 @@ TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
 
 ### Ideal classes (ICM) and abstract monoids
 
-TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
+Timing tests of this group: the 8 tests take 9748 s with v1.0.2 and 492 s with v1.1.0 (median speed-up per test 8.0,
+from 1.8 to 240).
 
 - `ICM` and `ICM_bar` profit from the faster `WKICM`, `PicardGroup`, `SmallRepresentative` and products of ideals.
 - `WeakEquivalenceClassMonoidAbstract`: the class of an ideal is found with fewer weak equivalence tests; the powers of
@@ -386,7 +405,8 @@ TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
 
 ### IsPrincipal and UnitGroup
 
-TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
+Timing tests of this group: the 4 tests take 496350 s with v1.0.2 and 310 s with v1.1.0; the speed-ups per test are 5.4,
+12, 2400 and 70000 (IsPrincipal_6.4: more than 5 days with v1.0.2, 193 s with v1.1.0).
 
 - `IsPrincipal` for an ideal of a non-maximal order: the data on the units modulo the conductor are computed once per
   order, and the unit of the maximal order which corrects the generator is chosen with small exponents. Before, the
@@ -399,7 +419,9 @@ TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
 
 ### Intermediate ideals and ideals of given index
 
-TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
+Timing tests of this group: IntermediateIdeals_7.1 and IdealsOfIndex_7.2 take 133 s and 57 s with v1.0.2, 0.3 s and
+0.7 s with v1.1.0 (415 and 78 times faster). IntermediateIdeals_7.3 and IdealsOfIndex_7.4 were stopped with v1.0.2 after
+more than 9 days; they take 180 s and 193 s with v1.1.0.
 
 - `IntermediateIdeals`, in all its variants: the minimal and maximal intermediate ideals are computed by linear algebra
   over $\mathbb{F}_p$ from integer matrices, one prime at a time, and each ideal is created from one Hermite normal
@@ -414,7 +436,8 @@ TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
 
 ### Primes, Chinese remainder theorem and completions
 
-TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
+Timing tests of this group: the 4 tests take 1054 s with v1.0.2 and 46 s with v1.1.0 (median speed-up per test 10.2,
+from 3.3 to 39).
 
 - The primes of an order above a rational prime $p$ are computed from the $\mathbb{F}_p$-algebra $S/pS$, without the
   maximal order. `PrimesAbove`, `SingularPrimes`, `IsMaximal`, `IsPrime`, `Factorization` and `Valuation` avoid
@@ -428,7 +451,8 @@ TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
 
 ### Cohen-Macaulay type and totally real units
 
-TODO: timing tests of this group: -XX% (v1.0.2 vs v1.1.0).
+Timing tests of this group: the 6 tests take 2419 s with v1.0.2 and 267 s with v1.1.0 (median speed-up per test 10.2,
+from 2.1 to 17).
 
 - `TraceDualIdeal` computes the dual basis from the trace form of the algebra, computed once, with one matrix product
   per ideal.
